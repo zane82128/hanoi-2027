@@ -25,10 +25,10 @@ jobs:
       - uses: actions/configure-pages@v5
       - run: npm ci
       - run: npm run lint
+      - run: node --test tests/worker.test.mjs
       - run: npm run build
         env:
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_ITINERARY_API_URL: ${{ vars.VITE_ITINERARY_API_URL }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

@@ -14,6 +14,7 @@ test('production subpath, images, navigation and responsive layout', async ({ pa
   await expect(page.getByRole('heading', { name: '初抵河內 · 老城散步' })).toBeVisible()
   await page.getByRole('button', { name: /DAY 05/ }).click()
   await expect(page.locator('.group')).toHaveText('4 人')
+  await expect(page.getByRole('link', { name: '在 GitHub 編輯本日行程' })).toHaveAttribute('href', /\/edit\/main\/src\/data\/itinerary\/day-05\.json$/)
   await page.locator('#trip-info > summary').click()
   await page.getByRole('button', { name: '寧平', exact: true }).click()
   await expect(page.locator('.place')).toHaveCount(2)

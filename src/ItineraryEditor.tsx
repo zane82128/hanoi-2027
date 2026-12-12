@@ -3,14 +3,14 @@ import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react'
 import { attractions, pending, type Day, type Stop } from './data/trip'
 import { saveSharedDay, type SharedDay, type SharedContent } from './sharedItinerary'
 
-export default function ItineraryEditor({ day, dayNumber, revision, latestRevision, onSaved, onClose }: {
-  day: Day; dayNumber: number; revision: number; latestRevision: number
+export default function ItineraryEditor({ day, dayNumber, sha, latestSha, onSaved, onClose }: {
+  day: Day; dayNumber: number; sha: string; latestSha: string
   onSaved: (record: SharedDay) => void; onClose: () => void
 }) {
   const [stops, setStops] = useState(() => day.stops.map(stop => ({ ...stop, key: crypto.randomUUID() })))
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState('')
-  const changed = revision !== latestRevision
+  const changed = sha !== latestSha
   function changeStop(key: string, field: keyof Stop, value: string) {
     setStops(stops.map(stop => stop.key === key ? { ...stop, [field]: value } : stop))
   }
@@ -40,11 +40,11 @@ export default function ItineraryEditor({ day, dayNumber, revision, latestRevisi
     setSaving(true)
     setMessage('')
     try {
-      const result = await saveSharedDay(dayNumber, revision, content)
+      const result = await saveSharedDay(dayNumber, sha, content)
       onSaved(result)
     } catch (error) {
       const reason = error instanceof Error ? error.message : ''
-      setMessage(reason === 'EDITOR_NOT_ALLOWED' ? '目前登入的帳號沒有編輯權限。'
+      setMessage(reason === 'EDITOR_NOT_ALLOWED' ? '登入已過期或沒有編輯權限。請保留修改，再登出並重新登入。'
         : reason === 'ITINERARY_CONFLICT' ? '這一天已被其他旅伴更新。請先保留你的修改，再關閉編輯查看最新版。'
           : '儲存失敗，請檢查連線後再試。')
     } finally {

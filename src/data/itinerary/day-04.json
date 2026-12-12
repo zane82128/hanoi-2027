@@ -1,0 +1,23 @@
+{
+  "title": "Hanoi City Exploration",
+  "destination": "河內 · 城市探訪",
+  "image": "train-street",
+  "group": "白天 5 人，晚間 1 人提前返程",
+  "summary": "探訪市區與火車街，晚上陪一位旅伴踏上返程。",
+  "notes": "市區景點、火車街通行狀況及提前返程航班待確認。",
+  "stops": [
+    {
+      "title": "市區景點",
+      "note": "待規劃。"
+    },
+    {
+      "title": "河內火車街",
+      "place": "train-street"
+    },
+    {
+      "title": "一位旅伴提前返程",
+      "time": "晚上",
+      "note": "航班、集合及交通時間待確認。"
+    }
+  ]
+}

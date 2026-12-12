@@ -1,0 +1,24 @@
+{
+  "title": "Ninh Binh Day Trip",
+  "destination": "寧平 · 山水之間",
+  "image": "trang-an",
+  "group": "5 人",
+  "summary": "從河內往返寧平，走訪長安的水道與舞洞的山峰。",
+  "notes": "接送、船票與一日遊預訂待確認。",
+  "stops": [
+    {
+      "title": "出發前往寧平"
+    },
+    {
+      "title": "長安名勝群",
+      "place": "trang-an"
+    },
+    {
+      "title": "舞洞",
+      "place": "hang-mua"
+    },
+    {
+      "title": "返回河內"
+    }
+  ]
+}

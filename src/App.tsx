@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { ArrowDown, ArrowRight, CalendarDays, ChevronDown, Compass, Hotel, Menu, Pencil, Plane, Users, X } from 'lucide-react'
-import { areas, attractions, checklist, days, flights, foodCategories, guide, lodging, pending, restaurants, trip, type Day } from './data/trip'
+import { areas, attractions, checklist, days, flights, foodCategories, guide, lodging, pending, restaurants, trip } from './data/trip'
 import { Filters, Heading, MapLink, Photo } from './components'
 import { useStored } from './storage'
 import Budget from './Budget'
 import ItineraryEditor from './ItineraryEditor'
-import { getEditor, readSharedDays, sharedEnabled, signInEditor, signOutEditor, type SharedDay } from './sharedItinerary'
+import { readSharedDay, sharedEnabled, signInEditor, signOutEditor, type SharedDay } from './sharedItinerary'
 
 const links = [
   ['itinerary', '每日行程'], ['trip-info', '旅遊資料'], ['trip-tools', '行前工具'],
@@ -35,103 +35,77 @@ function Countdown() {
   return <div className="countdown"><span>距離出發</span><div>{values.map(([amount, unit]) => <span key={unit}><strong>{String(amount).padStart(2, '0')}</strong> {unit}</span>)}</div></div>
 }
 
-function Itinerary() {
+function Itinerary({ login }: { login: { token: string | null; error: string } }) {
   const [dayIndex, setDayIndex] = useState(0)
-  const [records, setRecords] = useState<SharedDay[]>([])
-  const [ready, setReady] = useState(false)
-  const [syncError, setSyncError] = useState(false)
-  const [editing, setEditing] = useState<{ day: Day; revision: number } | null>(null)
+  const [signedIn, setSignedIn] = useState(Boolean(login.token))
   const [notice, setNotice] = useState('')
-  const [editor, setEditor] = useState<Awaited<ReturnType<typeof getEditor>>>(null)
-  const [authBusy, setAuthBusy] = useState(sharedEnabled)
-  const [authError, setAuthError] = useState('')
+  const [record, setRecord] = useState<(SharedDay & { index: number }) | null>(null)
+  const [editing, setEditing] = useState<SharedDay | null>(null)
+  const [syncError, setSyncError] = useState(false)
+  const [refreshKey, setRefreshKey] = useState(0)
   useEffect(() => {
     if (!sharedEnabled) return
-    let active = true
-    void getEditor().then(value => {
-      if (active) setEditor(value)
-    }).catch(() => {
-      if (active) setAuthError('無法確認 Google 登入，請重新整理後再試。')
-    }).finally(() => {
-      if (active) setAuthBusy(false)
-    })
-    return () => { active = false }
-  }, [])
-  async function changeLogin() {
-    setAuthBusy(true)
-    setAuthError('')
-    try {
-      if (editor) {
-        await signOutEditor()
-        setEditor(null)
-        setEditing(null)
-        setAuthBusy(false)
-      } else {
-        await signInEditor()
-      }
-    } catch {
-      setAuthError('Google 登入或登出失敗，請再試一次。')
-      setAuthBusy(false)
-    }
-  }
-  useEffect(() => {
-    if (!sharedEnabled) return
-    let active = true
-    let fetching = false
+    const controller = new AbortController()
+    let reading = false
     async function refresh() {
-      if (fetching || document.hidden) return
-      fetching = true
+      if (reading || document.hidden) return
+      reading = true
       try {
-        const incoming = await readSharedDays()
-        if (!active) return
-        setRecords(previous => incoming.reduce(mergeRecord, previous))
-        setReady(true)
-        setSyncError(false)
+        const latest = await readSharedDay(dayIndex + 1, controller.signal)
+        if (!controller.signal.aborted) {
+          setRecord({ ...latest, index: dayIndex })
+          setSyncError(false)
+        }
       } catch {
-        if (active) setSyncError(true)
+        if (!controller.signal.aborted) setSyncError(true)
       } finally {
-        fetching = false
+        reading = false
       }
     }
     void refresh()
     const interval = window.setInterval(refresh, 15000)
     document.addEventListener('visibilitychange', refresh)
     return () => {
-      active = false
+      controller.abort()
       window.clearInterval(interval)
       document.removeEventListener('visibilitychange', refresh)
     }
-  }, [])
-  const record = records.find(item => item.day_number === dayIndex + 1)
-  const revision = record?.revision ?? 0
-  const day = { ...days[dayIndex], ...record?.content }
+  }, [dayIndex, refreshKey])
+  const current = record?.index === dayIndex ? record : null
+  const day = current?.day ?? days[dayIndex]
+  const dayFile = `day-${String(dayIndex + 1).padStart(2, '0')}.json`
   const date = new Date(Date.UTC(2027, 0, dayIndex + 2))
   const weekday = new Intl.DateTimeFormat('zh-TW', { weekday: 'short', timeZone: 'UTC' }).format(date)
   const photo = attractions.find(item => item.id === day.image)
   return <section className="section shell" id="itinerary">
-    <Heading en="The Itinerary" title="每日行程">{sharedEnabled && '所有旅伴共用同一份行程。儲存後，其他人會在約 15 秒內看到更新。'}</Heading>
+    <Heading en="The Itinerary" title="每日行程">{sharedEnabled ? '登入後即可編輯。儲存會更新大家共用的行程。' : '行程存放在 GitHub。修改提交後，網站會自動更新。'}</Heading>
     {sharedEnabled && <div className="itinerary-account">
-      {editor && <span>{editor.email}{!editor.allowed && ' · 只有列入名單的旅伴可以編輯'}</span>}
-      <button className="map" type="button" disabled={authBusy || !!editing} onClick={() => void changeLogin()}>{editor ? '登出' : '使用 Google 登入'}</button>
-      {authError && <p role="alert">{authError}</p>}
+      <button className="map" type="button" onClick={() => {
+        if (!signedIn) { signInEditor(); return }
+        signOutEditor()
+        setSignedIn(false)
+        setEditing(null)
+      }} disabled={!!editing}>{signedIn ? '登出' : '使用 Google 登入'}</button>
+      {login.error && <p role="alert">{login.error}</p>}
     </div>}
-    {sharedEnabled && !ready && <p className="sync-note">{syncError ? '目前無法連線，正在顯示原始行程。' : '正在讀取共用行程…'}</p>}
-    {sharedEnabled && ready && syncError && <p className="sync-note" role="status">目前無法更新，正在顯示上次取得的行程。</p>}
-    {notice && <p className="sync-note" role="status">{notice}</p>}
+    {notice && <p role="status">{notice}</p>}
+    {sharedEnabled && syncError && <p role="status">暫時無法讀取最新行程。</p>}
     <div className="days">
       {days.map((item, index) => <button aria-pressed={dayIndex === index} type="button" key={item.title} disabled={!!editing} onClick={() => { setDayIndex(index); setNotice('') }}>
         <span>DAY {String(index + 1).padStart(2, '0')}</span><strong>01/{String(index + 2).padStart(2, '0')}</strong>
       </button>)}
     </div>
-    {editing ? <ItineraryEditor day={editing.day} dayNumber={dayIndex + 1} revision={editing.revision} latestRevision={revision} onSaved={saved => {
-      setRecords(previous => mergeRecord(previous, saved))
+    {editing ? <ItineraryEditor day={editing.day} dayNumber={dayIndex + 1} sha={editing.sha} latestSha={current?.sha ?? editing.sha} onSaved={saved => {
+      setRecord({ ...saved, index: dayIndex })
       setEditing(null)
-      setNotice('共用行程已更新。')
+      setNotice('共用行程已儲存。')
+      setRefreshKey(key => key + 1)
     }} onClose={() => setEditing(null)} /> :
     <div className="day-panel" key={day.title}>
       <div className="day-cover">{photo ? <Photo key={photo.id} id={photo.id} alt={photo.name} /> : <div className="departure-cover"><Plane size={52} strokeWidth={1} /><span>HAN → TPE</span></div>}</div>
       <div className="day-intro"><p className="eyebrow">DAY {String(dayIndex + 1).padStart(2, '0')} · 01/{String(dayIndex + 2).padStart(2, '0')} · {weekday}</p><h3>{day.destination}</h3><div className="english">{day.title}</div><p>{day.summary}</p><div className="group"><Users size={17} /> {day.group}</div>
-        {editor?.allowed && <button className="map" type="button" disabled={!ready || syncError} onClick={() => { setNotice(''); setEditing({ day, revision }) }}><Pencil size={16} /> 編輯本日行程</button>}
+        {sharedEnabled ? signedIn && <button className="map" type="button" disabled={!current || syncError} onClick={() => { setNotice(''); setEditing(current) }}><Pencil size={16} /> 編輯本日行程</button>
+          : <a className="map" href={`https://github.com/zane82128/hanoi-2027/edit/main/src/data/itinerary/${dayFile}`} target="_blank" rel="noreferrer"><Pencil size={16} /> 在 GitHub 編輯本日行程</a>}
       </div>
       <ol className="timeline">{day.stops.map((stop, index) => {
         const place = attractions.find(item => item.id === stop.place)
@@ -140,12 +114,6 @@ function Itinerary() {
       <aside className="day-note"><strong>預訂狀態 · {day.reservation ?? pending}</strong><p>{day.notes}</p></aside>
     </div>}
   </section>
-}
-
-function mergeRecord(records: SharedDay[], incoming: SharedDay) {
-  const present = records.find(record => record.day_number === incoming.day_number)
-  if (present && present.revision >= incoming.revision) return records
-  return [...records.filter(record => record.day_number !== incoming.day_number), incoming]
 }
 
 function FlightsAndStay() {
@@ -210,7 +178,7 @@ function Checklist() {
   </section>
 }
 
-export default function App() {
+export default function App({ login }: { login: { token: string | null; error: string } }) {
   const [menu, setMenu] = useState(false)
   const closeMenu = () => setMenu(false)
   useEffect(() => {
@@ -244,7 +212,7 @@ export default function App() {
         <div className="hero-content shell"><p className="eyebrow">JAN 02 — JAN 07, 2027</p><h1>HANOI <em>2027</em></h1><p className="subtitle">A Journey Through Northern Vietnam</p><a href="#itinerary" className="button hero-button">查看行程 <ArrowDown size={17} /></a></div>
         <p className="hero-caption">TRÀNG AN, NINH BÌNH</p>
       </section>
-      <Itinerary />
+      <Itinerary login={login} />
       <details className="trip-group" id="trip-info">
         <summary className="shell"><div><strong>旅遊資料</strong><span>航班、住宿、景點、美食與旅遊資訊</span></div><ChevronDown size={20} /></summary>
         <div className="trip-strip"><div className="shell trip-inner"><div><CalendarDays size={20} /><span><strong>6 Days / 5 Nights</strong><small>旅行天數</small></span></div><div><Users size={20} /><span><strong>5 Travelers</strong><small>1/5 晚間起 4 人</small></span></div><Countdown /></div></div>

@@ -1,0 +1,26 @@
+{
+  "title": "Ha Long Bay Day Trip",
+  "destination": "下龍灣 · 海上巡航",
+  "image": "ha-long",
+  "group": "5 人",
+  "summary": "搭船看海上石灰岩峰，規劃洞穴與獨木舟體驗。",
+  "notes": "船班、洞穴、接送與獨木舟方案待確認，活動依天候及業者安排。",
+  "stops": [
+    {
+      "title": "前往下龍灣"
+    },
+    {
+      "title": "遊船巡航",
+      "place": "ha-long"
+    },
+    {
+      "title": "鐘乳石洞"
+    },
+    {
+      "title": "獨木舟體驗"
+    },
+    {
+      "title": "返回河內"
+    }
+  ]
+}

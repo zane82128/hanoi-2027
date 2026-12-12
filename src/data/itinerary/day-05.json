@@ -1,0 +1,21 @@
+{
+  "title": "Hanoi Local Experience",
+  "destination": "八場陶瓷村 · 西湖",
+  "image": "bat-trang",
+  "group": "4 人",
+  "summary": "逛陶瓷村、走訪西湖，留一段時間在市區自由探索。",
+  "notes": "交通、集合時間與工作室安排待確認。",
+  "stops": [
+    {
+      "title": "八場陶瓷村",
+      "place": "bat-trang"
+    },
+    {
+      "title": "西湖",
+      "place": "west-lake"
+    },
+    {
+      "title": "河內市區自由行"
+    }
+  ]
+}

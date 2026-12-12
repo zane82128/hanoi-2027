@@ -1,3 +1,10 @@
+import day1 from './itinerary/day-01.json'
+import day2 from './itinerary/day-02.json'
+import day3 from './itinerary/day-03.json'
+import day4 from './itinerary/day-04.json'
+import day5 from './itinerary/day-05.json'
+import day6 from './itinerary/day-06.json'
+
 export const trip = {
   start: '2027-01-02T06:30:00+08:00',
   end: '2027-01-07T16:10:00+08:00',
@@ -22,16 +29,7 @@ export const attractions = [
 
 export interface Stop { title: string; time?: string; place?: string; note?: string }
 export interface Day { title: string; destination: string; image?: string; group: string; summary: string; notes: string; stops: Stop[]; reservation?: string }
-export const days: Day[] = [
-  { title: 'Hanoi Arrival & Old Quarter', destination: '初抵河內 · 老城散步', image: 'old-quarter', group: '5 人', summary: '由桃園出發，抵達河內後安排老城、湖畔與週末夜市。', notes: '飯店、入住安排及市區段時間待確認。', stops: [
-    { title: '桃園國際機場第二航廈集合', time: '06:30' }, { title: '長榮航空 EVA Air BR397', time: '09:15–11:35' }, { title: '抵達河內內排國際機場', time: '11:35' }, { title: '前往飯店', time: '12:30' }, { title: '河內老城區（三十六古街）', place: 'old-quarter' }, { title: '還劍湖', place: 'hoan-kiem' }, { title: '河內週末夜市', note: '集合地點及造訪時段待確認。' },
-  ] },
-  { title: 'Ninh Binh Day Trip', destination: '寧平 · 山水之間', image: 'trang-an', group: '5 人', summary: '從河內往返寧平，走訪長安的水道與舞洞的山峰。', notes: '接送、船票與一日遊預訂待確認。', stops: [{ title: '出發前往寧平' }, { title: '長安名勝群', place: 'trang-an' }, { title: '舞洞', place: 'hang-mua' }, { title: '返回河內' }] },
-  { title: 'Ha Long Bay Day Trip', destination: '下龍灣 · 海上巡航', image: 'ha-long', group: '5 人', summary: '搭船看海上石灰岩峰，規劃洞穴與獨木舟體驗。', notes: '船班、洞穴、接送與獨木舟方案待確認，活動依天候及業者安排。', stops: [{ title: '前往下龍灣' }, { title: '遊船巡航', place: 'ha-long' }, { title: '鐘乳石洞' }, { title: '獨木舟體驗' }, { title: '返回河內' }] },
-  { title: 'Hanoi City Exploration', destination: '河內 · 城市探訪', image: 'train-street', group: '白天 5 人，晚間 1 人提前返程', summary: '探訪市區與火車街，晚上陪一位旅伴踏上返程。', notes: '市區景點、火車街通行狀況及提前返程航班待確認。', stops: [{ title: '市區景點', note: '待規劃。' }, { title: '河內火車街', place: 'train-street' }, { title: '一位旅伴提前返程', time: '晚上', note: '航班、集合及交通時間待確認。' }] },
-  { title: 'Hanoi Local Experience', destination: '八場陶瓷村 · 西湖', image: 'bat-trang', group: '4 人', summary: '逛陶瓷村、走訪西湖，留一段時間在市區自由探索。', notes: '交通、集合時間與工作室安排待確認。', stops: [{ title: '八場陶瓷村', place: 'bat-trang' }, { title: '西湖', place: 'west-lake' }, { title: '河內市區自由行' }] },
-  { title: 'Departure', destination: '河內 → 桃園', group: '4 人', summary: '退房後前往內排國際機場，搭乘長榮航空返台。', notes: '09:00 出發及 09:30 抵達機場為暫定安排，需依飯店位置確認車程。', stops: [{ title: '飯店退房並前往機場', time: '09:00（暫定）' }, { title: '抵達內排國際機場第二航廈', time: '09:30（暫定）' }, { title: '長榮航空 EVA Air BR398', time: '12:35–16:10' }, { title: '抵達桃園國際機場', time: '16:10' }] },
-]
+export const days: Day[] = [day1, day2, day3, day4, day5, day6]
 
 export const flights = [
   { label: '去程 · 01/02', airline: 'EVA Air 長榮航空', number: 'BR397', from: 'TPE', to: 'HAN', origin: '桃園國際機場', destination: '內排國際機場', departure: '09:15', arrival: '11:35', terminal: '第二航廈', arrivalTerminal: null, duration: '3 小時 20 分', meeting: '06:30 · 桃園國際機場第二航廈', transport: '台灣出發交通待確認。抵達後 12:30 前往飯店，接送方式待確認。' },
