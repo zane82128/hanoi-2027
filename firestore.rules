@@ -7,12 +7,6 @@ service cloud.firestore {
         && request.auth.token.email is string
         && request.auth.token.firebase.sign_in_provider == 'google.com';
     }
-    function email() {
-      return request.auth.token.email.lower();
-    }
-    function isEditor() {
-      return googleUser() && exists(/databases/$(database)/documents/editors/$(email()));
-    }
     function validDayId(dayId) {
       return dayId.matches('day-0[1-6]');
     }
@@ -37,14 +31,11 @@ service cloud.firestore {
         && request.resource.data.updatedAt == request.time
         && validContent(request.resource.data.content);
     }
-    match /editors/{address} {
-      allow get: if googleUser() && address == email();
-    }
     match /itinerary/{dayId} {
       allow get: if validDayId(dayId);
-      allow create: if validDayId(dayId) && isEditor()
+      allow create: if validDayId(dayId) && googleUser()
         && validWrite() && request.resource.data.revision == 1;
-      allow update: if validDayId(dayId) && isEditor()
+      allow update: if validDayId(dayId) && googleUser()
         && validWrite() && request.resource.data.revision == resource.data.revision + 1;
     }
   }

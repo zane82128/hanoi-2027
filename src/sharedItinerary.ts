@@ -19,21 +19,25 @@ const connection = sharedEnabled
 export function subscribeEditor(onEditor: (editor: Editor | null) => void, onError: () => void) {
   let active = true
   let stopAuth: (() => void) | undefined
-  let stopPermission: (() => void) | undefined
-  void connection?.then(({ auth, authModule, db, firestore }) => {
+  void connection?.then(({ auth, authModule }) => {
     if (!active) return
     stopAuth = authModule.onAuthStateChanged(auth, user => {
-      stopPermission?.()
-      stopPermission = undefined
       onEditor(null)
-      if (!user?.email || !user.emailVerified) return
-      const email = user.email.toLowerCase()
-      stopPermission = firestore.onSnapshot(firestore.doc(db, 'editors', email),
-        snapshot => onEditor({ email, allowed: snapshot.exists() }),
-        () => { onEditor({ email, allowed: false }); onError() })
+      const email = user?.email
+      if (!user || !email) return
+      void user.getIdTokenResult().then(token => {
+        if (active && auth.currentUser === user) {
+          onEditor({ email, allowed: user.emailVerified && token.signInProvider === 'google.com' })
+        }
+      }).catch(() => {
+        if (active && auth.currentUser === user) {
+          onEditor({ email, allowed: false })
+          onError()
+        }
+      })
     }, onError)
   }).catch(onError)
-  return () => { active = false; stopAuth?.(); stopPermission?.() }
+  return () => { active = false; stopAuth?.() }
 }
 
 export async function signInEditor() {

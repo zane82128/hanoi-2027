@@ -46,7 +46,6 @@ Playwright 以 production build 模擬 `/hanoi-2027/` 路徑，測試四種視�
 1. 在 [Firebase Console](https://console.firebase.google.com/) 用 Google 帳號建立 Spark 專案，註冊 Web App。取得 Firebase Web 設定中的 `projectId`、`apiKey` 與 `appId`。
 2. 在 Authentication 啟用 Google 登入，並在 Settings → Authorized domains 加入 `zane82128.github.io`。若需本機登入測試，另加 `localhost`。
 3. 建立 Cloud Firestore 的預設資料庫。從 Console 的 Rules 分頁發布 `firestore.rules`。若已設定 Firebase CLI，也可執行 `npx firebase-tools deploy --only firestore:rules --project <projectId>`。
-4. 在 Firestore 建立 `editors` 集合。每個旅伴一份文件，文件 ID 為小寫的 Google 電子郵件地址。可加上布林欄位 `enabled: true`。安全規則以文件存在與否判斷權限，撤銷權限時刪除對應文件。
-5. 在 GitHub 的 Settings → Secrets and variables → Actions → Variables 加入 `VITE_FIREBASE_PROJECT_ID`、`VITE_FIREBASE_API_KEY`、`VITE_FIREBASE_APP_ID`，重新執行 Pages 部署。本機可使用相同變數名稱放進 `.env.local`。Firebase Web 設定可公開，服務帳戶金鑰不可放進前端或 repo。
+4. 在 GitHub 的 Settings → Secrets and variables → Actions → Variables 加入 `VITE_FIREBASE_PROJECT_ID`、`VITE_FIREBASE_API_KEY`、`VITE_FIREBASE_APP_ID`，重新執行 Pages 部署。本機可使用相同變數名稱放進 `.env.local`。Firebase Web 設定可公開，服務帳戶金鑰不可放進前端或 repo。
 
-網站允許訪客查閱行程，只有編輯名單內的 Google 帳號可儲存。第一次儲存某一天時，Firestore 會建立 `itinerary/day-01` 到 `itinerary/day-06` 其中對應的文件。首次儲存前會顯示 repo 的原始行程。正開啟同一天的訪客會收到更新。兩人同時儲存同一天時，Firestore 交易與版本檢查會防止後續提交覆蓋已儲存的內容。
+網站允許訪客查閱行程，使用已驗證的 Google 帳號登入即可儲存。第一次儲存某一天時，Firestore 會建立 `itinerary/day-01` 到 `itinerary/day-06` 其中對應的文件。首次儲存前會顯示 repo 的原始行程。正開啟同一天的訪客會收到更新。兩人同時儲存同一天時，Firestore 交易與版本檢查會防止後續提交覆蓋已儲存的內容。
