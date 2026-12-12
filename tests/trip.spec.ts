@@ -14,6 +14,7 @@ test('production subpath, images, navigation and responsive layout', async ({ pa
   await expect(page.getByRole('heading', { name: '初抵河內 · 老城散步' })).toBeVisible()
   await page.getByRole('button', { name: /DAY 05/ }).click()
   await expect(page.locator('.group')).toHaveText('4 人')
+  await page.locator('#trip-info > summary').click()
   await page.getByRole('button', { name: '寧平', exact: true }).click()
   await expect(page.locator('.place')).toHaveCount(2)
   await page.locator('#explore').getByRole('button', { name: '全部' }).click()

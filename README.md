@@ -38,3 +38,21 @@ Playwright 以 production build 模擬 `/hanoi-2027/` 路徑，測試四種視�
 取得公開發布同意後，建立名為 `hanoi-2027` 的 GitHub repository，設定 origin 並推送 `main`。在 Settings → Pages，選擇 GitHub Actions 為部署來源。GitHub Actions 工作流程可在 Actions 手動執行，也會於推送 `main` 時執行。
 
 預期網址為 `https://<github-username>.github.io/hanoi-2027/`。網站使用相對 base 與錨點連結，可直接重新整理含錨點的網址。請將護照號碼、訂位代碼、金鑰和其他私人資料保留在 repo 之外。
+
+## 啟用 Google 登入共編
+
+1. 在 Supabase 專案的 SQL Editor 執行 `supabase/itinerary.sql`。
+2. 在 SQL Editor 加入旅伴的 Google 電子郵件。按需要重複執行此語句。移除名單中的地址會立即撤銷該帳號的儲存權限。
+
+```sql
+insert into private.itinerary_editors (email)
+values ('traveler@example.com')
+on conflict do nothing;
+```
+
+3. 在 Google Cloud 建立 Web OAuth 用戶端。將 Supabase 提供的 Auth Callback URL 加入 Google 的 Authorized redirect URIs，並在 Supabase Authentication → Sign In / Providers → Google 填入取得的 Client ID 和 Client Secret。如果 Google OAuth 應用程式在 Testing 模式，需在 Google 的測試使用者名單加入旅伴。
+4. 在 Supabase Authentication → URL Configuration 設定 Site URL 和允許的轉址 `https://zane82128.github.io/hanoi-2027/`。需要本機測試時另加入本機 Vite URL。
+5. 在 GitHub 的 Settings → Secrets and variables → Actions → Variables，加上 `VITE_SUPABASE_URL` 與 `VITE_SUPABASE_PUBLISHABLE_KEY`。使用 Supabase 的公開 publishable key，請勿使用 secret 或 service role key。本機預覽可使用相同變數名稱放入 `.env.local`。
+6. 重新執行 Pages 部署。首次儲存前，各天使用 `src/data/trip.ts` 的原始內容。
+
+任何訪客可讀取目前行程，名單內的 Google 帳號登入後可儲存。每一天各有版本號，遇到同時修改時會保留先成功的版本。前景頁面約每 15 秒更新，切回分頁也會重新取得資料。預算及行前清單維持個人瀏覽器使用。GitHub Pages 兩個變數留空時，網站會顯示原始行程。

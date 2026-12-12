@@ -20,8 +20,8 @@ export const attractions = [
   { id: 'west-lake', area: areas[0], name: '西湖', en: 'West Lake Hanoi', description: '沿著開闊的湖岸散步，留時間看水景和周邊街區。', duration: '1–2 小時', ticket: '湖畔步道可自由步行', hours: null },
 ]
 
-interface Stop { title: string; time?: string; place?: string; note?: string }
-interface Day { title: string; destination: string; image?: string; group: string; summary: string; notes: string; stops: Stop[]; reservation?: string }
+export interface Stop { title: string; time?: string; place?: string; note?: string }
+export interface Day { title: string; destination: string; image?: string; group: string; summary: string; notes: string; stops: Stop[]; reservation?: string }
 export const days: Day[] = [
   { title: 'Hanoi Arrival & Old Quarter', destination: '初抵河內 · 老城散步', image: 'old-quarter', group: '5 人', summary: '由桃園出發，抵達河內後安排老城、湖畔與週末夜市。', notes: '飯店、入住安排及市區段時間待確認。', stops: [
     { title: '桃園國際機場第二航廈集合', time: '06:30' }, { title: '長榮航空 EVA Air BR397', time: '09:15–11:35' }, { title: '抵達河內內排國際機場', time: '11:35' }, { title: '前往飯店', time: '12:30' }, { title: '河內老城區（三十六古街）', place: 'old-quarter' }, { title: '還劍湖', place: 'hoan-kiem' }, { title: '河內週末夜市', note: '集合地點及造訪時段待確認。' },

@@ -1,14 +1,17 @@
 import { useEffect, useState } from 'react'
-import { ArrowDown, ArrowRight, CalendarDays, ChevronDown, Compass, Hotel, Menu, Plane, Users, X } from 'lucide-react'
-import { areas, attractions, checklist, days, flights, foodCategories, guide, lodging, pending, restaurants, trip } from './data/trip'
+import { ArrowDown, ArrowRight, CalendarDays, ChevronDown, Compass, Hotel, Menu, Pencil, Plane, Users, X } from 'lucide-react'
+import { areas, attractions, checklist, days, flights, foodCategories, guide, lodging, pending, restaurants, trip, type Day } from './data/trip'
 import { Filters, Heading, MapLink, Photo } from './components'
 import { useStored } from './storage'
 import Budget from './Budget'
+import ItineraryEditor from './ItineraryEditor'
+import { getEditor, readSharedDays, sharedEnabled, signInEditor, signOutEditor, type SharedDay } from './sharedItinerary'
 
 const links = [
-  ['itinerary', '每日行程'], ['flights', '航班'], ['stay', '住宿'], ['explore', '景點'],
-  ['food', '美食'], ['budget', '預算'], ['checklist', '清單'], ['guide', '旅遊資訊'],
+  ['itinerary', '每日行程'], ['trip-info', '旅遊資料'], ['trip-tools', '行前工具'],
 ]
+const infoSections = ['flights', 'stay', 'explore', 'food', 'guide']
+const toolSections = ['budget', 'checklist']
 const dayMs = 86_400_000
 const vietnamDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' })
 
@@ -34,27 +37,115 @@ function Countdown() {
 
 function Itinerary() {
   const [dayIndex, setDayIndex] = useState(0)
-  const day = days[dayIndex]
+  const [records, setRecords] = useState<SharedDay[]>([])
+  const [ready, setReady] = useState(false)
+  const [syncError, setSyncError] = useState(false)
+  const [editing, setEditing] = useState<{ day: Day; revision: number } | null>(null)
+  const [notice, setNotice] = useState('')
+  const [editor, setEditor] = useState<Awaited<ReturnType<typeof getEditor>>>(null)
+  const [authBusy, setAuthBusy] = useState(sharedEnabled)
+  const [authError, setAuthError] = useState('')
+  useEffect(() => {
+    if (!sharedEnabled) return
+    let active = true
+    void getEditor().then(value => {
+      if (active) setEditor(value)
+    }).catch(() => {
+      if (active) setAuthError('無法確認 Google 登入，請重新整理後再試。')
+    }).finally(() => {
+      if (active) setAuthBusy(false)
+    })
+    return () => { active = false }
+  }, [])
+  async function changeLogin() {
+    setAuthBusy(true)
+    setAuthError('')
+    try {
+      if (editor) {
+        await signOutEditor()
+        setEditor(null)
+        setEditing(null)
+        setAuthBusy(false)
+      } else {
+        await signInEditor()
+      }
+    } catch {
+      setAuthError('Google 登入或登出失敗，請再試一次。')
+      setAuthBusy(false)
+    }
+  }
+  useEffect(() => {
+    if (!sharedEnabled) return
+    let active = true
+    let fetching = false
+    async function refresh() {
+      if (fetching || document.hidden) return
+      fetching = true
+      try {
+        const incoming = await readSharedDays()
+        if (!active) return
+        setRecords(previous => incoming.reduce(mergeRecord, previous))
+        setReady(true)
+        setSyncError(false)
+      } catch {
+        if (active) setSyncError(true)
+      } finally {
+        fetching = false
+      }
+    }
+    void refresh()
+    const interval = window.setInterval(refresh, 15000)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      active = false
+      window.clearInterval(interval)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [])
+  const record = records.find(item => item.day_number === dayIndex + 1)
+  const revision = record?.revision ?? 0
+  const day = { ...days[dayIndex], ...record?.content }
   const date = new Date(Date.UTC(2027, 0, dayIndex + 2))
   const weekday = new Intl.DateTimeFormat('zh-TW', { weekday: 'short', timeZone: 'UTC' }).format(date)
   const photo = attractions.find(item => item.id === day.image)
   return <section className="section shell" id="itinerary">
-    <Heading en="The Itinerary" title="每日行程">從老城的街巷走到寧平與下龍灣，再回到河內慢慢探索。</Heading>
+    <Heading en="The Itinerary" title="每日行程">{sharedEnabled && '所有旅伴共用同一份行程。儲存後，其他人會在約 15 秒內看到更新。'}</Heading>
+    {sharedEnabled && <div className="itinerary-account">
+      {editor && <span>{editor.email}{!editor.allowed && ' · 只有列入名單的旅伴可以編輯'}</span>}
+      <button className="map" type="button" disabled={authBusy || !!editing} onClick={() => void changeLogin()}>{editor ? '登出' : '使用 Google 登入'}</button>
+      {authError && <p role="alert">{authError}</p>}
+    </div>}
+    {sharedEnabled && !ready && <p className="sync-note">{syncError ? '目前無法連線，正在顯示原始行程。' : '正在讀取共用行程…'}</p>}
+    {sharedEnabled && ready && syncError && <p className="sync-note" role="status">目前無法更新，正在顯示上次取得的行程。</p>}
+    {notice && <p className="sync-note" role="status">{notice}</p>}
     <div className="days">
-      {days.map((item, index) => <button aria-pressed={dayIndex === index} type="button" key={item.title} onClick={() => setDayIndex(index)}>
+      {days.map((item, index) => <button aria-pressed={dayIndex === index} type="button" key={item.title} disabled={!!editing} onClick={() => { setDayIndex(index); setNotice('') }}>
         <span>DAY {String(index + 1).padStart(2, '0')}</span><strong>01/{String(index + 2).padStart(2, '0')}</strong>
       </button>)}
     </div>
+    {editing ? <ItineraryEditor day={editing.day} dayNumber={dayIndex + 1} revision={editing.revision} latestRevision={revision} onSaved={saved => {
+      setRecords(previous => mergeRecord(previous, saved))
+      setEditing(null)
+      setNotice('共用行程已更新。')
+    }} onClose={() => setEditing(null)} /> :
     <div className="day-panel" key={day.title}>
       <div className="day-cover">{photo ? <Photo key={photo.id} id={photo.id} alt={photo.name} /> : <div className="departure-cover"><Plane size={52} strokeWidth={1} /><span>HAN → TPE</span></div>}</div>
-      <div className="day-intro"><p className="eyebrow">DAY {String(dayIndex + 1).padStart(2, '0')} · 01/{String(dayIndex + 2).padStart(2, '0')} · {weekday}</p><h3>{day.destination}</h3><div className="english">{day.title}</div><p>{day.summary}</p><div className="group"><Users size={17} /> {day.group}</div></div>
-      <ol className="timeline">{day.stops.map(stop => {
+      <div className="day-intro"><p className="eyebrow">DAY {String(dayIndex + 1).padStart(2, '0')} · 01/{String(dayIndex + 2).padStart(2, '0')} · {weekday}</p><h3>{day.destination}</h3><div className="english">{day.title}</div><p>{day.summary}</p><div className="group"><Users size={17} /> {day.group}</div>
+        {editor?.allowed && <button className="map" type="button" disabled={!ready || syncError} onClick={() => { setNotice(''); setEditing({ day, revision }) }}><Pencil size={16} /> 編輯本日行程</button>}
+      </div>
+      <ol className="timeline">{day.stops.map((stop, index) => {
         const place = attractions.find(item => item.id === stop.place)
-        return <li key={stop.title}><span className="time">{stop.time ?? pending}</span><div><strong>{stop.title}</strong>{(stop.note || place) && <p>{stop.note ?? place?.description}</p>}{place && <MapLink query={place.en} />}</div></li>
+        return <li key={index}><span className="time">{stop.time || pending}</span><div><strong>{stop.title}</strong>{(stop.note || place) && <p>{stop.note || place?.description}</p>}{place && <MapLink query={place.en} />}</div></li>
       })}</ol>
       <aside className="day-note"><strong>預訂狀態 · {day.reservation ?? pending}</strong><p>{day.notes}</p></aside>
-    </div>
+    </div>}
   </section>
+}
+
+function mergeRecord(records: SharedDay[], incoming: SharedDay) {
+  const present = records.find(record => record.day_number === incoming.day_number)
+  if (present && present.revision >= incoming.revision) return records
+  return [...records.filter(record => record.day_number !== incoming.day_number), incoming]
 }
 
 function FlightsAndStay() {
@@ -122,12 +213,30 @@ function Checklist() {
 export default function App() {
   const [menu, setMenu] = useState(false)
   const closeMenu = () => setMenu(false)
+  useEffect(() => {
+    function revealSection() {
+      const id = window.location.hash.slice(1)
+      const group = id === 'trip-info' || infoSections.includes(id) ? 'trip-info'
+        : id === 'trip-tools' || toolSections.includes(id) ? 'trip-tools' : null
+      if (!group) return
+      const details = document.getElementById(group)
+      if (details instanceof HTMLDetailsElement) details.open = true
+      window.requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView())
+    }
+    revealSection()
+    window.addEventListener('hashchange', revealSection)
+    return () => window.removeEventListener('hashchange', revealSection)
+  }, [])
   return <>
     <a className="skip" href="#itinerary">跳至每日行程</a>
     <header className="site-header"><div className="shell header-inner">
       <a className="brand" href="#home" onClick={closeMenu}><Compass size={20} strokeWidth={1.5} /> HANOI <span>2027</span></a>
       <button className="icon-button menu-toggle" aria-expanded={menu} aria-controls="site-nav" aria-label={menu ? '關閉選單' : '開啟選單'} onClick={() => setMenu(!menu)}>{menu ? <X /> : <Menu />}</button>
-      <nav id="site-nav" aria-label="主要導覽" className={menu ? 'open' : ''} onKeyDown={event => { if (event.key === 'Escape') closeMenu() }}>{links.map(([id, name]) => <a key={id} href={`#${id}`} onClick={closeMenu}>{name}</a>)}</nav>
+      <nav id="site-nav" aria-label="主要導覽" className={menu ? 'open' : ''} onKeyDown={event => { if (event.key === 'Escape') closeMenu() }}>{links.map(([id, name]) => <a key={id} href={`#${id}`} onClick={() => {
+        closeMenu()
+        const details = document.getElementById(id)
+        if (details instanceof HTMLDetailsElement) details.open = true
+      }}>{name}</a>)}</nav>
     </div></header>
     <main>
       <section className="hero" id="home">
@@ -135,9 +244,17 @@ export default function App() {
         <div className="hero-content shell"><p className="eyebrow">JAN 02 — JAN 07, 2027</p><h1>HANOI <em>2027</em></h1><p className="subtitle">A Journey Through Northern Vietnam</p><a href="#itinerary" className="button hero-button">查看行程 <ArrowDown size={17} /></a></div>
         <p className="hero-caption">TRÀNG AN, NINH BÌNH</p>
       </section>
-      <div className="trip-strip"><div className="shell trip-inner"><div><CalendarDays size={20} /><span><strong>6 Days / 5 Nights</strong><small>旅行天數</small></span></div><div><Users size={20} /><span><strong>5 Travelers</strong><small>1/5 晚間起 4 人</small></span></div><Countdown /></div></div>
-      <Itinerary /><FlightsAndStay /><Explore /><Food /><Budget /><Checklist />
-      <section className="section shell" id="guide"><Heading en="Travel Guide" title="旅遊資訊" /><div className="guide">{guide.map(item => <details key={item.title}><summary><strong>{item.title}</strong><span>{item.status}</span><ChevronDown size={18} /></summary><p>{item.detail} {item.source && <a href={item.source} target="_blank" rel="noreferrer">資料來源 <ArrowRight size={14} /></a>}</p></details>)}</div></section>
+      <Itinerary />
+      <details className="trip-group" id="trip-info">
+        <summary className="shell"><div><strong>旅遊資料</strong><span>航班、住宿、景點、美食與旅遊資訊</span></div><ChevronDown size={20} /></summary>
+        <div className="trip-strip"><div className="shell trip-inner"><div><CalendarDays size={20} /><span><strong>6 Days / 5 Nights</strong><small>旅行天數</small></span></div><div><Users size={20} /><span><strong>5 Travelers</strong><small>1/5 晚間起 4 人</small></span></div><Countdown /></div></div>
+        <FlightsAndStay /><Explore /><Food />
+        <section className="section shell" id="guide"><Heading en="Travel Guide" title="旅遊資訊" /><div className="guide">{guide.map(item => <details key={item.title}><summary><strong>{item.title}</strong><span>{item.status}</span><ChevronDown size={18} /></summary><p>{item.detail} {item.source && <a href={item.source} target="_blank" rel="noreferrer">資料來源 <ArrowRight size={14} /></a>}</p></details>)}</div></section>
+      </details>
+      <details className="trip-group" id="trip-tools">
+        <summary className="shell"><div><strong>行前工具</strong><span>預算與準備清單</span></div><ChevronDown size={20} /></summary>
+        <Budget /><Checklist />
+      </details>
     </main>
     <footer><div className="shell footer-inner"><a className="brand" href="#home"><Compass size={20} /> HANOI <span>2027</span></a><a href={`${import.meta.env.BASE_URL}image-credits.html`}>攝影來源與授權</a></div></footer>
   </>
