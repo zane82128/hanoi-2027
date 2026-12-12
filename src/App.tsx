@@ -5,7 +5,7 @@ import { Filters, Heading, MapLink, Photo } from './components'
 import { useStored } from './storage'
 import Budget from './Budget'
 import ItineraryEditor from './ItineraryEditor'
-import { readSharedDay, sharedEnabled, signInEditor, signOutEditor, type SharedDay } from './sharedItinerary'
+import { sharedEnabled, signInEditor, signOutEditor, subscribeEditor, subscribeSharedDay, type Editor, type SharedDay } from './sharedItinerary'
 
 const links = [
   ['itinerary', '每日行程'], ['trip-info', '旅遊資料'], ['trip-tools', '行前工具'],
@@ -35,44 +35,25 @@ function Countdown() {
   return <div className="countdown"><span>距離出發</span><div>{values.map(([amount, unit]) => <span key={unit}><strong>{String(amount).padStart(2, '0')}</strong> {unit}</span>)}</div></div>
 }
 
-function Itinerary({ login }: { login: { token: string | null; error: string } }) {
+function Itinerary() {
   const [dayIndex, setDayIndex] = useState(0)
-  const [signedIn, setSignedIn] = useState(Boolean(login.token))
+  const [editor, setEditor] = useState<Editor | null>(null)
+  const [authBusy, setAuthBusy] = useState(false)
+  const [authError, setAuthError] = useState('')
   const [notice, setNotice] = useState('')
   const [record, setRecord] = useState<(SharedDay & { index: number }) | null>(null)
-  const [editing, setEditing] = useState<SharedDay | null>(null)
+  const [editing, setEditing] = useState<{ day: (typeof days)[number]; revision: number } | null>(null)
   const [syncError, setSyncError] = useState(false)
-  const [refreshKey, setRefreshKey] = useState(0)
+  useEffect(() => sharedEnabled ? subscribeEditor(setEditor, () => setAuthError('無法確認 Google 帳號的編輯權限。')) : undefined, [])
   useEffect(() => {
     if (!sharedEnabled) return
-    const controller = new AbortController()
-    let reading = false
-    async function refresh() {
-      if (reading || document.hidden) return
-      reading = true
-      try {
-        const latest = await readSharedDay(dayIndex + 1, controller.signal)
-        if (!controller.signal.aborted) {
-          setRecord({ ...latest, index: dayIndex })
-          setSyncError(false)
-        }
-      } catch {
-        if (!controller.signal.aborted) setSyncError(true)
-      } finally {
-        reading = false
-      }
-    }
-    void refresh()
-    const interval = window.setInterval(refresh, 15000)
-    document.addEventListener('visibilitychange', refresh)
-    return () => {
-      controller.abort()
-      window.clearInterval(interval)
-      document.removeEventListener('visibilitychange', refresh)
-    }
-  }, [dayIndex, refreshKey])
+    return subscribeSharedDay(dayIndex + 1, latest => {
+      setRecord(previous => previous?.index === dayIndex && previous.revision > latest.revision ? previous : { ...latest, index: dayIndex })
+      setSyncError(false)
+    }, () => setSyncError(true))
+  }, [dayIndex])
   const current = record?.index === dayIndex ? record : null
-  const day = current?.day ?? days[dayIndex]
+  const day = { ...days[dayIndex], ...current?.content }
   const dayFile = `day-${String(dayIndex + 1).padStart(2, '0')}.json`
   const date = new Date(Date.UTC(2027, 0, dayIndex + 2))
   const weekday = new Intl.DateTimeFormat('zh-TW', { weekday: 'short', timeZone: 'UTC' }).format(date)
@@ -80,13 +61,20 @@ function Itinerary({ login }: { login: { token: string | null; error: string } }
   return <section className="section shell" id="itinerary">
     <Heading en="The Itinerary" title="每日行程">{sharedEnabled ? '登入後即可編輯。儲存會更新大家共用的行程。' : '行程存放在 GitHub。修改提交後，網站會自動更新。'}</Heading>
     {sharedEnabled && <div className="itinerary-account">
-      <button className="map" type="button" onClick={() => {
-        if (!signedIn) { signInEditor(); return }
-        signOutEditor()
-        setSignedIn(false)
-        setEditing(null)
-      }} disabled={!!editing}>{signedIn ? '登出' : '使用 Google 登入'}</button>
-      {login.error && <p role="alert">{login.error}</p>}
+      {editor && <span>{editor.email}{!editor.allowed && ' · 僅供查看'}</span>}
+      <button className="map" type="button" onClick={async () => {
+        setAuthBusy(true)
+        setAuthError('')
+        try {
+          if (editor) await signOutEditor()
+          else await signInEditor()
+        } catch {
+          setAuthError('Google 登入或登出未完成，請再試一次。')
+        } finally {
+          setAuthBusy(false)
+        }
+      }} disabled={!!editing || authBusy}>{editor ? '登出' : '使用 Google 登入'}</button>
+      {authError && <p role="alert">{authError}</p>}
     </div>}
     {notice && <p role="status">{notice}</p>}
     {sharedEnabled && syncError && <p role="status">暫時無法讀取最新行程。</p>}
@@ -95,16 +83,17 @@ function Itinerary({ login }: { login: { token: string | null; error: string } }
         <span>DAY {String(index + 1).padStart(2, '0')}</span><strong>01/{String(index + 2).padStart(2, '0')}</strong>
       </button>)}
     </div>
-    {editing ? <ItineraryEditor day={editing.day} dayNumber={dayIndex + 1} sha={editing.sha} latestSha={current?.sha ?? editing.sha} onSaved={saved => {
-      setRecord({ ...saved, index: dayIndex })
+    {editing ? <ItineraryEditor day={editing.day} dayNumber={dayIndex + 1} revision={editing.revision} latestRevision={current?.revision ?? editing.revision} onSaved={saved => {
+      setRecord(previous => previous?.index === dayIndex && previous.revision > saved.revision ? previous : { ...saved, index: dayIndex })
       setEditing(null)
       setNotice('共用行程已儲存。')
-      setRefreshKey(key => key + 1)
     }} onClose={() => setEditing(null)} /> :
     <div className="day-panel" key={day.title}>
       <div className="day-cover">{photo ? <Photo key={photo.id} id={photo.id} alt={photo.name} /> : <div className="departure-cover"><Plane size={52} strokeWidth={1} /><span>HAN → TPE</span></div>}</div>
       <div className="day-intro"><p className="eyebrow">DAY {String(dayIndex + 1).padStart(2, '0')} · 01/{String(dayIndex + 2).padStart(2, '0')} · {weekday}</p><h3>{day.destination}</h3><div className="english">{day.title}</div><p>{day.summary}</p><div className="group"><Users size={17} /> {day.group}</div>
-        {sharedEnabled ? signedIn && <button className="map" type="button" disabled={!current || syncError} onClick={() => { setNotice(''); setEditing(current) }}><Pencil size={16} /> 編輯本日行程</button>
+        {sharedEnabled ? editor?.allowed && <button className="map" type="button" disabled={!current || syncError} onClick={() => {
+          if (current) { setNotice(''); setEditing({ day, revision: current.revision }) }
+        }}><Pencil size={16} /> 編輯本日行程</button>
           : <a className="map" href={`https://github.com/zane82128/hanoi-2027/edit/main/src/data/itinerary/${dayFile}`} target="_blank" rel="noreferrer"><Pencil size={16} /> 在 GitHub 編輯本日行程</a>}
       </div>
       <ol className="timeline">{day.stops.map((stop, index) => {
@@ -178,7 +167,7 @@ function Checklist() {
   </section>
 }
 
-export default function App({ login }: { login: { token: string | null; error: string } }) {
+export default function App() {
   const [menu, setMenu] = useState(false)
   const closeMenu = () => setMenu(false)
   useEffect(() => {
@@ -212,7 +201,7 @@ export default function App({ login }: { login: { token: string | null; error: s
         <div className="hero-content shell"><p className="eyebrow">JAN 02 — JAN 07, 2027</p><h1>HANOI <em>2027</em></h1><p className="subtitle">A Journey Through Northern Vietnam</p><a href="#itinerary" className="button hero-button">查看行程 <ArrowDown size={17} /></a></div>
         <p className="hero-caption">TRÀNG AN, NINH BÌNH</p>
       </section>
-      <Itinerary login={login} />
+      <Itinerary />
       <details className="trip-group" id="trip-info">
         <summary className="shell"><div><strong>旅遊資料</strong><span>航班、住宿、景點、美食與旅遊資訊</span></div><ChevronDown size={20} /></summary>
         <div className="trip-strip"><div className="shell trip-inner"><div><CalendarDays size={20} /><span><strong>6 Days / 5 Nights</strong><small>旅行天數</small></span></div><div><Users size={20} /><span><strong>5 Travelers</strong><small>1/5 晚間起 4 人</small></span></div><Countdown /></div></div>

@@ -1,50 +1,95 @@
 import type { Day } from './data/trip'
 
-const endpoint = import.meta.env.VITE_ITINERARY_API_URL?.replace(/\/$/, '')
-const storageKey = 'hanoi-itinerary-session'
+const projectId = import.meta.env.VITE_FIREBASE_PROJECT_ID
+const apiKey = import.meta.env.VITE_FIREBASE_API_KEY
+const appId = import.meta.env.VITE_FIREBASE_APP_ID
 
 export type SharedContent = Pick<Day, 'destination' | 'summary' | 'notes' | 'stops'> & { reservation: string }
-export interface SharedDay { sha: string; day: Day }
-export const sharedEnabled = Boolean(endpoint)
+export interface SharedDay { revision: number; content: SharedContent | null }
+export interface Editor { email: string; allowed: boolean }
+export const sharedEnabled = Boolean(projectId && apiKey && appId)
 
-export function readLogin() {
-  if (!sharedEnabled) return { token: null, error: '' }
-  const parameters = new URLSearchParams(window.location.hash.slice(1))
-  const token = parameters.get('session')
-  const error = parameters.get('login_error')
-  if (token || error) {
-    window.history.replaceState(null, '', window.location.pathname + window.location.search + '#itinerary')
-    if (token) sessionStorage.setItem(storageKey, token)
-    if (error) {
-      sessionStorage.removeItem(storageKey)
-      return { token: null, error: error === 'denied' ? '此 Google 帳號沒有行程編輯權限。' : 'Google 登入未完成，請再試一次。' }
-    }
-  }
-  return { token: sessionStorage.getItem(storageKey), error: '' }
-}
-
-export function signInEditor() {
-  window.location.assign(endpoint + '/auth/google')
-}
-
-export function signOutEditor() {
-  sessionStorage.removeItem(storageKey)
-}
-
-export async function readSharedDay(dayNumber: number, signal: AbortSignal): Promise<SharedDay> {
-  const response = await fetch(`${endpoint}/days/${dayNumber}`, { signal })
-  if (!response.ok) throw new Error('READ_FAILED')
-  return await response.json() as SharedDay
-}
-
-export async function saveSharedDay(dayNumber: number, sha: string, content: SharedContent): Promise<SharedDay> {
-  const response = await fetch(`${endpoint}/days/${dayNumber}`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + sessionStorage.getItem(storageKey) },
-    body: JSON.stringify({ sha, draft: content }),
+const connection = sharedEnabled
+  ? Promise.all([import('firebase/app'), import('firebase/auth'), import('firebase/firestore')]).then(([appModule, authModule, firestore]) => {
+    const app = appModule.initializeApp({ projectId, apiKey, appId, authDomain: `${projectId}.firebaseapp.com` })
+    return { firestore, authModule, auth: authModule.getAuth(app), db: firestore.getFirestore(app) }
   })
-  if (response.status === 403) throw new Error('EDITOR_NOT_ALLOWED')
-  if (response.status === 409) throw new Error('ITINERARY_CONFLICT')
-  if (!response.ok) throw new Error('SAVE_FAILED')
-  return await response.json() as SharedDay
+  : null
+
+export function subscribeEditor(onEditor: (editor: Editor | null) => void, onError: () => void) {
+  let active = true
+  let stopAuth: (() => void) | undefined
+  let stopPermission: (() => void) | undefined
+  void connection?.then(({ auth, authModule, db, firestore }) => {
+    if (!active) return
+    stopAuth = authModule.onAuthStateChanged(auth, user => {
+      stopPermission?.()
+      stopPermission = undefined
+      onEditor(null)
+      if (!user?.email || !user.emailVerified) return
+      const email = user.email.toLowerCase()
+      stopPermission = firestore.onSnapshot(firestore.doc(db, 'editors', email),
+        snapshot => onEditor({ email, allowed: snapshot.exists() }),
+        () => { onEditor({ email, allowed: false }); onError() })
+    }, onError)
+  }).catch(onError)
+  return () => { active = false; stopAuth?.(); stopPermission?.() }
+}
+
+export async function signInEditor() {
+  const client = await connection
+  if (!client) return
+  const provider = new client.authModule.GoogleAuthProvider()
+  provider.setCustomParameters({ prompt: 'select_account' })
+  await client.authModule.signInWithPopup(client.auth, provider)
+}
+
+export async function signOutEditor() {
+  const client = await connection
+  if (client) await client.authModule.signOut(client.auth)
+}
+
+function record(data?: { revision?: number; content?: SharedContent }): SharedDay | null {
+  if (!data) return { revision: 0, content: null }
+  const { revision, content } = data
+  if (typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision < 1 || !content) return null
+  if (![content.destination, content.summary, content.notes, content.reservation].every(value => typeof value === 'string')) return null
+  if (!Array.isArray(content.stops) || content.stops.some(stop => !stop || typeof stop.title !== 'string'
+    || [stop.time, stop.note, stop.place].some(value => value !== undefined && typeof value !== 'string'))) return null
+  return { revision, content }
+}
+
+export function subscribeSharedDay(dayNumber: number, onUpdate: (day: SharedDay) => void, onError: () => void) {
+  let active = true
+  let unsubscribe: (() => void) | undefined
+  void connection?.then(({ firestore, db }) => {
+    if (!active) return
+    const ref = firestore.doc(db, 'itinerary', `day-${String(dayNumber).padStart(2, '0')}`)
+    unsubscribe = firestore.onSnapshot(ref, { includeMetadataChanges: true }, snapshot => {
+      if (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) return
+      const latest = record(snapshot.data())
+      if (latest) onUpdate(latest)
+      else onError()
+    }, onError)
+  }).catch(onError)
+  return () => { active = false; unsubscribe?.() }
+}
+
+export async function saveSharedDay(dayNumber: number, revision: number, content: SharedContent): Promise<SharedDay> {
+  const client = await connection
+  if (!client) throw new Error('SAVE_FAILED')
+  const { firestore, db } = client
+  const ref = firestore.doc(db, 'itinerary', `day-${String(dayNumber).padStart(2, '0')}`)
+  try {
+    return await firestore.runTransaction(db, async transaction => {
+      const previous = await transaction.get(ref)
+      if ((previous.data()?.revision ?? 0) !== revision) throw new Error('ITINERARY_CONFLICT')
+      const next = { revision: revision + 1, content }
+      transaction.set(ref, { ...next, updatedAt: firestore.serverTimestamp() })
+      return next
+    })
+  } catch (error) {
+    if (error && typeof error === 'object' && 'code' in error && error.code === 'permission-denied') throw new Error('EDITOR_NOT_ALLOWED')
+    throw error
+  }
 }

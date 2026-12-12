@@ -3,14 +3,14 @@ import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react'
 import { attractions, pending, type Day, type Stop } from './data/trip'
 import { saveSharedDay, type SharedDay, type SharedContent } from './sharedItinerary'
 
-export default function ItineraryEditor({ day, dayNumber, sha, latestSha, onSaved, onClose }: {
-  day: Day; dayNumber: number; sha: string; latestSha: string
+export default function ItineraryEditor({ day, dayNumber, revision, latestRevision, onSaved, onClose }: {
+  day: Day; dayNumber: number; revision: number; latestRevision: number
   onSaved: (record: SharedDay) => void; onClose: () => void
 }) {
   const [stops, setStops] = useState(() => day.stops.map(stop => ({ ...stop, key: crypto.randomUUID() })))
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState('')
-  const changed = sha !== latestSha
+  const changed = revision !== latestRevision
   function changeStop(key: string, field: keyof Stop, value: string) {
     setStops(stops.map(stop => stop.key === key ? { ...stop, [field]: value } : stop))
   }
@@ -40,7 +40,7 @@ export default function ItineraryEditor({ day, dayNumber, sha, latestSha, onSave
     setSaving(true)
     setMessage('')
     try {
-      const result = await saveSharedDay(dayNumber, sha, content)
+      const result = await saveSharedDay(dayNumber, revision, content)
       onSaved(result)
     } catch (error) {
       const reason = error instanceof Error ? error.message : ''

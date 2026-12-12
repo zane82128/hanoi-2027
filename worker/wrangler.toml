@@ -1,8 +1,0 @@
-name = "hanoi-itinerary"
-main = "index.mjs"
-compatibility_date = "2026-12-01"
-
-[vars]
-SITE_URL = "https://zane82128.github.io/hanoi-2027/"
-GITHUB_REPOSITORY = "zane82128/hanoi-2027"
-GITHUB_BRANCH = "main"

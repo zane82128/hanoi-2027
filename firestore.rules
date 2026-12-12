@@ -1,0 +1,51 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function googleUser() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string
+        && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+    function email() {
+      return request.auth.token.email.lower();
+    }
+    function isEditor() {
+      return googleUser() && exists(/databases/$(database)/documents/editors/$(email()));
+    }
+    function validDayId(dayId) {
+      return dayId.matches('day-0[1-6]');
+    }
+    function validContent(content) {
+      return content is map
+        && content.keys().hasOnly(['destination', 'summary', 'notes', 'reservation', 'stops'])
+        && content.destination is string
+        && content.destination.size() > 0
+        && content.destination.size() <= 120
+        && content.summary is string
+        && content.summary.size() <= 2000
+        && content.notes is string
+        && content.notes.size() <= 2000
+        && content.reservation is string
+        && content.reservation.size() <= 120
+        && content.stops is list
+        && content.stops.size() <= 40;
+    }
+    function validWrite() {
+      return request.resource.data.keys().hasOnly(['revision', 'content', 'updatedAt'])
+        && request.resource.data.revision is int
+        && request.resource.data.updatedAt == request.time
+        && validContent(request.resource.data.content);
+    }
+    match /editors/{address} {
+      allow get: if googleUser() && address == email();
+    }
+    match /itinerary/{dayId} {
+      allow get: if validDayId(dayId);
+      allow create: if validDayId(dayId) && isEditor()
+        && validWrite() && request.resource.data.revision == 1;
+      allow update: if validDayId(dayId) && isEditor()
+        && validWrite() && request.resource.data.revision == resource.data.revision + 1;
+    }
+  }
+}

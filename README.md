@@ -17,7 +17,7 @@ npm run dev
 
 - 行程以日期分成六個 JSON 檔，`day-01.json` 到 `day-06.json`。Google 登入功能啟用前，repo 維護者可使用「在 GitHub 編輯本日行程」直接開啟選定日期的編輯器。
 - 修改 `destination`（目的地）、`summary`（摘要）、`notes`（備註）、`reservation`（預訂狀態，選填），或在 `stops` 依序編排行程。`stops` 各項需填 `title`，可選填 `time`、`place`（既有景點 ID）、`note`。時間未知時可省略。
-- 修改進入 `main` 後，GitHub Actions 會自動部署新版網站。啟用共編時，前景頁面約每 15 秒直接取得所選日期的新版 JSON。
+- 修改原始 JSON 並提交至 `main` 後，GitHub Actions 會自動部署。啟用 Firebase 共編後，已有共編資料的日期以 Firestore 為準。
 - 景點新增至 `attractions`，使用唯一 ID、指定分類及提供介紹。門票與開放時間未知時填 `null`。
 - 餐廳新增至 `restaurants`，使用 `foodCategories` 中既有分類。可填照片 ID、推薦餐點、價位、地址、地圖搜尋詞和備註。
 - 航班修改 `flights`。起飛與抵達分別使用當地時間。住宿更新 `lodging`，待確認欄位用 `null`。
@@ -29,7 +29,6 @@ npm run dev
 ```sh
 npm run lint
 npm run build
-node --test tests/worker.test.mjs
 npx playwright install chromium
 npm test
 ```
@@ -42,14 +41,12 @@ Playwright 以 production build 模擬 `/hanoi-2027/` 路徑，測試四種視�
 
 預期網址為 `https://<github-username>.github.io/hanoi-2027/`。網站使用相對 base 與錨點連結，可直接重新整理含錨點的網址。請將護照號碼、訂位代碼、金鑰和其他私人資料保留在 repo 之外。
 
-## 啟用網站內 Google 登入編輯
+## 啟用 Firebase 共編
 
-共用資料只有 repo 的六個 JSON 檔。Cloudflare Worker 負責 Google 登入、帳號名單與帶檔案 SHA 的 GitHub 寫入。每次修改會留在 Git 歷史。
+1. 在 [Firebase Console](https://console.firebase.google.com/) 用 Google 帳號建立 Spark 專案，註冊 Web App。取得 Firebase Web 設定中的 `projectId`、`apiKey` 與 `appId`。
+2. 在 Authentication 啟用 Google 登入，並在 Settings → Authorized domains 加入 `zane82128.github.io`。若需本機登入測試，另加 `localhost`。
+3. 建立 Cloud Firestore 的預設資料庫。從 Console 的 Rules 分頁發布 `firestore.rules`。若已設定 Firebase CLI，也可執行 `npx firebase-tools deploy --only firestore:rules --project <projectId>`。
+4. 在 Firestore 建立 `editors` 集合。每個旅伴一份文件，文件 ID 為小寫的 Google 電子郵件地址。可加上布林欄位 `enabled: true`。安全規則以文件存在與否判斷權限，撤銷權限時刪除對應文件。
+5. 在 GitHub 的 Settings → Secrets and variables → Actions → Variables 加入 `VITE_FIREBASE_PROJECT_ID`、`VITE_FIREBASE_API_KEY`、`VITE_FIREBASE_APP_ID`，重新執行 Pages 部署。本機可使用相同變數名稱放進 `.env.local`。Firebase Web 設定可公開，服務帳戶金鑰不可放進前端或 repo。
 
-1. 登入 Cloudflare，從 repo 根目錄執行 `npx wrangler deploy --config worker/wrangler.toml`，取得 Worker URL。
-2. 建立 Google Web OAuth 用戶端，將 `https://<worker-host>/auth/callback` 加入 Authorized redirect URIs。若 OAuth 應用程式處於 Testing，將旅伴加入 Google 的測試使用者名單。
-3. 在 Worker 設定秘密 `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET`、`SESSION_SECRET`、`EDITOR_EMAILS` 和 `GITHUB_TOKEN`。使用至少 32 位元組的隨機登入簽章密鑰。編輯名單填旅伴的 Google 電子郵件，以逗號或空白分隔。GitHub token 使用只授權此 repo、Contents 讀寫的 fine-grained PAT。可用 `npx wrangler secret put <名稱> --config worker/wrangler.toml` 輸入各值。
-4. 在 GitHub 的 Settings → Secrets and variables → Actions → Variables 加入 `VITE_ITINERARY_API_URL`，值是 Worker 的公開 URL。重新執行 Pages 部署。
-5. 用名單內的 Google 帳號登入，在網站上儲存一筆修改，再從另一個瀏覽器確認 GitHub 上的 JSON 更新。
-
-各項秘密只存在 Worker。前端建置只取得 Worker URL。行程及提交歷史目前是公開 repo 的一部分。
+網站允許訪客查閱行程，只有編輯名單內的 Google 帳號可儲存。第一次儲存某一天時，Firestore 會建立 `itinerary/day-01` 到 `itinerary/day-06` 其中對應的文件。首次儲存前會顯示 repo 的原始行程。正開啟同一天的訪客會收到更新。兩人同時儲存同一天時，Firestore 交易與版本檢查會防止後續提交覆蓋已儲存的內容。
