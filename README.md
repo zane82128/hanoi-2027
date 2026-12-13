@@ -43,6 +43,8 @@ Playwright 以 production build 模擬 `/hanoi-2027/` 路徑，測試四種視�
 
 「我的旅程」可建立獨立旅程，最多 60 天，每天最多 40 個行程項目。新旅程預設為私人。旅程擁有者可調整分享權限，持共編連結且透過 Google 登入的人可編輯和調整天數。多人同時儲存時，版本檢查會避免覆蓋更新。匯出 PDF 使用瀏覽器的「另存為 PDF」，純文字下載包含整趟旅程。
 
+建立者可在旅程列表刪除自己建立的旅程。確認後會永久刪除，分享連結也會失效。網站內建的 HANOI 2027 保留作為固定入口。
+
 開發模式可接本機模擬器。設定 `VITE_FIREBASE_EMULATORS=true` 與專案 ID、API key、App ID，並執行 `npx firebase-tools emulators:start --only auth,firestore --project <projectId>`。本機驗證可使用以 `demo-` 開頭的測試專案 ID，避免寫入正式資料。
 
 1. 在 [Firebase Console](https://console.firebase.google.com/) 用 Google 帳號建立 Spark 專案，註冊 Web App。取得 Firebase Web 設定中的 `projectId`、`apiKey` 與 `appId`。

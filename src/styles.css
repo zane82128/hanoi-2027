@@ -107,6 +107,8 @@ a { color:inherit; }
 .planner-card { display:flex; align-items:center; gap:.8rem; }
 .planner-card-view { display:flex; align-items:center; gap:.8rem; flex:1; min-width:0; }
 .planner-card-edit { flex:none; padding-inline:.25rem; }
+.planner-card-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:0 .45rem; }
+.planner-card .planner-card-delete, .planner-card .planner-card-delete svg { color:#903b31; }
 .planner-card svg { flex:none; color:var(--green); }
 .planner-card small, .planner-dates small { display:block; color:var(--muted); }
 .trip-export { margin:.5rem 0 1rem; }

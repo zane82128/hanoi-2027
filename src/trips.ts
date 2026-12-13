@@ -96,6 +96,19 @@ export async function updateTrip(trip: Trip): Promise<Trip> {
   })
 }
 
+export async function deleteTrip(trip: Trip) {
+  const client = await connection
+  if (!client || trip.id === hanoiTripId) throw new Error('UNAVAILABLE')
+  const { firestore, db } = client
+  const ref = firestore.doc(db, 'trips', trip.id)
+  await firestore.runTransaction(db, async transaction => {
+    const current = await transaction.get(ref)
+    if (!current.exists()) return
+    if (current.data().revision !== trip.revision) throw new Error('TRIP_CHANGED')
+    transaction.delete(ref)
+  })
+}
+
 export function tripDate(startDate: string, offset: number) {
   if (!startDate) return ''
   const date = new Date(startDate + 'T00:00:00Z')

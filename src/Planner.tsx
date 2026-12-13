@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { ArrowDown, ArrowUp, CalendarDays, ChevronDown, Download, Pencil, Plus, Printer, Trash2 } from 'lucide-react'
 import { sharedEnabled, signInEditor, signOutEditor, subscribeEditor, type Editor } from './sharedItinerary'
-import { createTrip, emptyDay, emptyStop, hanoiTripId, sharingLabels, tripDate, tripLink, updateTrip, watchOwnedTrips, watchTrip, type Sharing, type Trip, type TripDay, type TripStop } from './trips'
+import { createTrip, deleteTrip, emptyDay, emptyStop, hanoiTripId, sharingLabels, tripDate, tripLink, updateTrip, watchOwnedTrips, watchTrip, type Sharing, type Trip, type TripDay, type TripStop } from './trips'
 import { downloadTrip } from './tripExport'
 import AiTripImport from './AiTripImport'
 import { aiImportEnabled } from './aiImport'
@@ -47,6 +47,8 @@ function TripList({ account }: { account: Editor | null }) {
   const [trips, setTrips] = useState<Trip[] | null>(null)
   const [error, setError] = useState('')
   const [creating, setCreating] = useState(false)
+  const [deleting, setDeleting] = useState<string | null>(null)
+  const [notice, setNotice] = useState('')
   const [title, setTitle] = useState('')
   const uid = account?.allowed ? account.uid : null
   useEffect(() => uid ? watchOwnedTrips(uid, setTrips, () => setError('無法讀取旅程。')) : undefined, [uid])
@@ -62,6 +64,22 @@ function TripList({ account }: { account: Editor | null }) {
       setCreating(false)
     }
   }
+  async function remove(trip: Trip) {
+    if (deleting || !window.confirm(`永久刪除「${trip.title}」及全部行程？分享連結也會失效，這個動作無法復原。`)) return
+    setDeleting(trip.id)
+    setError('')
+    setNotice('')
+    try {
+      await deleteTrip(trip)
+      setTrips(current => current?.filter(entry => entry.id !== trip.id) ?? null)
+      setNotice(`已刪除「${trip.title}」。`)
+    } catch (error) {
+      setError(error instanceof Error && error.message === 'TRIP_CHANGED'
+        ? '旅程剛有更新，請確認新版後再刪除。' : '刪除失敗，請稍後再試。')
+    } finally {
+      setDeleting(null)
+    }
+  }
   return <>
     <h1>我的旅程</h1>
     {uid ? <form className="panel planner-create" onSubmit={create}>
@@ -69,19 +87,27 @@ function TripList({ account }: { account: Editor | null }) {
       <button className="button" disabled={creating || !title.trim()}><Plus size={18} />{creating ? '建立中' : '新增旅程'}</button>
     </form> : <p>{sharedEnabled ? '使用 Google 登入即可建立旅程。' : '目前環境未啟用雲端旅程。'}</p>}
     {error && <p role="alert">{error}</p>}
+    {notice && <p role="status">{notice}</p>}
     {uid && aiImportEnabled && <AiTripImport uid={uid} renderDay={(day, change) => <DayEditor day={day} change={change} />} />}
     <div className="planner-list">
       <HanoiCard account={account} />
-      {uid && (trips ?? []).filter(trip => trip.id !== hanoiTripId).map(trip => <TripCard key={trip.id} trip={trip} editable />)}
+      {uid && (trips ?? []).filter(trip => trip.id !== hanoiTripId).map(trip => <TripCard key={trip.id} trip={trip} editable
+        onDelete={() => void remove(trip)} deleting={deleting === trip.id} deleteDisabled={deleting !== null} />)}
     </div>
     {uid && !trips && !error && <p role="status">正在載入旅程…</p>}
   </>
 }
 
-function TripCard({ trip, editable }: { trip: Trip; editable: boolean }) {
+function TripCard({ trip, editable, onDelete, deleting, deleteDisabled }: {
+  trip: Trip; editable: boolean; onDelete?: () => void; deleting?: boolean; deleteDisabled?: boolean
+}) {
   return <div className="panel planner-card">
     <a className="planner-card-view" href={tripLink(trip.id)}><CalendarDays size={24} /><span><strong>{trip.title}</strong><small>{[trip.destination, trip.startDate, `${trip.days.length} 天`, sharingLabels[trip.sharing]].filter(Boolean).join(' · ')}</small></span></a>
-    {editable && <a className="map planner-card-edit" href={tripLink(trip.id, true)} aria-label={`編輯 ${trip.title}`}><Pencil size={16} />編輯</a>}
+    {editable && <div className="planner-card-actions">
+      <a className="map planner-card-edit" href={tripLink(trip.id, true)} aria-label={`編輯 ${trip.title}`}><Pencil size={16} />編輯</a>
+      {onDelete && <button className="map planner-card-delete" type="button" disabled={deleteDisabled}
+        aria-label={`刪除 ${trip.title}`} onClick={onDelete}><Trash2 size={16} />{deleting ? '刪除中' : '刪除'}</button>}
+    </div>}
   </div>
 }
 
