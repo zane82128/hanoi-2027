@@ -58,6 +58,13 @@ function Itinerary() {
   const date = new Date(Date.UTC(2027, 0, dayIndex + 2))
   const weekday = new Intl.DateTimeFormat('zh-TW', { weekday: 'short', timeZone: 'UTC' }).format(date)
   const photo = attractions.find(item => item.id === day.image)
+  function selectDay(index: number) {
+    setDayIndex(index)
+    setNotice('')
+    if (window.matchMedia('(max-width: 39.999rem)').matches) {
+      window.requestAnimationFrame(() => document.getElementById('active-day')?.scrollIntoView({ block: 'start' }))
+    }
+  }
   return <section className="section shell" id="itinerary">
     <Heading en="The Itinerary" title="每日行程">{sharedEnabled ? '登入後即可編輯。儲存會更新大家共用的行程。' : '行程存放在 GitHub。修改提交後，網站會自動更新。'}</Heading>
     {sharedEnabled && <div className="itinerary-account">
@@ -79,8 +86,8 @@ function Itinerary() {
     </div>}
     {notice && <p role="status">{notice}</p>}
     {sharedEnabled && syncError && <p role="status">暫時無法讀取最新行程。</p>}
-    <div className="days">
-      {days.map((item, index) => <button aria-pressed={dayIndex === index} type="button" key={item.title} disabled={!!editing} onClick={() => { setDayIndex(index); setNotice('') }}>
+    <div className="days" role="group" aria-label="切換行程日期">
+      {days.map((item, index) => <button aria-pressed={dayIndex === index} type="button" key={item.title} disabled={!!editing} onClick={() => selectDay(index)}>
         <span>DAY {String(index + 1).padStart(2, '0')}</span><strong>01/{String(index + 2).padStart(2, '0')}</strong>
       </button>)}
     </div>
@@ -89,7 +96,7 @@ function Itinerary() {
       setEditing(null)
       setNotice('共用行程已儲存。')
     }} onClose={() => setEditing(null)} /> :
-    <div className="day-panel" key={day.title}>
+    <div className="day-panel" id="active-day" key={day.title}>
       <div className="day-cover">{photo ? <Photo key={photo.id} id={photo.id} alt={photo.name} /> : <div className="departure-cover"><Plane size={52} strokeWidth={1} /><span>HAN → TPE</span></div>}</div>
       <div className="day-intro"><p className="eyebrow">DAY {String(dayIndex + 1).padStart(2, '0')} · 01/{String(dayIndex + 2).padStart(2, '0')} · {weekday}</p><h3>{day.destination}</h3><div className="english">{day.title}</div><p>{day.summary}</p><div className="group"><Users size={17} /> {day.group}</div>
         {sharedEnabled ? editor?.allowed && <button className="map" type="button" disabled={!current || syncError} onClick={() => {

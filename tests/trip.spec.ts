@@ -12,7 +12,22 @@ test('production subpath, images, navigation and responsive layout', async ({ pa
   await expect(page).toHaveURL(/#itinerary$/)
   await page.reload()
   await expect(page.getByRole('heading', { name: '初抵河內 · 老城散步' })).toBeVisible()
-  await page.getByRole('button', { name: /DAY 05/ }).click()
+  const dates = page.locator('#itinerary .days')
+  if (page.viewportSize()!.width < 640) {
+    await expect(dates).toHaveCSS('grid-template-columns', /^(\S+px ){5}\S+px$/)
+    await dates.evaluate(element => window.scrollTo({ top: window.scrollY + element.getBoundingClientRect().top + 120, behavior: 'instant' }))
+    await expect.poll(() => dates.evaluate(element => Math.abs(
+      element.getBoundingClientRect().top - document.querySelector('.site-header')!.getBoundingClientRect().bottom,
+    ))).toBeLessThan(2)
+  }
+  const dayFive = dates.getByRole('button', { name: /DAY 05/ })
+  await dayFive.click()
+  await expect(dayFive).toHaveAttribute('aria-pressed', 'true')
+  if (page.viewportSize()!.width < 640) {
+    await expect.poll(() => page.locator('#active-day').evaluate(element => Math.abs(
+      element.getBoundingClientRect().top - document.querySelector('.days')!.getBoundingClientRect().bottom,
+    ))).toBeLessThan(12)
+  }
   await expect(page.locator('.group')).toHaveText('4 人')
   await expect(page.getByRole('region', { name: '本日住宿' })).toContainText('尚未填寫住宿')
   await expect(page.getByRole('link', { name: '在 GitHub 編輯本日行程' })).toHaveAttribute('href', /\/edit\/main\/src\/data\/itinerary\/day-05\.json$/)

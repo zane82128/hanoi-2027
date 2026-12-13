@@ -48,11 +48,19 @@ a { color:inherit; }
 .trip-inner small { display:block; font-size:.75rem; color:#e4e9de; }
 .trip-inner .countdown { grid-column:1 / -1; flex-wrap:wrap; border-top:1px solid #ffffff42; padding-top:.8rem; font-size:.85rem; }
 .countdown > div { display:flex; gap:.65rem; font-variant-numeric:tabular-nums; }
-.days { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1px; background:var(--line); border:1px solid var(--line); margin-bottom:1.25rem; }
+.days { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:1px; background:var(--line); border:1px solid var(--line); margin-bottom:1.25rem; }
 .days button { background:#fbfaf6; min-height:66px; display:grid; align-content:center; gap:.23rem; color:var(--green); }
 .days button span { font-size:.68rem; font-weight:700; letter-spacing:.12em; }
 .days button strong { font:600 1.25rem var(--serif); }
 .days button[aria-pressed=true] { background:var(--green); color:white; }
+@media (max-width: 39.999rem) {
+  .days { position:sticky; top:calc(4rem + 1px); z-index:4; }
+  .days button { min-height:3.45rem; gap:.15rem; }
+  .days button span { font-size:.63rem; letter-spacing:0; }
+  .days button strong { font-size:1rem; }
+  .days button:focus-visible { outline-offset:-3px; }
+  #active-day { scroll-margin-top:3rem; }
+}
 .day-panel { overflow:hidden; background:#fffdf8; border:1px solid var(--line); animation:appear 240ms ease-out; }
 @keyframes appear { from { opacity:.65; transform:translateY(4px); } to { opacity:1; transform:none; } }
 .day-cover { aspect-ratio:1.75; overflow:hidden; }
@@ -149,7 +157,6 @@ footer .footer-inner > a:last-child { min-height:44px; display:flex; align-items
   .section { padding-block:4.5rem; }
   .trip-inner { grid-template-columns:1fr 1fr 1.4fr; }
   .trip-inner .countdown { grid-column:auto; border-top:0; padding-top:0; }
-  .days { grid-template-columns:repeat(6,minmax(0,1fr)); }
   .places,.flight-grid,.budget-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .check-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
   .stay { grid-template-columns:1fr 1.35fr; }
