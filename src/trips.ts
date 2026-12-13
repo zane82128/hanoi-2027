@@ -98,7 +98,7 @@ export async function updateTrip(trip: Trip): Promise<Trip> {
 
 export async function deleteTrip(trip: Trip) {
   const client = await connection
-  if (!client || trip.id === hanoiTripId) throw new Error('UNAVAILABLE')
+  if (!client) throw new Error('UNAVAILABLE')
   const { firestore, db } = client
   const ref = firestore.doc(db, 'trips', trip.id)
   await firestore.runTransaction(db, async transaction => {

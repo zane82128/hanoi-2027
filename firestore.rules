@@ -21,8 +21,7 @@ service cloud.firestore {
       allow get: if (googleUser() && request.auth.uid == resource.data.owner)
         || resource.data.sharing in ['view', 'edit'];
       allow list: if googleUser() && request.auth.uid == resource.data.owner;
-      allow delete: if tripId != 'Hanoi2027PublicTrip1' && googleUser()
-        && request.auth.uid == resource.data.owner;
+      allow delete: if googleUser() && request.auth.uid == resource.data.owner;
       allow create: if googleUser() && request.resource.data.owner == request.auth.uid
         && validTrip(request.resource.data) && request.resource.data.revision == 1;
       allow update: if googleUser() && validTrip(request.resource.data)

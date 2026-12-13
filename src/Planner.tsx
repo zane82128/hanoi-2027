@@ -90,7 +90,7 @@ function TripList({ account }: { account: Editor | null }) {
     {notice && <p role="status">{notice}</p>}
     {uid && aiImportEnabled && <AiTripImport uid={uid} renderDay={(day, change) => <DayEditor day={day} change={change} />} />}
     <div className="planner-list">
-      <HanoiCard account={account} />
+      <HanoiCard account={account} deleting={deleting} remove={remove} />
       {uid && (trips ?? []).filter(trip => trip.id !== hanoiTripId).map(trip => <TripCard key={trip.id} trip={trip} editable
         onDelete={() => void remove(trip)} deleting={deleting === trip.id} deleteDisabled={deleting !== null} />)}
     </div>
@@ -111,12 +111,18 @@ function TripCard({ trip, editable, onDelete, deleting, deleteDisabled }: {
   </div>
 }
 
-function HanoiCard({ account }: { account: Editor | null }) {
+function HanoiCard({ account, deleting, remove }: {
+  account: Editor | null; deleting: string | null; remove: (trip: Trip) => Promise<void>
+}) {
   const [trip, setTrip] = useState<Trip | null>(null)
   const uid = account?.uid
   useEffect(() => watchTrip(hanoiTripId, setTrip, () => setTrip(null)), [uid])
-  if (trip) return <TripCard trip={trip} editable={!!account?.allowed && (uid === trip.owner || trip.sharing === 'edit')} />
-  if (sharedEnabled) return <div className="panel planner-card"><a className="planner-card-view" href={tripLink(hanoiTripId)}><CalendarDays size={24} /><strong>HANOI 2027</strong></a></div>
+  if (trip) {
+    const owner = !!account?.allowed && uid === trip.owner
+    return <TripCard trip={trip} editable={owner || (!!account?.allowed && trip.sharing === 'edit')}
+      onDelete={owner ? () => void remove(trip) : undefined} deleting={deleting === trip.id} deleteDisabled={deleting !== null} />
+  }
+  if (sharedEnabled) return null
   return <a className="panel planner-card" href="#itinerary"><CalendarDays size={24} /><span><strong>HANOI 2027</strong><small>河內 · 六天</small></span></a>
 }
 
