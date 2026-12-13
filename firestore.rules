@@ -7,38 +7,6 @@ service cloud.firestore {
         && request.auth.token.email is string
         && request.auth.token.firebase.sign_in_provider == 'google.com';
     }
-    function validDayId(dayId) {
-      return dayId.matches('day-0[1-6]');
-    }
-    function validContent(content) {
-      return content is map
-        && content.keys().hasOnly(['destination', 'summary', 'notes', 'reservation', 'stops', 'lodging'])
-        && (!('lodging' in content) || (content.lodging is string && content.lodging.size() <= 1000))
-        && content.destination is string
-        && content.destination.size() > 0
-        && content.destination.size() <= 120
-        && content.summary is string
-        && content.summary.size() <= 2000
-        && content.notes is string
-        && content.notes.size() <= 2000
-        && content.reservation is string
-        && content.reservation.size() <= 120
-        && content.stops is list
-        && content.stops.size() <= 40;
-    }
-    function validWrite() {
-      return request.resource.data.keys().hasOnly(['revision', 'content', 'updatedAt'])
-        && request.resource.data.revision is int
-        && request.resource.data.updatedAt == request.time
-        && validContent(request.resource.data.content);
-    }
-    match /itinerary/{dayId} {
-      allow get: if validDayId(dayId);
-      allow create: if validDayId(dayId) && googleUser()
-        && validWrite() && request.resource.data.revision == 1;
-      allow update: if validDayId(dayId) && googleUser()
-        && validWrite() && request.resource.data.revision == resource.data.revision + 1;
-    }
     function validTrip(data) {
       return data.keys().hasOnly(['owner', 'title', 'destination', 'startDate', 'sharing', 'days', 'revision', 'updatedAt'])
         && data.owner is string

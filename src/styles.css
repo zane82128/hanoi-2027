@@ -95,6 +95,8 @@ a { color:inherit; }
 .planner-create input, .planner-field input { width:100%; min-height:44px; border:1px solid var(--line); padding:.5rem; }
 .planner-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr)); gap:.75rem; margin-top:1rem; }
 .planner-card { display:flex; align-items:center; gap:.8rem; }
+.planner-card-view { display:flex; align-items:center; gap:.8rem; flex:1; min-width:0; }
+.planner-card-edit { flex:none; padding-inline:.25rem; }
 .planner-card svg { flex:none; color:var(--green); }
 .planner-card small, .planner-dates small { display:block; color:var(--muted); }
 .trip-export { margin:.5rem 0 1rem; }
@@ -102,6 +104,11 @@ a { color:inherit; }
 .planner-dates button { flex:none; border:1px solid var(--line); min-height:44px; padding:.4rem .75rem; }
 .planner-dates button[aria-pressed=true] { background:var(--green); color:white; }
 .planner-dates button[aria-pressed=true] small { color:inherit; }
+@media (max-width: 39.999rem) {
+  .planner-dates { position:sticky; top:calc(4rem + 1px); z-index:4; background:var(--paper); }
+  .planner-dates[data-compact=true] button { flex:1 1 0; min-width:0; padding:.25rem .1rem; font-size:.75rem; }
+  .planner-day { scroll-margin-top:2.25rem; }
+}
 .planner-day-actions, .planner-save { margin:.75rem 0; }
 .planner-day-details p { white-space:pre-wrap; }
 .planner-day-details ol { padding-inline-start:1.4rem; list-style:decimal; }
@@ -115,6 +122,7 @@ a { color:inherit; }
   .trip-print { display:block; }
   .trip-print h2, .trip-print h3 { break-after:avoid; }
   .trip-print li { break-inside:avoid; }
+  .trip-print .map { display:none; }
   .trip-print .planner-day-details { border-top:1px solid #aaa; margin-top:1rem; padding-top:.6rem; }
 }
 .flight-grid,.budget-grid,.check-grid,.places { display:grid; gap:1rem; }

@@ -5,6 +5,8 @@ export const sharingLabels = {
   view: '持連結可查看',
   edit: '持連結且登入 Google 可共編',
 } as const
+export const hanoiTripId = 'Hanoi2027PublicTrip1'
+export const tripLink = (id: string, edit = false) => '#trip/' + id + (edit ? '/edit' : '')
 
 export type Sharing = keyof typeof sharingLabels
 export interface TripStop { id: string; title: string; time: string; location: string; note: string }

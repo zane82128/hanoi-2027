@@ -6,6 +6,7 @@ import { useStored } from './storage'
 import Budget from './Budget'
 import ItineraryEditor from './ItineraryEditor'
 import Planner from './Planner'
+import { hanoiTripId, tripLink } from './trips'
 import { sharedEnabled, signInEditor, signOutEditor, subscribeEditor, subscribeSharedDay, type Editor, type SharedDay } from './sharedItinerary'
 
 const links = [
@@ -187,8 +188,9 @@ export default function App() {
     window.addEventListener('hashchange', updateRoute)
     return () => window.removeEventListener('hashchange', updateRoute)
   }, [])
-  const tripId = hash.match(/^#trip\/([A-Za-z0-9]{20})$/)?.[1]
-  if (hash === '#trips' || tripId) return <Planner tripId={tripId ?? null} />
+  const tripRoute = hash.match(/^#trip\/([A-Za-z0-9]{20})(\/edit)?$/)
+  const tripId = tripRoute?.[1] ?? (sharedEnabled && hash === '#itinerary' ? hanoiTripId : null)
+  if (hash === '#trips' || tripId) return <Planner tripId={tripId} editMode={Boolean(tripRoute?.[2])} />
   return <Hanoi />
 }
 
@@ -229,7 +231,10 @@ function Hanoi() {
         <div className="hero-content shell"><p className="eyebrow">JAN 02 — JAN 07, 2027</p><h1>HANOI <em>2027</em></h1><p className="subtitle">A Journey Through Northern Vietnam</p><div className="actions"><a href="#itinerary" className="button hero-button">查看行程 <ArrowDown size={17} /></a><a className="map hero-trips" href="./#trips">我的旅程</a></div></div>
         <p className="hero-caption">TRÀNG AN, NINH BÌNH</p>
       </section>
-      <Itinerary />
+      {sharedEnabled ? <section className="section shell" id="itinerary">
+        <Heading en="The Itinerary" title="每日行程">查看 HANOI 2027 的最新行程、住宿與備註。</Heading>
+        <a className="button" href={tripLink(hanoiTripId)}>開啟旅程</a>
+      </section> : <Itinerary />}
       <details className="trip-group" id="trip-info">
         <summary className="shell"><div><strong>旅遊資料</strong><span>航班、住宿、景點、美食與旅遊資訊</span></div><ChevronDown size={20} /></summary>
         <div className="trip-strip"><div className="shell trip-inner"><div><CalendarDays size={20} /><span><strong>6 Days / 5 Nights</strong><small>旅行天數</small></span></div><div><Users size={20} /><span><strong>5 Travelers</strong><small>1/5 晚間起 4 人</small></span></div><Countdown /></div></div>
