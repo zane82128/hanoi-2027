@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { ArrowUpRight, ImageOff, MapPin } from 'lucide-react'
+import { mapsLink } from './trips'
 
 export function Photo({ id, alt, eager = false }: { id?: string; alt: string; eager?: boolean }) {
   const [failed, setFailed] = useState(false)
@@ -8,9 +9,8 @@ export function Photo({ id, alt, eager = false }: { id?: string; alt: string; ea
     : <div className="photo fallback" role="img" aria-label={`${alt}：照片待補`}><ImageOff size={22} /> 照片待補</div>
 }
 
-export function MapLink({ query }: { query: string }) {
-  const href = /^https:\/\/maps\.app\.goo\.gl\/[A-Za-z0-9]{5,40}\/?$/.test(query)
-    ? query : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`
+export function MapLink({ query, url }: { query: string; url?: string }) {
+  const href = mapsLink(url) || mapsLink(query) || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`
   return <a className="map" href={href} target="_blank" rel="noreferrer"><MapPin size={16} /> Google Maps <ArrowUpRight size={14} /></a>
 }
 

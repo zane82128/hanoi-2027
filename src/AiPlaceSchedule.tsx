@@ -18,8 +18,9 @@ const errors: Record<string, string> = {
   NO_SPACE: '每天的行程項目都已滿，請先騰出一個位置。',
 }
 
-export default function AiPlaceSchedule({ trip, saving, add }: {
+export default function AiPlaceSchedule({ trip, saving, add, result }: {
   trip: Trip; saving: boolean; add: (suggestion: PlaceSuggestion) => void
+  result?: { title: string; day: number; time: string; reason: string; show: () => void; undo: () => void }
 }) {
   const [link, setLink] = useState('')
   const [busy, setBusy] = useState(false)
@@ -60,5 +61,13 @@ export default function AiPlaceSchedule({ trip, saving, add }: {
       <button className="button" disabled={busy || !link.trim()}>{busy ? '正在安排…' : '安排到行程'}</button>
       {error && <p role="alert">{error}</p>}
     </form>
+    {result && <div className="ai-place-result">
+      <p role="status"><strong>已加入 Day {result.day} 草稿</strong> · {[result.time, result.title].filter(Boolean).join(' · ')}</p>
+      <p>{result.reason}</p>
+      <div className="actions">
+        <button className="map planner-secondary" type="button" onClick={result.show}>查看項目</button>
+        <button className="map planner-secondary" type="button" onClick={result.undo}>復原</button>
+      </div>
+    </div>}
   </details>
 }

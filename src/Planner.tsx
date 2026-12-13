@@ -1,11 +1,17 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { ArrowDown, ArrowUp, CalendarDays, ChevronDown, Download, Lock, Pencil, Plus, Printer, Save, Share2, Sparkles, Trash2 } from 'lucide-react'
 import { sharedEnabled, signInEditor, signOutEditor, subscribeEditor, type Editor } from './sharedItinerary'
-import { createTrip, deleteTrip, emptyDay, emptyStop, hanoiTripId, sharingLabels, tripDate, tripLink, tripShareLink, updateTrip, watchOwnedTrips, watchTrip, type Sharing, type Trip, type TripDay, type TripStop } from './trips'
+import {
+  createTrip, deleteTrip, detachPlace, emptyDay, emptyPlace, emptyStop, hanoiTripId, httpsLink, mapsLink, maxTripPlaces,
+  placeLocation, sharingLabels, tripDate, tripLink, tripShareLink, updateTrip, watchOwnedTrips, watchTrip,
+  type Sharing, type Trip, type TripDay, type TripPlace, type TripStop,
+} from './trips'
 import { downloadTrip } from './tripExport'
 import AiTripImport from './AiTripImport'
 import { aiImportEnabled, type PlaceSuggestion } from './aiImport'
 import AiPlaceSchedule from './AiPlaceSchedule'
+import { FavoriteTripButton, FavoriteTrips } from './TripFavorites'
+import { PlacePhoto, PlacesPanel } from './TripPlaces'
 import { MapLink } from './components'
 import { splitScheduleNotes } from './splitSchedule'
 
@@ -111,6 +117,10 @@ function TripList({ account }: { account: Editor | null }) {
       {uid && (trips ?? []).filter(trip => trip.id !== hanoiTripId).map(trip => <TripCard key={trip.id} trip={trip} editable
         onDelete={() => void remove(trip)} deleting={deleting === trip.id} deleteDisabled={deleting !== null} />)}
     </div>
+    {uid && <FavoriteTrips uid={uid} render={trip => <a className="planner-card-view" href={tripLink(trip.id)}>
+      <span className="planner-card-icon"><CalendarDays size={24} /></span>
+      <span><strong>{trip.title}</strong><small>{[trip.destination, trip.startDate, sharingLabels[trip.sharing]].filter(Boolean).join(' · ')}</small></span>
+    </a>} />}
     {uid && !trips && !error && <p role="status">正在載入旅程…</p>}
   </>
 }
@@ -178,16 +188,18 @@ function TripRoute({ id, editMode, account, onDirty }: { id: string; editMode: b
   </>
   if (!trip) return <p role="status">正在載入旅程…</p>
   const isOwner = !!account?.allowed && account.uid === trip.owner
-  return <TripWorkspace trip={trip} isOwner={isOwner} editMode={editMode} canEdit={isOwner || (!!account?.allowed && trip.sharing === 'edit')} onDirty={onDirty} />
+  return <TripWorkspace trip={trip} isOwner={isOwner} uid={account?.allowed ? account.uid : null} editMode={editMode} canEdit={isOwner || (!!account?.allowed && trip.sharing === 'edit')} onDirty={onDirty} />
 }
 
-function TripWorkspace({ trip, isOwner, editMode, canEdit, onDirty }: { trip: Trip; isOwner: boolean; editMode: boolean; canEdit: boolean; onDirty: (value: boolean) => void }) {
+function TripWorkspace({ trip, isOwner, uid, editMode, canEdit, onDirty }: { trip: Trip; isOwner: boolean; uid: string | null; editMode: boolean; canEdit: boolean; onDirty: (value: boolean) => void }) {
   const [draft, setDraft] = useState<Trip | null>(null)
   const [committed, setCommitted] = useState<Trip | null>(null)
   const [selected, setSelected] = useState(trip.days[0].id)
   const [saving, setSaving] = useState(false)
   const [notice, setNotice] = useState('')
   const [shareLink, setShareLink] = useState('')
+  const [placeView, setPlaceView] = useState<string | null>(null)
+  const [lastPlacement, setLastPlacement] = useState<{ dayId: string; stopId: string; createdPlace?: TripPlace; reason: string } | null>(null)
   const current = committed && committed.revision > trip.revision ? committed : trip
   const isEditing = canEdit && editMode
   const activeDraft = isEditing ? draft : null
@@ -196,6 +208,8 @@ function TripWorkspace({ trip, isOwner, editMode, canEdit, onDirty }: { trip: Tr
   const day = shown.days[dayIndex]
   const conflict = !!activeDraft && activeDraft.revision < current.revision
   const dirty = !!activeDraft
+  const placedDay = activeDraft?.days.find(entry => entry.id === lastPlacement?.dayId)
+  const placedStop = placedDay?.stops.find(stop => stop.id === lastPlacement?.stopId)
   useEffect(() => { onDirty(dirty); return () => onDirty(false) }, [dirty, onDirty])
   useEffect(() => {
     if (!dirty) return
@@ -219,18 +233,73 @@ function TripWorkspace({ trip, isOwner, editMode, canEdit, onDirty }: { trip: Tr
     setDraft(previous => ({ ...(previous ?? current), ...changes }))
   }
   function changeDay(next: TripDay) { change({ days: shown.days.map(item => item.id === day.id ? next : item) }) }
+  function openPlaces(id = shown.places[0]?.id ?? '') {
+    setPlaceView(id)
+    window.requestAnimationFrame(() => document.querySelector('.trip-places')?.scrollIntoView({ block: 'start' }))
+  }
+  function changePlace(next: TripPlace) {
+    change({ places: shown.places.map(place => place.id === next.id ? next : place) })
+  }
+  function placeUses(id: string) {
+    return shown.days.reduce((count, entry) => count + entry.stops.filter(stop => stop.placeId === id).length, 0)
+  }
+  function addPlace(stop?: TripStop) {
+    if (shown.places.length >= maxTripPlaces) return
+    const original = stop && placeLocation(stop)
+    const place = { ...emptyPlace(), name: stop?.title.trim() ?? '', address: original?.address ?? '', mapUrl: original?.mapUrl ?? '' }
+    const days = stop ? shown.days.map(entry => entry.id === day.id
+      ? { ...entry, stops: entry.stops.map(item => item.id === stop.id ? { ...item, placeId: place.id } : item) } : entry) : shown.days
+    change({ places: [...shown.places, place], days })
+    openPlaces(place.id)
+  }
+  function removePlace(place: TripPlace) {
+    const uses = placeUses(place.id)
+    const impact = uses ? `有 ${uses} 個行程項目使用這個地點，刪除後會保留項目和地址。
+` : ''
+    if (!window.confirm(`${impact}刪除「${place.name || '未命名地點'}」？`)) return
+    const places = shown.places.filter(entry => entry.id !== place.id)
+    const days = shown.days.map(entry => ({ ...entry, stops: entry.stops.map(stop =>
+      stop.placeId === place.id ? detachPlace(stop, place) : stop) }))
+    change({ places, days })
+    setPlaceView(places[0]?.id ?? '')
+  }
   function addSuggestedPlace(suggestion: PlaceSuggestion) {
     const target = shown.days[suggestion.day]
     if (!target || target.stops.length >= 40) return
+    const mapUrl = mapsLink(suggestion.mapLink)
+    const existing = shown.places.find(place => (mapUrl && mapsLink(place.mapUrl) === mapUrl)
+      || (place.name.trim().toLowerCase() === suggestion.title.trim().toLowerCase()
+        && place.address.trim().toLowerCase() === suggestion.address.trim().toLowerCase()))
+    const createdPlace = !existing && shown.places.length < maxTripPlaces
+      ? { ...emptyPlace(), name: suggestion.title, address: suggestion.address, mapUrl } : undefined
+    const place = existing ?? createdPlace
+    const stop: TripStop = {
+      ...emptyStop(), title: suggestion.title, time: suggestion.time, location: suggestion.address,
+      ...(place ? { placeId: place.id } : mapUrl ? { mapUrl } : {}),
+    }
     const stops = [...target.stops]
-    stops.splice(suggestion.before, 0, {
-      ...emptyStop(), title: suggestion.title, time: suggestion.time,
-      location: suggestion.mapLink || suggestion.address,
-      note: suggestion.mapLink ? suggestion.address : '',
+    stops.splice(suggestion.before, 0, stop)
+    change({
+      days: shown.days.map(entry => entry.id === target.id ? { ...entry, stops } : entry),
+      places: createdPlace ? [...shown.places, createdPlace] : shown.places,
     })
-    change({ days: shown.days.map(entry => entry.id === target.id ? { ...entry, stops } : entry) })
     setSelected(target.id)
-    setNotice(`已加入 Day ${suggestion.day + 1} 草稿。請確認後儲存。AI 建議：${suggestion.reason}`)
+    setLastPlacement({ dayId: target.id, stopId: stop.id, createdPlace, reason: suggestion.reason })
+  }
+  function showPlacement() {
+    if (!placedDay) return
+    setSelected(placedDay.id)
+    window.requestAnimationFrame(() => document.getElementById(`trip-stop-${lastPlacement?.stopId}`)?.scrollIntoView({ block: 'center' }))
+  }
+  function undoPlacement() {
+    if (!lastPlacement || !placedStop) return
+    const days = shown.days.map(entry => ({ ...entry, stops: entry.stops.filter(stop => stop.id !== lastPlacement.stopId) }))
+    const created = lastPlacement.createdPlace
+    const places = created && !days.some(entry => entry.stops.some(stop => stop.placeId === created.id))
+      ? shown.places.filter(place => place.id !== created.id || Object.keys(created).some(key =>
+        place[key as keyof TripPlace] !== created[key as keyof TripPlace])) : shown.places
+    change({ days, places })
+    setLastPlacement(null)
   }
   function addDay(insertAt: number) {
     if (shown.days.length >= 60) return
@@ -260,12 +329,22 @@ function TripWorkspace({ trip, isOwner, editMode, canEdit, onDirty }: { trip: Tr
       setNotice('請填寫旅程名稱，以及每個行程項目的名稱。')
       return
     }
+    if (activeDraft.places.some(place => !place.name.trim() || (place.mapUrl.trim() && !mapsLink(place.mapUrl.trim()))
+      || (place.imageUrl.trim() && !httpsLink(place.imageUrl.trim())))) {
+      setNotice('請填寫地點名稱，並確認地圖連結來自 Google Maps、圖片網址以 HTTPS 開頭。')
+      return
+    }
     setSaving(true)
     setNotice('')
     try {
-      const saved = await updateTrip(activeDraft)
+      const places = activeDraft.places.map(place => ({
+        ...place, name: place.name.trim(), address: place.address.trim(), mapUrl: place.mapUrl.trim(),
+        imageUrl: place.imageUrl.trim(), photoSource: place.photoSource.trim(),
+      }))
+      const saved = await updateTrip({ ...activeDraft, places })
       setCommitted(saved)
       setDraft(null)
+      setLastPlacement(null)
       setNotice('旅程已儲存。')
     } catch (error) {
       setNotice(error instanceof Error && error.message === 'TRIP_CHANGED'
@@ -330,11 +409,19 @@ function TripWorkspace({ trip, isOwner, editMode, canEdit, onDirty }: { trip: Tr
           <button type="button" onClick={event => runExport(event.currentTarget, () => window.print())}><Printer size={17} />列印或另存 PDF</button>
         </div>
       </details>
+      {(isEditing || shown.places.length > 0) && <button className="map planner-secondary" type="button" onClick={() => openPlaces()}>地點資料</button>}
+      {!isEditing && !isOwner && uid && current.sharing !== 'private' && <FavoriteTripButton uid={uid} id={current.id} />}
       {current.sharing !== 'private' && <button className="map planner-secondary" type="button" onClick={() => void copyLink()}><Share2 size={16} />複製分享連結</button>}
     </div>
     {shareLink && <label className="planner-field">分享連結<input readOnly value={shareLink} onFocus={event => event.target.select()} /></label>}
     {isEditing && <fieldset disabled={saving} className="planner-edit">
-      {aiImportEnabled && <AiPlaceSchedule trip={shown} saving={saving} add={addSuggestedPlace} />}
+      {placeView !== null ? <PlacesPanel places={shown.places} selected={placeView} back={() => setPlaceView(null)} select={setPlaceView}
+        editing={{ add: () => addPlace(), change: changePlace, remove: removePlace, count: placeUses }} /> : <>
+      {aiImportEnabled && <AiPlaceSchedule trip={shown} saving={saving} add={addSuggestedPlace}
+        result={placedStop && lastPlacement && placedDay ? {
+          title: placedStop.title, time: placedStop.time, day: shown.days.indexOf(placedDay) + 1,
+          reason: lastPlacement.reason, show: showPlacement, undo: undoPlacement,
+        } : undefined} />}
       {isOwner && <div className="panel form-grid">
         <label>旅程名稱<input maxLength={100} value={shown.title} onChange={event => change({ title: event.target.value })} /></label>
         <label>目的地<input maxLength={100} value={shown.destination} onChange={event => change({ destination: event.target.value })} /></label>
@@ -352,14 +439,15 @@ function TripWorkspace({ trip, isOwner, editMode, canEdit, onDirty }: { trip: Tr
           <button className="icon-button" type="button" aria-label="將這天往後移" disabled={dayIndex === shown.days.length - 1} onClick={() => moveDay(1)}><ArrowDown size={17} /></button>
           <button className="icon-button" type="button" aria-label="刪除這天" disabled={shown.days.length <= 1} onClick={removeDay}><Trash2 size={17} /></button>
         </div>
-        <DayEditor day={day} change={changeDay} />
+        <DayEditor day={day} change={changeDay} places={shown.places} addPlace={addPlace} openPlace={openPlaces} />
       </section>
+      </>}
       <div className="planner-save-dock">
         <div className="shell planner-save">
           <p role="status" className="planner-save-status" data-dirty={dirty}>{saveStatus}</p>
           <div className="actions">
             {dirty && <button className="map planner-secondary" type="button" onClick={() => {
-              if (window.confirm('放棄未儲存的旅程修改？')) { setDraft(null); setNotice('') }
+              if (window.confirm('放棄未儲存的旅程修改？')) { setDraft(null); setLastPlacement(null); setNotice('') }
             }}>放棄修改</button>}
             <button className="button" type="button" disabled={!dirty || conflict} onClick={() => void save()}><Save size={17} />{saving ? '儲存中' : '儲存旅程'}</button>
           </div>
@@ -368,12 +456,14 @@ function TripWorkspace({ trip, isOwner, editMode, canEdit, onDirty }: { trip: Tr
     </fieldset>}
     {!isEditing && <>
       {current.sharing === 'edit' && !canEdit && <p>使用 Google 登入即可共編。</p>}
-      <DayNavigation shown={shown} selected={day.id} choose={setSelected} />
-      <div className="panel planner-day"><DayDetails day={day} index={dayIndex} startDate={shown.startDate} /></div>
+      {placeView !== null ? <PlacesPanel places={shown.places} selected={placeView} back={() => setPlaceView(null)} select={setPlaceView} /> : <>
+        <DayNavigation shown={shown} selected={day.id} choose={setSelected} />
+        <div className="panel planner-day"><DayDetails day={day} index={dayIndex} startDate={shown.startDate} places={shown.places} openPlace={openPlaces} /></div>
+      </>}
     </>}
     {!isEditing && notice && <p role="status">{notice}</p>}
     <div className="trip-print"><h1>{shown.title}</h1><p>{shown.destination}</p>
-      {shown.days.map((entry, index) => <DayDetails key={entry.id} day={entry} index={index} startDate={shown.startDate} />)}
+      {shown.days.map((entry, index) => <DayDetails key={entry.id} day={entry} index={index} startDate={shown.startDate} places={shown.places} />)}
     </div>
   </article>
 }
@@ -392,7 +482,10 @@ function DayNavigation({ shown, selected, choose }: { shown: Trip; selected: str
   </div>
 }
 
-function DayEditor({ day, change }: { day: TripDay; change: (day: TripDay) => void }) {
+function DayEditor({ day, change, places, addPlace, openPlace }: {
+  day: TripDay; change: (day: TripDay) => void; places?: TripPlace[]
+  addPlace?: (stop: TripStop) => void; openPlace?: (id: string) => void
+}) {
   const { notes, additions } = splitScheduleNotes(day.notes, day.stops, 40)
   function editStop(id: string, values: Partial<TripStop>) {
     change({ ...day, stops: day.stops.map(stop => stop.id === id ? { ...stop, ...values } : stop) })
@@ -415,7 +508,7 @@ function DayEditor({ day, change }: { day: TripDay; change: (day: TripDay) => vo
       })}>將備註中的 {additions.length} 個時段轉成行程項目</button></div>}
     </div>
     <h3>行程項目</h3>
-    <ol className="edit-stops">{day.stops.map((stop, index) => <li key={stop.id}>
+    <ol className="edit-stops">{day.stops.map((stop, index) => <li key={stop.id} id={`trip-stop-${stop.id}`}>
       <div className="edit-stop-header"><strong>第 {index + 1} 項</strong><div className="actions">
         <button className="icon-button" type="button" aria-label={`上移項目 ${index + 1}`} disabled={index === 0} onClick={() => moveStop(index, -1)}><ArrowUp size={16} /></button>
         <button className="icon-button" type="button" aria-label={`下移項目 ${index + 1}`} disabled={index === day.stops.length - 1} onClick={() => moveStop(index, 1)}><ArrowDown size={16} /></button>
@@ -424,7 +517,21 @@ function DayEditor({ day, change }: { day: TripDay; change: (day: TripDay) => vo
       <div className="form-grid">
         <label>項目名稱<input maxLength={120} value={stop.title} onChange={e => editStop(stop.id, { title: e.target.value })} /></label>
         <label>時間<input maxLength={60} value={stop.time} onChange={e => editStop(stop.id, { time: e.target.value })} /></label>
-        <label className="wide">地點<input maxLength={160} value={stop.location} onChange={e => editStop(stop.id, { location: e.target.value })} /></label>
+        {places && <div className="wide actions">
+          <label>地點資料<select value={places.some(place => place.id === stop.placeId) ? stop.placeId : ''} onChange={e => {
+            const previous = places.find(place => place.id === stop.placeId)
+            const next = e.target.value
+            change({ ...day, stops: day.stops.map(item => item.id !== stop.id ? item
+              : next ? { ...item, placeId: next } : previous ? detachPlace(item, previous) : item) })
+          }}>
+            <option value="">使用文字地點</option>
+            {places.map(place => <option key={place.id} value={place.id}>{place.name || '未命名地點'}</option>)}
+          </select></label>
+          {stop.placeId && places.some(place => place.id === stop.placeId)
+            ? <button type="button" className="map planner-secondary" onClick={() => openPlace?.(stop.placeId!)}>編輯地點資料</button>
+            : <button type="button" className="map planner-secondary" onClick={() => addPlace?.(stop)} disabled={places.length >= maxTripPlaces}>新增地點資料</button>}
+        </div>}
+        {!places?.some(place => place.id === stop.placeId) && <label className="wide">地點<input maxLength={160} value={stop.location} onChange={e => editStop(stop.id, { location: e.target.value })} /></label>}
         <label className="wide">項目備註<textarea maxLength={600} value={stop.note} onChange={e => editStop(stop.id, { note: e.target.value })} /></label>
       </div>
     </li>)}</ol>
@@ -432,16 +539,30 @@ function DayEditor({ day, change }: { day: TripDay; change: (day: TripDay) => vo
   </>
 }
 
-function DayDetails({ day, index, startDate }: { day: TripDay; index: number; startDate: string }) {
+function DayDetails({ day, index, startDate, places, openPlace }: {
+  day: TripDay; index: number; startDate: string; places: TripPlace[]; openPlace?: (id: string) => void
+}) {
   return <section className="planner-day-details">
     <h2>{[`Day ${index + 1}`, tripDate(startDate, index), day.title].filter(Boolean).join(' · ')}</h2>
-    {day.stops.length ? <ol className="planner-timeline">{day.stops.map(stop => <li key={stop.id}>
-      {stop.time && <span className="planner-stop-time">{stop.time}</span>}
-      <div className="planner-stop-content"><strong>{stop.title}</strong>
-        {stop.location && <p>{stop.location}</p>}{stop.note && <p>{stop.note}</p>}
-        {stop.location && <MapLink query={stop.location} />}
-      </div>
-    </li>)}</ol> : <p>尚未安排活動。</p>}
+    {day.stops.length ? <ol className="planner-timeline">{day.stops.map(stop => {
+      const place = places.find(entry => entry.id === stop.placeId)
+      const { address, mapUrl, query } = placeLocation(stop, place)
+      return <li key={stop.id}>
+        {stop.time && <span className="planner-stop-time">{stop.time}</span>}
+        <div className="planner-stop-content">
+          <div className="trip-stop-summary">
+            <div><strong>{stop.title}</strong>
+              {address && <p>{address}</p>}{stop.note && <p>{stop.note}</p>}
+              <div className="actions">
+                {place && openPlace && <button className="map" type="button" onClick={() => openPlace(place.id)}>查看地點資料</button>}
+                {(query || mapUrl) && <MapLink query={query} url={mapUrl} />}
+              </div>
+            </div>
+            {place && <PlacePhoto place={place} />}
+          </div>
+        </div>
+      </li>
+    })}</ol> : <p>尚未安排活動。</p>}
     {day.lodging && <><h3>住宿</h3><p>{day.lodging}</p></>}
     {day.notes && <><h3>備註</h3><p>{day.notes}</p></>}
   </section>

@@ -1,6 +1,6 @@
 import { connection } from './sharedItinerary'
 import { splitScheduleNotes } from './splitSchedule'
-import type { Trip, TripSeed, TripDay, TripStop } from './trips'
+import { mapsLink, placeLocation, type Trip, type TripSeed, type TripDay, type TripStop } from './trips'
 
 const endpoint = import.meta.env.VITE_AI_IMPORT_URL
 export const aiImportEnabled = Boolean(endpoint)
@@ -33,7 +33,11 @@ export interface PlaceSuggestion {
 }
 
 export async function schedulePlace(link: string, trip: Trip, signal: AbortSignal): Promise<PlaceSuggestion> {
-  const summarize = (stop: Omit<TripStop, 'id'>) => [stop.time, stop.title, stop.location].filter(Boolean).join(' · ')
+  const summarize = (stop: Omit<TripStop, 'id'>) => {
+    const place = trip.places.find(entry => entry.id === stop.placeId)
+    const address = placeLocation(stop, place).address
+    return [stop.time, stop.title, address].filter(Boolean).join(' · ')
+  }
   const days = trip.days.map(day => ({
     title: day.title,
     stops: day.stops.map(summarize),
@@ -43,7 +47,8 @@ export async function schedulePlace(link: string, trip: Trip, signal: AbortSigna
   const text = JSON.stringify({ link, destination: trip.destination, days })
   if (text.length > maxNotesLength) throw new Error('CONTEXT_LIMIT')
   const response = await requestAI(endpoint && new URL('./schedule-place', endpoint).href, text, signal)
-  return response.json() as Promise<PlaceSuggestion>
+  const suggestion = await response.json() as PlaceSuggestion
+  return { ...suggestion, mapLink: mapsLink(suggestion.mapLink) || mapsLink(link) }
 }
 
 async function requestAI(url: string | undefined, text: string, signal: AbortSignal, onQuota?: (quota: TokenQuota) => void) {

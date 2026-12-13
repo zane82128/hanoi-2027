@@ -8,13 +8,14 @@ service cloud.firestore {
         && request.auth.token.firebase.sign_in_provider == 'google.com';
     }
     function validTrip(data) {
-      return data.keys().hasOnly(['owner', 'title', 'destination', 'startDate', 'sharing', 'days', 'revision', 'updatedAt'])
+      return data.keys().hasOnly(['owner', 'title', 'destination', 'startDate', 'sharing', 'days', 'places', 'revision', 'updatedAt'])
         && data.owner is string
         && data.title is string && data.title.size() > 0 && data.title.size() <= 100
         && data.destination is string && data.destination.size() <= 100
         && data.startDate is string && (data.startDate == '' || data.startDate.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}'))
         && data.sharing in ['private', 'view', 'edit']
         && data.days is list && data.days.size() > 0 && data.days.size() <= 60
+        && (!('places' in data) || (data.places is list && data.places.size() <= 100))
         && data.revision is int && data.updatedAt == request.time;
     }
     match /trips/{tripId} {
@@ -32,7 +33,15 @@ service cloud.firestore {
         && request.resource.data.owner == resource.data.owner
         && (request.auth.uid == resource.data.owner
           || (resource.data.sharing == 'edit'
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['days', 'revision', 'updatedAt'])));
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['days', 'places', 'revision', 'updatedAt'])));
+    }
+    match /tripFavorites/{uid}/trips/{tripId} {
+      allow read, delete: if googleUser() && request.auth.uid == uid;
+      allow create, update: if googleUser() && request.auth.uid == uid
+        && tripId.matches('[A-Za-z0-9]{20}')
+        && request.resource.data.keys().hasOnly(['addedAt'])
+        && request.resource.data.addedAt == request.time
+        && get(/databases/$(database)/documents/trips/$(tripId)).data.sharing in ['view', 'edit'];
     }
     match /deletedTrips/{tripId} {
       allow create: if googleUser()

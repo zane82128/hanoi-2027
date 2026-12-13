@@ -104,6 +104,27 @@ a { color:inherit; }
 .ai-place-schedule form { margin-block-start:.75rem; }
 .ai-place-schedule form > p { flex-basis:100%; margin:0; }
 .ai-place-schedule label { flex:1 1 16rem; }
+.ai-place-result { margin-top:1rem; padding:.8rem 1rem; border:1px solid var(--line); border-radius:.5rem; }
+.ai-place-result p { margin:0 0 .35rem; }
+.trip-places { scroll-margin-top:6rem; }
+.trip-places-heading { justify-content:space-between; }
+.trip-places-heading h2 { margin:.25rem 0; }
+.trip-places-list { display:flex; flex-wrap:wrap; gap:.4rem; list-style:none; padding:0; }
+.trip-places-list button[aria-pressed="true"] { background:var(--green); color:white; }
+.trip-place-detail { display:grid; gap:1rem; min-width:0; }
+.trip-place-photo { margin:0; width:100%; overflow:hidden; }
+.trip-place-photo img { display:block; width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:.5rem; }
+.trip-place-photo figcaption { font-size:.75rem; overflow-wrap:anywhere; line-height:1.3; margin-top:.3rem; }
+.trip-place-photo-missing { color:var(--green); font-size:.8rem; }
+.trip-stop-summary { display:flex; align-items:flex-start; justify-content:space-between; gap:.65rem; }
+.trip-stop-summary > div { min-width:0; overflow-wrap:anywhere; }
+.trip-stop-summary .trip-place-photo { flex:0 0 clamp(4rem, 20vw, 8.5rem); }
+.trip-favorite-entry { display:grid; align-content:start; justify-items:start; gap:.45rem; }
+.planner-favorites { margin-top:1.5rem; }
+@media (min-width:700px) {
+  .trip-place-detail:has(.trip-place-photo) { grid-template-columns:minmax(0, 15rem) minmax(0, 1fr); }
+}
+
 .planner-create label, .planner-field { display:grid; gap:.35rem; min-width:0; }
 .planner-create input, .planner-field input { width:100%; min-height:44px; border:1px solid var(--line); padding:.5rem; }
 .ai-import { margin-block:1rem; }

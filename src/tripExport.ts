@@ -1,11 +1,14 @@
-import { tripDate, type Trip } from './trips'
+import { placeLocation, tripDate, type Trip } from './trips'
 
 export function itineraryText(trip: Trip) {
   return [trip.title, trip.destination, ...trip.days.map((day, index) => {
     const date = tripDate(trip.startDate, index)
     return [
       [`Day ${index + 1}`, date, day.title].filter(Boolean).join(' · '),
-      ...day.stops.map(stop => [stop.time, stop.title, stop.location, stop.note].filter(Boolean).join(' · ')),
+      ...day.stops.map(stop => {
+        const { address, mapUrl } = placeLocation(stop, trip.places.find(place => place.id === stop.placeId))
+        return [stop.time, stop.title, address, stop.note, mapUrl].filter(Boolean).join(' · ')
+      }),
       ...(day.lodging ? [`住宿：${day.lodging}`] : []),
       ...(day.notes ? [`備註：${day.notes}`] : []),
     ].join('\n')
