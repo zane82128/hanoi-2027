@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Sparkles } from 'lucide-react'
 import { importNotes, maxNotesLength } from './aiImport'
+import { localItinerary } from './localItinerary'
 import { createTrip, tripDate, tripLink, type TripDay, type TripSeed } from './trips'
 
 export default function AiTripImport({ uid, renderDay }: {
@@ -13,25 +14,59 @@ export default function AiTripImport({ uid, renderDay }: {
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
   const pending = useRef<AbortController | null>(null)
+  const cached = useRef<{ text: string; result: Awaited<ReturnType<typeof importNotes>> } | null>(null)
   useEffect(() => () => pending.current?.abort(), [])
+
+  function showPreview(result: { seed: TripSeed; warnings: string[] }) {
+    setPreview(result.seed)
+    setWarnings(result.warnings)
+    setDayIndex(0)
+  }
+
+  function convertLocally() {
+    setError('')
+    setNotice('')
+    const result = localItinerary(text)
+    if (!result) {
+      setError('免 AI 整理需要獨立的日期或 Day 標題，以及至少一行以時間開頭的活動，例如「09:30 逛淺草」。')
+      return
+    }
+    showPreview(result)
+  }
 
   async function convert() {
     if (!text.trim() || loading || saving) return
+    const input = text.trim()
+    setError('')
+    setNotice('')
+    if (cached.current?.text === input) {
+      showPreview(cached.current.result)
+      return
+    }
     const controller = new AbortController()
     pending.current = controller
     setLoading(true)
-    setError('')
     try {
-      const result = await importNotes(text.trim(), controller.signal)
-      setPreview(result.seed)
-      setWarnings(result.warnings)
-      setDayIndex(0)
+      const result = await importNotes(input, controller.signal)
+      cached.current = { text: input, result }
+      showPreview(result)
     } catch (error) {
       if (controller.signal.aborted) return
       const code = error instanceof Error ? error.message : ''
-      setError(code === 'RATE_LIMITED' ? 'AI 轉換目前達到用量上限，請稍後再試。'
-        : code === 'INCOMPLETE_RESULT' ? '沒有取得完整行程。請確認筆記有行程內容，或分成較短的段落再試。'
+      if (code === 'SITE_RATE_LIMITED' || code === 'PROVIDER_RATE_LIMITED') {
+        const reason = code === 'SITE_RATE_LIMITED' ? '連續整理太快，請等約一分鐘再試。' : 'Groq 目前限制用量，請稍後再試。'
+        const fallback = localItinerary(input)
+        if (fallback) {
+          showPreview(fallback)
+          setNotice(reason + ' 已改用免 AI 整理。')
+        } else {
+          setError(reason + ' 原文仍保留在這裡。')
+        }
+        return
+      }
+      setError(code === 'INCOMPLETE_RESULT' ? '沒有取得完整行程。請確認筆記有行程內容，或分成較短的段落再試。'
           : code === 'LOGIN_REQUIRED' ? '登入已過期，請重新登入。'
             : 'AI 暫時無法整理，原文仍留在這裡。')
     } finally {
@@ -57,12 +92,15 @@ export default function AiTripImport({ uid, renderDay }: {
 
   return <details className="panel ai-import">
     <summary className="map"><Sparkles size={17} />AI 匯入行程</summary>
-    <p>文字會送到 Groq AI 整理。貼上前請移除訂位代碼、護照號碼及私人聯絡資料。</p>
+    <p>選擇 AI 整理才會把文字送到 Groq。請先移除訂位代碼、護照號碼及私人聯絡資料。</p>
     {!preview && <form className="form-grid" onSubmit={event => { event.preventDefault(); void convert() }}>
       <label className="wide">旅遊筆記<textarea maxLength={maxNotesLength} rows={6} value={text} required disabled={loading}
         onChange={event => setText(event.target.value)} placeholder="例如：3/1 下午逛淺草，晚上住上野。3/2 搭車去鎌倉。" /></label>
       <p className="wide">{text.length} / {maxNotesLength} 字元</p>
-      <div className="wide"><button className="button" disabled={loading || !text.trim()}>{loading ? 'AI 整理中…' : 'AI 整理'}</button></div>
+      <div className="wide actions">
+        <button className="button" disabled={loading || !text.trim()}>{loading ? 'AI 整理中…' : 'AI 整理'}</button>
+        <button className="map" type="button" disabled={loading || !text.trim()} onClick={convertLocally}>直接整理（免 AI）</button>
+      </div>
     </form>}
     {preview && <fieldset disabled={saving}>
       <h2>匯入預覽</h2>
@@ -82,6 +120,7 @@ export default function AiTripImport({ uid, renderDay }: {
         <button className="map" type="button" onClick={() => { setPreview(null); setError('') }}>返回原文</button>
       </div>
     </fieldset>}
+    {notice && <p role="status">{notice}</p>}
     {error && <p role="alert">{error}</p>}
   </details>
 }

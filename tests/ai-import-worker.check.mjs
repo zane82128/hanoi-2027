@@ -72,7 +72,9 @@ test('itinerary import authenticates Google accounts, validates Groq output and 
   assert.equal((await send(await token({ email_verified: false }))).status, 401)
   assert.equal((await send(signed, 'x'.repeat(6001))).status, 400)
   limited = true
-  assert.equal((await send(signed)).status, 429)
+  const siteLimit = await send(signed)
+  assert.equal(siteLimit.status, 429)
+  assert.equal((await siteLimit.json()).error, 'SITE_RATE_LIMITED')
   assert.equal(calls, 0)
   limited = false
   const success = await send(signed)
@@ -83,7 +85,9 @@ test('itinerary import authenticates Google accounts, validates Groq output and 
   assert.deepEqual(recovered.stops.map(stop => stop.title), ['午餐', '大教堂'])
   assert.equal(recovered.notes, '自由選擇')
   groqStatus = 429
-  assert.equal((await send(signed)).status, 429)
+  const providerLimit = await send(signed)
+  assert.equal(providerLimit.status, 429)
+  assert.equal((await providerLimit.json()).error, 'PROVIDER_RATE_LIMITED')
   groqStatus = 200
   result = { ...plan, startDate: '2027-02-30' }
   assert.equal((await send(signed)).status, 422)

@@ -94,7 +94,7 @@ export default {
       if (!text) return reply(400, { error: 'INVALID_INPUT' })
       stage = 'rate-limit'
       const limit = await env.IMPORT_RATE.limit({ key: uid })
-      if (!limit.success) return reply(429, { error: 'RATE_LIMITED' })
+      if (!limit.success) return reply(429, { error: 'SITE_RATE_LIMITED' })
 
       stage = 'groq'
       const response = await fetch(groqUrl, {
@@ -107,7 +107,7 @@ export default {
           max_completion_tokens: 3200,
         }),
       })
-      if (response.status === 429) return reply(429, { error: 'RATE_LIMITED' })
+      if (response.status === 429) return reply(429, { error: 'PROVIDER_RATE_LIMITED' })
       if (!response.ok) {
         const payload = await response.json().catch(() => null)
         const code = payload?.error?.code

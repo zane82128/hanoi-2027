@@ -21,7 +21,10 @@ export async function importNotes(text: string, signal: AbortSignal): Promise<{ 
     body: JSON.stringify({ text }),
   })
   if (response.status === 401) throw new Error('LOGIN_REQUIRED')
-  if (response.status === 429) throw new Error('RATE_LIMITED')
+  if (response.status === 429) {
+    const body = await response.json().catch(() => null)
+    throw new Error(body?.error === 'SITE_RATE_LIMITED' ? 'SITE_RATE_LIMITED' : 'PROVIDER_RATE_LIMITED')
+  }
   if (response.status === 422) throw new Error('INCOMPLETE_RESULT')
   if (!response.ok) throw new Error('UNAVAILABLE')
   const { plan } = await response.json() as { plan: Plan }
