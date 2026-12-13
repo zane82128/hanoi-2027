@@ -100,6 +100,12 @@ a { color:inherit; }
 .planner-card svg { flex:none; color:var(--green); }
 .planner-card small, .planner-dates small { display:block; color:var(--muted); }
 .trip-export { margin:.5rem 0 1rem; }
+.trip-export-menu { position:relative; }
+.trip-export-menu summary { list-style:none; cursor:pointer; }
+.trip-export-menu summary::-webkit-details-marker { display:none; }
+.trip-export-options { position:absolute; z-index:6; inset-block-start:100%; inset-inline-start:0; min-width:max-content; padding:.25rem; border:1px solid var(--line); background:var(--paper); box-shadow:0 .25rem .65rem #24282420; }
+.trip-export-options button { display:flex; align-items:center; gap:.5rem; width:100%; min-height:44px; padding:.45rem .6rem; color:var(--green); text-align:start; }
+.trip-export-options button:hover, .trip-export-options button:focus-visible { background:var(--sand); }
 .planner-dates { display:flex; gap:.4rem; overflow:auto; padding:4px; margin:1rem 0; }
 .planner-dates button { flex:none; border:1px solid var(--line); min-height:44px; padding:.4rem .75rem; }
 .planner-dates button[aria-pressed=true] { background:var(--green); color:white; }

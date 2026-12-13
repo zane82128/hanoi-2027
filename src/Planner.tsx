@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { ArrowDown, ArrowUp, CalendarDays, Download, Pencil, Plus, Printer, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, CalendarDays, ChevronDown, Download, Pencil, Plus, Printer, Trash2 } from 'lucide-react'
 import { sharedEnabled, signInEditor, signOutEditor, subscribeEditor, type Editor } from './sharedItinerary'
 import { createTrip, emptyDay, emptyStop, hanoiTripId, sharingLabels, tripDate, tripLink, updateTrip, watchOwnedTrips, watchTrip, type Sharing, type Trip, type TripDay, type TripStop } from './trips'
 import { downloadTrip } from './tripExport'
@@ -188,6 +188,14 @@ function TripWorkspace({ trip, isOwner, editMode, canEdit, onDirty }: { trip: Tr
       setShareLink(link)
     }
   }
+  function runExport(button: HTMLButtonElement, action: () => void) {
+    const menu = button.closest('details')
+    if (menu) {
+      menu.open = false
+      menu.querySelector('summary')?.focus()
+    }
+    action()
+  }
 
   return <article className="trip-workspace">
     <a className="map" href="#trips" onClick={event => {
@@ -200,8 +208,17 @@ function TripWorkspace({ trip, isOwner, editMode, canEdit, onDirty }: { trip: Tr
     <div className="actions trip-export">
       {canEdit && !isEditing && <a className="button" href={tripLink(current.id, true)}><Pencil size={16} />編輯旅程</a>}
       {isEditing && <a className="map" href={tripLink(current.id)}>查看旅程</a>}
-      <button className="map" type="button" onClick={() => downloadTrip(shown)}><Download size={17} />下載純文字</button>
-      <button className="map" type="button" onClick={() => window.print()}><Printer size={17} />列印或另存 PDF</button>
+      <details className="trip-export-menu" onKeyDown={event => {
+        if (event.key !== 'Escape' || !event.currentTarget.open) return
+        event.currentTarget.open = false
+        event.currentTarget.querySelector('summary')?.focus()
+      }}>
+        <summary className="map"><Download size={17} />匯出<ChevronDown size={15} /></summary>
+        <div className="trip-export-options">
+          <button type="button" onClick={event => runExport(event.currentTarget, () => downloadTrip(shown))}><Download size={17} />下載純文字</button>
+          <button type="button" onClick={event => runExport(event.currentTarget, () => window.print())}><Printer size={17} />列印或另存 PDF</button>
+        </div>
+      </details>
       {current.sharing !== 'private' && <button className="map" type="button" onClick={() => void copyLink()}>複製分享連結</button>}
     </div>
     {shareLink && <label className="planner-field">分享連結<input readOnly value={shareLink} onFocus={event => event.target.select()} /></label>}
