@@ -9,4 +9,4 @@ FIREBASE_PROJECT = "brohonaitrip"
 [[ratelimits]]
 name = "IMPORT_RATE"
 namespace_id = "9272027"
-simple = { limit = 2, period = 60 }
+simple = { limit = 5, period = 60 }

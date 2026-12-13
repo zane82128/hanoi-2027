@@ -77,8 +77,9 @@ export default {
       'Access-Control-Allow-Origin': origin,
       'Access-Control-Allow-Methods': 'POST, OPTIONS',
       'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+      'Access-Control-Expose-Headers': 'X-AI-Token-Limit, X-AI-Token-Remaining',
     } : {}
-    const headers = { ...cors, 'Cache-Control': 'no-store', Vary: 'Origin' }
+    const headers = new Headers({ ...cors, 'Cache-Control': 'no-store', Vary: 'Origin' })
     const reply = (status, body) => Response.json(body, { status, headers })
     if (url.pathname !== '/import') return reply(404, { error: 'NOT_FOUND' })
     if (!origin || origin !== env.SITE_ORIGIN) return reply(403, { error: 'ORIGIN' })
@@ -107,6 +108,12 @@ export default {
           max_completion_tokens: 3200,
         }),
       })
+      const tokenLimit = response.headers.get('x-ratelimit-limit-tokens')
+      const tokenRemaining = response.headers.get('x-ratelimit-remaining-tokens')
+      if (tokenLimit && tokenRemaining && /^\d+$/.test(tokenLimit) && /^\d+$/.test(tokenRemaining)) {
+        headers.set('X-AI-Token-Limit', tokenLimit)
+        headers.set('X-AI-Token-Remaining', tokenRemaining)
+      }
       if (response.status === 429) return reply(429, { error: 'PROVIDER_RATE_LIMITED' })
       if (!response.ok) {
         const payload = await response.json().catch(() => null)

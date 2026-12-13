@@ -97,6 +97,10 @@ a { color:inherit; }
 .ai-import > summary { cursor:pointer; list-style:none; }
 .ai-import > summary::-webkit-details-marker { display:none; }
 .ai-import > p, .ai-import .ai-warnings { margin:.5rem 0; }
+.ai-quota { display:grid; gap:.35rem; margin:.8rem 0; }
+.ai-quota > div { display:flex; flex-wrap:wrap; justify-content:space-between; gap:.3rem 1rem; }
+.ai-quota progress { width:100%; height:.6rem; accent-color:var(--green); }
+.ai-quota small { color:var(--muted); }
 .ai-import .ai-warnings { list-style:disc; padding-inline-start:1.25rem; }
 .ai-import .planner-dates { position:static; }
 .planner-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr)); gap:.75rem; margin-top:1rem; }

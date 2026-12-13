@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Sparkles } from 'lucide-react'
-import { importNotes, maxNotesLength } from './aiImport'
+import { importNotes, maxNotesLength, type TokenQuota } from './aiImport'
 import { localItinerary } from './localItinerary'
 import { createTrip, tripDate, tripLink, type TripDay, type TripSeed } from './trips'
 
@@ -15,6 +15,7 @@ export default function AiTripImport({ uid, renderDay }: {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [quota, setQuota] = useState<TokenQuota | null>(null)
   const pending = useRef<AbortController | null>(null)
   const cached = useRef<{ text: string; result: Awaited<ReturnType<typeof importNotes>> } | null>(null)
   useEffect(() => () => pending.current?.abort(), [])
@@ -49,7 +50,7 @@ export default function AiTripImport({ uid, renderDay }: {
     pending.current = controller
     setLoading(true)
     try {
-      const result = await importNotes(input, controller.signal)
+      const result = await importNotes(input, controller.signal, setQuota)
       cached.current = { text: input, result }
       showPreview(result)
     } catch (error) {
@@ -93,6 +94,15 @@ export default function AiTripImport({ uid, renderDay }: {
   return <details className="panel ai-import">
     <summary className="map"><Sparkles size={17} />AI 匯入行程</summary>
     <p>選擇 AI 整理才會把文字送到 Groq。請先移除訂位代碼、護照號碼及私人聯絡資料。</p>
+    <div className="ai-quota">
+      <div><strong>Groq 每分鐘 Token 餘額</strong>
+        {quota && <span>{quota.remaining.toLocaleString()} / {quota.limit.toLocaleString()}</span>}
+      </div>
+      {quota && <progress aria-label="Groq 每分鐘 Token 餘額" max={quota.limit} value={quota.remaining} />}
+      <small>{quota
+        ? `共用額度 · 上次回應 ${new Date(quota.receivedAt).toLocaleTimeString('zh-TW')}`
+        : '共用額度會在 Groq 回應後顯示。'}</small>
+    </div>
     {!preview && <form className="form-grid" onSubmit={event => { event.preventDefault(); void convert() }}>
       <label className="wide">旅遊筆記<textarea maxLength={maxNotesLength} rows={6} value={text} required disabled={loading}
         onChange={event => setText(event.target.value)} placeholder="例如：3/1 下午逛淺草，晚上住上野。3/2 搭車去鎌倉。" /></label>

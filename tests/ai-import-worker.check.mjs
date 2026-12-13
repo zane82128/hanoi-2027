@@ -58,7 +58,9 @@ test('itinerary import authenticates Google accounts, validates Groq output and 
     assert.equal(payload.model, 'qwen/qwen3.8-27b')
     assert.equal(payload.response_format.json_schema.strict, true)
     assert.equal(payload.messages[1].content, '3/1 下午淺草，住上野')
-    return groqStatus === 200 ? Response.json({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(result) } }] }) : new Response(null, { status: groqStatus })
+    const headers = { 'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-tokens': groqStatus === 429 ? '0' : '6200' }
+    return groqStatus === 200 ? Response.json({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(result) } }] }, { headers })
+      : new Response(null, { status: groqStatus, headers })
   })
   const send = (value, body = '3/1 下午淺草，住上野', allowedOrigin = origin) => worker.fetch(new Request('https://example.workers.dev/import', {
     method: 'POST', headers: { Origin: allowedOrigin, Authorization: 'Bearer ' + value },
@@ -74,11 +76,15 @@ test('itinerary import authenticates Google accounts, validates Groq output and 
   limited = true
   const siteLimit = await send(signed)
   assert.equal(siteLimit.status, 429)
+  assert.equal(siteLimit.headers.get('X-AI-Token-Remaining'), null)
   assert.equal((await siteLimit.json()).error, 'SITE_RATE_LIMITED')
   assert.equal(calls, 0)
   limited = false
   const success = await send(signed)
   assert.equal(success.status, 200)
+  assert.equal(success.headers.get('X-AI-Token-Limit'), '8000')
+  assert.equal(success.headers.get('X-AI-Token-Remaining'), '6200')
+  assert.match(success.headers.get('Access-Control-Expose-Headers'), /X-AI-Token-Remaining/)
   assert.deepEqual((await success.json()).plan, plan)
   result = { ...plan, days: [{ ...plan.days[0], stops: [], notes: '14:00 午餐\n15:00 大教堂\n自由選擇' }] }
   const recovered = (await (await send(signed)).json()).plan.days[0]
@@ -87,6 +93,7 @@ test('itinerary import authenticates Google accounts, validates Groq output and 
   groqStatus = 429
   const providerLimit = await send(signed)
   assert.equal(providerLimit.status, 429)
+  assert.equal(providerLimit.headers.get('X-AI-Token-Remaining'), '0')
   assert.equal((await providerLimit.json()).error, 'PROVIDER_RATE_LIMITED')
   groqStatus = 200
   result = { ...plan, startDate: '2027-02-30' }
