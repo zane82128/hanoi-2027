@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { ArrowDown, ArrowUp, CalendarDays, ChevronDown, Download, Pencil, Plus, Printer, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, CalendarDays, ChevronDown, Download, Lock, Pencil, Plus, Printer, Save, Share2, Sparkles, Trash2 } from 'lucide-react'
 import { sharedEnabled, signInEditor, signOutEditor, subscribeEditor, type Editor } from './sharedItinerary'
 import { createTrip, deleteTrip, emptyDay, emptyStop, hanoiTripId, sharingLabels, tripDate, tripLink, updateTrip, watchOwnedTrips, watchTrip, type Sharing, type Trip, type TripDay, type TripStop } from './trips'
 import { downloadTrip } from './tripExport'
@@ -50,6 +50,7 @@ function TripList({ account }: { account: Editor | null }) {
   const [deleting, setDeleting] = useState<string | null>(null)
   const [notice, setNotice] = useState('')
   const [title, setTitle] = useState('')
+  const [panel, setPanel] = useState<'create' | 'import' | null>(null)
   const uid = account?.allowed ? account.uid : null
   useEffect(() => uid ? watchOwnedTrips(uid, setTrips, () => setError('無法讀取旅程。')) : undefined, [uid])
   async function create(event: FormEvent<HTMLFormElement>) {
@@ -81,14 +82,22 @@ function TripList({ account }: { account: Editor | null }) {
     }
   }
   return <>
-    <h1>我的旅程</h1>
-    {uid ? <form className="panel planner-create" onSubmit={create}>
+    <div className="planner-list-header">
+      <h1>我的旅程</h1>
+      {uid && <div className="actions">
+        <button className="button" type="button" aria-expanded={panel === 'create'} aria-controls="new-trip-panel" onClick={() => setPanel(panel === 'create' ? null : 'create')}><Plus size={18} />新增旅程</button>
+        {aiImportEnabled && <button className="map planner-secondary" type="button" aria-expanded={panel === 'import'} aria-controls="import-trip-panel" onClick={() => setPanel(panel === 'import' ? null : 'import')}><Sparkles size={17} />AI 匯入行程</button>}
+      </div>}
+    </div>
+    {uid ? <div id="new-trip-panel" hidden={panel !== 'create'}><form className="panel planner-create" onSubmit={create}>
       <label>旅程名稱<input value={title} onChange={event => setTitle(event.target.value)} placeholder="例如：東京自由行" maxLength={100} required /></label>
-      <button className="button" disabled={creating || !title.trim()}><Plus size={18} />{creating ? '建立中' : '新增旅程'}</button>
-    </form> : <p>{sharedEnabled ? '使用 Google 登入即可建立旅程。' : '目前環境未啟用雲端旅程。'}</p>}
+      <button className="button" disabled={creating || !title.trim()}>{creating ? '建立中' : '建立旅程'}</button>
+    </form></div> : <p>{sharedEnabled ? '使用 Google 登入即可建立旅程。' : '目前環境未啟用雲端旅程。'}</p>}
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
-    {uid && aiImportEnabled && <AiTripImport uid={uid} renderDay={(day, change) => <DayEditor day={day} change={change} />} />}
+    {uid && aiImportEnabled && <div id="import-trip-panel" hidden={panel !== 'import'}>
+      <AiTripImport uid={uid} renderDay={(day, change) => <DayEditor day={day} change={change} />} />
+    </div>}
     <div className="planner-list">
       <HanoiCard account={account} deleting={deleting} remove={remove} />
       {uid && (trips ?? []).filter(trip => trip.id !== hanoiTripId).map(trip => <TripCard key={trip.id} trip={trip} editable
@@ -102,9 +111,9 @@ function TripCard({ trip, editable, onDelete, deleting, deleteDisabled }: {
   trip: Trip; editable: boolean; onDelete?: () => void; deleting?: boolean; deleteDisabled?: boolean
 }) {
   return <div className="panel planner-card">
-    <a className="planner-card-view" href={tripLink(trip.id)}><CalendarDays size={24} /><span><strong>{trip.title}</strong><small>{[trip.destination, trip.startDate, `${trip.days.length} 天`, sharingLabels[trip.sharing]].filter(Boolean).join(' · ')}</small></span></a>
+    <a className="planner-card-view" href={tripLink(trip.id)}><span className="planner-card-icon"><CalendarDays size={24} /></span><span><strong>{trip.title}</strong><small>{[trip.destination, trip.startDate, `${trip.days.length} 天`].filter(Boolean).join(' · ')}</small><span className="planner-sharing">{sharingLabels[trip.sharing]}</span></span></a>
     {editable && <div className="planner-card-actions">
-      <a className="map planner-card-edit" href={tripLink(trip.id, true)} aria-label={`編輯 ${trip.title}`}><Pencil size={16} />編輯</a>
+      <a className="map planner-secondary planner-card-edit" href={tripLink(trip.id, true)} aria-label={`編輯 ${trip.title}`}><Pencil size={16} />編輯</a>
       {onDelete && <button className="map planner-card-delete" type="button" disabled={deleteDisabled}
         aria-label={`刪除 ${trip.title}`} onClick={onDelete}><Trash2 size={16} />{deleting ? '刪除中' : '刪除'}</button>}
     </div>}
@@ -169,7 +178,10 @@ function TripWorkspace({ trip, isOwner, editMode, canEdit, onDirty }: { trip: Tr
     }
   }, [dirty, current.id])
 
-  function change(changes: Partial<Trip>) { setDraft(previous => ({ ...(previous ?? current), ...changes })) }
+  function change(changes: Partial<Trip>) {
+    setNotice('')
+    setDraft(previous => ({ ...(previous ?? current), ...changes }))
+  }
   function changeDay(next: TripDay) { change({ days: shown.days.map(item => item.id === day.id ? next : item) }) }
   function addDay(insertAt: number) {
     if (shown.days.length >= 60) return
@@ -233,29 +245,43 @@ function TripWorkspace({ trip, isOwner, editMode, canEdit, onDirty }: { trip: Tr
     action()
   }
 
-  return <article className="trip-workspace">
+  const saveStatus = conflict ? '有旅伴已更新，請先保留草稿。'
+    : saving ? '正在儲存…' : notice || (dirty ? '有未儲存變更' : '所有變更已儲存')
+  const sharingLabel = <>{current.sharing === 'private' ? <Lock size={15} /> : <Share2 size={15} />}{sharingLabels[current.sharing]}</>
+
+  return <article className="trip-workspace" data-editing={isEditing}>
     <a className="map" href="#trips" onClick={event => {
       if (dirty && !window.confirm('放棄未儲存的旅程修改？')) event.preventDefault()
       else if (dirty) setDraft(null)
     }}>回我的旅程</a>
-    <h1>{shown.title || current.title}</h1>
-    {shown.destination && <p>{shown.destination}</p>}
+    <div className="trip-heading">
+      <div className="trip-heading-title"><h1>{shown.title || current.title}</h1>
+        <span className="trip-mode">{isEditing ? '編輯模式' : '查看模式'}</span>
+      </div>
+      <div className="actions trip-heading-meta">
+        {shown.destination && <p>{shown.destination}</p>}
+        {isOwner ? isEditing
+          ? <button type="button" className="planner-sharing" title="前往分享權限" onClick={() => document.getElementById('trip-sharing')?.focus()}>{sharingLabel}<ChevronDown size={13} /></button>
+          : <a className="planner-sharing" href={tripLink(current.id, true)} title="編輯分享權限">{sharingLabel}<ChevronDown size={13} /></a>
+          : <span className="planner-sharing">{sharingLabel}</span>}
+      </div>
+    </div>
     {current.id === hanoiTripId && <a className="map" href="#trip-info">河內旅遊資料</a>}
     <div className="actions trip-export">
       {canEdit && !isEditing && <a className="button" href={tripLink(current.id, true)}><Pencil size={16} />編輯旅程</a>}
-      {isEditing && <a className="map" href={tripLink(current.id)}>查看旅程</a>}
+      {isEditing && <a className="map planner-secondary" href={tripLink(current.id)}>查看旅程</a>}
       <details className="trip-export-menu" onKeyDown={event => {
         if (event.key !== 'Escape' || !event.currentTarget.open) return
         event.currentTarget.open = false
         event.currentTarget.querySelector('summary')?.focus()
       }}>
-        <summary className="map"><Download size={17} />匯出<ChevronDown size={15} /></summary>
+        <summary className="map planner-secondary"><Download size={17} />匯出<ChevronDown size={15} /></summary>
         <div className="trip-export-options">
           <button type="button" onClick={event => runExport(event.currentTarget, () => downloadTrip(shown))}><Download size={17} />下載純文字</button>
           <button type="button" onClick={event => runExport(event.currentTarget, () => window.print())}><Printer size={17} />列印或另存 PDF</button>
         </div>
       </details>
-      {current.sharing !== 'private' && <button className="map" type="button" onClick={() => void copyLink()}>複製分享連結</button>}
+      {current.sharing !== 'private' && <button className="map planner-secondary" type="button" onClick={() => void copyLink()}><Share2 size={16} />複製分享連結</button>}
     </div>
     {shareLink && <label className="planner-field">分享連結<input readOnly value={shareLink} onFocus={event => event.target.select()} /></label>}
     {isEditing && <fieldset disabled={saving} className="planner-edit">
@@ -263,26 +289,31 @@ function TripWorkspace({ trip, isOwner, editMode, canEdit, onDirty }: { trip: Tr
         <label>旅程名稱<input maxLength={100} value={shown.title} onChange={event => change({ title: event.target.value })} /></label>
         <label>目的地<input maxLength={100} value={shown.destination} onChange={event => change({ destination: event.target.value })} /></label>
         <label>出發日期<input type="date" value={shown.startDate} onChange={event => change({ startDate: event.target.value })} /></label>
-        <label>分享權限<select value={shown.sharing} onChange={event => change({ sharing: event.target.value as Sharing })}>{Object.entries(sharingLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+        <label>分享權限<select id="trip-sharing" value={shown.sharing} onChange={event => change({ sharing: event.target.value as Sharing })}>{Object.entries(sharingLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
         {shown.sharing !== current.sharing && <p className="wide">儲存後會套用新的分享權限。</p>}
       </div>}
       <DayNavigation shown={shown} selected={day.id} choose={setSelected} />
       <section className="panel planner-day">
         <h2>Day {dayIndex + 1}{tripDate(shown.startDate, dayIndex) && ' · ' + tripDate(shown.startDate, dayIndex)}</h2>
         <div className="actions planner-day-actions">
-          <button className="map" type="button" disabled={shown.days.length >= 60} onClick={() => addDay(shown.days.length)}><Plus size={16} />新增一天</button>
-          <button className="map" type="button" disabled={shown.days.length >= 60} onClick={() => addDay(dayIndex + 1)}>在這天後插入</button>
+          <button className="map planner-secondary" type="button" disabled={shown.days.length >= 60} onClick={() => addDay(shown.days.length)}><Plus size={16} />新增一天</button>
+          <button className="map planner-secondary" type="button" disabled={shown.days.length >= 60} onClick={() => addDay(dayIndex + 1)}>在這天後插入</button>
           <button className="icon-button" type="button" aria-label="將這天往前移" disabled={dayIndex === 0} onClick={() => moveDay(-1)}><ArrowUp size={17} /></button>
           <button className="icon-button" type="button" aria-label="將這天往後移" disabled={dayIndex === shown.days.length - 1} onClick={() => moveDay(1)}><ArrowDown size={17} /></button>
           <button className="icon-button" type="button" aria-label="刪除這天" disabled={shown.days.length <= 1} onClick={removeDay}><Trash2 size={17} /></button>
         </div>
         <DayEditor day={day} change={changeDay} />
       </section>
-      <div className="actions planner-save">
-        <button className="button" type="button" disabled={!dirty || conflict} onClick={() => void save()}>{saving ? '儲存中' : '儲存旅程'}</button>
-        {dirty && <button className="map" type="button" onClick={() => {
-          if (window.confirm('放棄未儲存的旅程修改？')) { setDraft(null); setNotice('') }
-        }}>放棄修改</button>}
+      <div className="planner-save-dock">
+        <div className="shell planner-save">
+          <p role="status" className="planner-save-status" data-dirty={dirty}>{saveStatus}</p>
+          <div className="actions">
+            {dirty && <button className="map planner-secondary" type="button" onClick={() => {
+              if (window.confirm('放棄未儲存的旅程修改？')) { setDraft(null); setNotice('') }
+            }}>放棄修改</button>}
+            <button className="button" type="button" disabled={!dirty || conflict} onClick={() => void save()}><Save size={17} />{saving ? '儲存中' : '儲存旅程'}</button>
+          </div>
+        </div>
       </div>
     </fieldset>}
     {!isEditing && <>
@@ -290,8 +321,7 @@ function TripWorkspace({ trip, isOwner, editMode, canEdit, onDirty }: { trip: Tr
       <DayNavigation shown={shown} selected={day.id} choose={setSelected} />
       <div className="panel planner-day"><DayDetails day={day} index={dayIndex} startDate={shown.startDate} /></div>
     </>}
-    {conflict && <p role="alert">這趟旅程有新版。可以先下載純文字保留草稿。</p>}
-    {notice && <p role="status">{notice}</p>}
+    {!isEditing && notice && <p role="status">{notice}</p>}
     <div className="trip-print"><h1>{shown.title}</h1><p>{shown.destination}</p>
       {shown.days.map((entry, index) => <DayDetails key={entry.id} day={entry} index={index} startDate={shown.startDate} />)}
     </div>
@@ -348,17 +378,19 @@ function DayEditor({ day, change }: { day: TripDay; change: (day: TripDay) => vo
         <label className="wide">項目備註<textarea maxLength={600} value={stop.note} onChange={e => editStop(stop.id, { note: e.target.value })} /></label>
       </div>
     </li>)}</ol>
-    <button className="map" type="button" disabled={day.stops.length >= 40} onClick={() => change({ ...day, stops: [...day.stops, emptyStop()] })}><Plus size={16} />新增行程項目</button>
+    <button className="map planner-secondary" type="button" disabled={day.stops.length >= 40} onClick={() => change({ ...day, stops: [...day.stops, emptyStop()] })}><Plus size={16} />新增行程項目</button>
   </>
 }
 
 function DayDetails({ day, index, startDate }: { day: TripDay; index: number; startDate: string }) {
   return <section className="planner-day-details">
     <h2>{[`Day ${index + 1}`, tripDate(startDate, index), day.title].filter(Boolean).join(' · ')}</h2>
-    {day.stops.length ? <ol>{day.stops.map(stop => <li key={stop.id}>
-      <strong>{[stop.time, stop.title].filter(Boolean).join(' · ')}</strong>
-      {stop.location && <p>{stop.location}</p>}{stop.note && <p>{stop.note}</p>}
-      {stop.location && <MapLink query={stop.location} />}
+    {day.stops.length ? <ol className="planner-timeline">{day.stops.map(stop => <li key={stop.id}>
+      {stop.time && <span className="planner-stop-time">{stop.time}</span>}
+      <div className="planner-stop-content"><strong>{stop.title}</strong>
+        {stop.location && <p>{stop.location}</p>}{stop.note && <p>{stop.note}</p>}
+        {stop.location && <MapLink query={stop.location} />}
+      </div>
     </li>)}</ol> : <p>尚未安排活動。</p>}
     {day.lodging && <><h3>住宿</h3><p>{day.lodging}</p></>}
     {day.notes && <><h3>備註</h3><p>{day.notes}</p></>}

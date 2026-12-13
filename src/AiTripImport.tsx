@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Sparkles } from 'lucide-react'
 import { importNotes, maxNotesLength, type TokenQuota } from './aiImport'
 import { localItinerary } from './localItinerary'
 import { createTrip, tripDate, tripLink, type TripDay, type TripSeed } from './trips'
@@ -91,8 +90,8 @@ export default function AiTripImport({ uid, renderDay }: {
     }
   }
 
-  return <details className="panel ai-import">
-    <summary className="map"><Sparkles size={17} />AI 匯入行程</summary>
+  return <section className="panel ai-import" aria-labelledby="ai-import-title">
+    <h2 id="ai-import-title">AI 匯入行程</h2>
     <p>選擇 AI 整理才會把文字送到 Groq。請先移除訂位代碼、護照號碼及私人聯絡資料。</p>
     <div className="ai-quota">
       <div><strong>Groq 每分鐘 Token 餘額</strong>
@@ -109,7 +108,7 @@ export default function AiTripImport({ uid, renderDay }: {
       <p className="wide">{text.length} / {maxNotesLength} 字元</p>
       <div className="wide actions">
         <button className="button" disabled={loading || !text.trim()}>{loading ? 'AI 整理中…' : 'AI 整理'}</button>
-        <button className="map" type="button" disabled={loading || !text.trim()} onClick={convertLocally}>直接整理（免 AI）</button>
+        <button className="map planner-secondary" type="button" disabled={loading || !text.trim()} onClick={convertLocally}>直接整理（免 AI）</button>
       </div>
     </form>}
     {preview && <fieldset disabled={saving}>
@@ -132,5 +131,5 @@ export default function AiTripImport({ uid, renderDay }: {
     </fieldset>}
     {notice && <p role="status">{notice}</p>}
     {error && <p role="alert">{error}</p>}
-  </details>
+  </section>
 }
