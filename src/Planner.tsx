@@ -1,0 +1,281 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { ArrowDown, ArrowUp, CalendarDays, Download, Plus, Printer, Trash2 } from 'lucide-react'
+import { sharedEnabled, signInEditor, signOutEditor, subscribeEditor, type Editor } from './sharedItinerary'
+import { createTrip, emptyDay, emptyStop, sharingLabels, tripDate, updateTrip, watchOwnedTrips, watchTrip, type Sharing, type Trip, type TripDay, type TripStop } from './trips'
+import { downloadTrip } from './tripExport'
+
+export default function Planner({ tripId }: { tripId: string | null }) {
+  const [account, setAccount] = useState<Editor | null>(null)
+  const [authBusy, setAuthBusy] = useState(false)
+  const [authError, setAuthError] = useState('')
+  const [hasDraft, setHasDraft] = useState(false)
+  useEffect(() => subscribeEditor(setAccount, () => setAuthError('無法確認登入狀態。')), [])
+  useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }) }, [tripId])
+  async function changeAccount() {
+    if (account && hasDraft && !window.confirm('登出會放棄未儲存的旅程修改。要繼續嗎？')) return
+    setAuthBusy(true)
+    setAuthError('')
+    try {
+      if (account) await signOutEditor()
+      else await signInEditor()
+    } catch {
+      setAuthError('Google 登入或登出未完成，請再試一次。')
+    } finally {
+      setAuthBusy(false)
+    }
+  }
+  return <>
+    <header className="site-header planner-header"><div className="shell header-inner">
+      <a className="brand" href="#trips">我的旅程</a>
+      <div className="actions">
+        {account && <span className="planner-email">{account.email}</span>}
+        {sharedEnabled && <button className="map" type="button" disabled={authBusy} onClick={() => void changeAccount()}>{account ? '登出' : '使用 Google 登入'}</button>}
+      </div>
+    </div></header>
+    <main className="shell planner-main">
+      {authError && <p role="alert">{authError}</p>}
+      {tripId ? <TripRoute key={tripId + ':' + (account?.uid ?? 'guest')} id={tripId} account={account} onDirty={setHasDraft} /> : <TripList key={account?.uid ?? 'guest'} account={account} />}
+    </main>
+  </>
+}
+
+function TripList({ account }: { account: Editor | null }) {
+  const [trips, setTrips] = useState<Trip[] | null>(null)
+  const [error, setError] = useState('')
+  const [creating, setCreating] = useState(false)
+  const [title, setTitle] = useState('')
+  const uid = account?.allowed ? account.uid : null
+  useEffect(() => uid ? watchOwnedTrips(uid, setTrips, () => setError('無法讀取旅程。')) : undefined, [uid])
+  async function create(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!uid || !title.trim() || creating) return
+    setCreating(true)
+    setError('')
+    try {
+      window.location.hash = 'trip/' + await createTrip(uid, title)
+    } catch {
+      setError('無法建立旅程，請稍後再試。')
+      setCreating(false)
+    }
+  }
+  return <>
+    <h1>我的旅程</h1>
+    {uid ? <form className="panel planner-create" onSubmit={create}>
+      <label>旅程名稱<input value={title} onChange={event => setTitle(event.target.value)} placeholder="例如：東京自由行" maxLength={100} required /></label>
+      <button className="button" disabled={creating || !title.trim()}><Plus size={18} />{creating ? '建立中' : '新增旅程'}</button>
+    </form> : <p>{sharedEnabled ? '使用 Google 登入即可建立旅程。' : '目前環境未啟用雲端旅程。'}</p>}
+    {error && <p role="alert">{error}</p>}
+    <div className="planner-list">
+      <a className="panel planner-card" href="#itinerary"><CalendarDays size={24} /><span><strong>HANOI 2027</strong><small>河內 · 六天</small></span></a>
+      {uid && (trips ?? []).map(trip => <a className="panel planner-card" key={trip.id} href={'#trip/' + trip.id}>
+        <CalendarDays size={24} /><span><strong>{trip.title}</strong><small>{[trip.destination, trip.startDate, `${trip.days.length} 天`, sharingLabels[trip.sharing]].filter(Boolean).join(' · ')}</small></span>
+      </a>)}
+    </div>
+    {uid && !trips && !error && <p role="status">正在載入旅程…</p>}
+  </>
+}
+
+function TripRoute({ id, account, onDirty }: { id: string; account: Editor | null; onDirty: (value: boolean) => void }) {
+  const [trip, setTrip] = useState<Trip | null>()
+  const [error, setError] = useState(false)
+  useEffect(() => watchTrip(id, value => { setTrip(value); setError(false) }, () => { setTrip(undefined); setError(true) }), [id])
+  if (!sharedEnabled || error || trip === null) return <><h1>無法開啟旅程</h1><p>請確認連結。私人旅程需用建立者的 Google 帳號登入。</p><a className="map" href="#trips">回我的旅程</a></>
+  if (!trip) return <p role="status">正在載入旅程…</p>
+  const isOwner = !!account?.allowed && account.uid === trip.owner
+  return <TripWorkspace trip={trip} isOwner={isOwner} canEdit={isOwner || (!!account?.allowed && trip.sharing === 'edit')} onDirty={onDirty} />
+}
+
+function TripWorkspace({ trip, isOwner, canEdit, onDirty }: { trip: Trip; isOwner: boolean; canEdit: boolean; onDirty: (value: boolean) => void }) {
+  const [draft, setDraft] = useState<Trip | null>(null)
+  const [committed, setCommitted] = useState<Trip | null>(null)
+  const [selected, setSelected] = useState(trip.days[0].id)
+  const [saving, setSaving] = useState(false)
+  const [notice, setNotice] = useState('')
+  const [shareLink, setShareLink] = useState('')
+  const current = committed && committed.revision > trip.revision ? committed : trip
+  const activeDraft = canEdit ? draft : null
+  const shown = activeDraft ?? current
+  const dayIndex = Math.max(0, shown.days.findIndex(day => day.id === selected))
+  const day = shown.days[dayIndex]
+  const conflict = !!activeDraft && activeDraft.revision < current.revision
+  const dirty = !!activeDraft
+  useEffect(() => { onDirty(dirty); return () => onDirty(false) }, [dirty, onDirty])
+  useEffect(() => {
+    if (!dirty) return
+    const prevent = (event: BeforeUnloadEvent) => event.preventDefault()
+    window.addEventListener('beforeunload', prevent)
+    function restoreRoute() {
+      const expected = '#trip/' + current.id
+      if (window.location.hash !== expected && !window.confirm('放棄未儲存的旅程修改？')) {
+        window.history.replaceState(null, '', expected)
+      }
+    }
+    window.addEventListener('hashchange', restoreRoute)
+    return () => {
+      window.removeEventListener('beforeunload', prevent)
+      window.removeEventListener('hashchange', restoreRoute)
+    }
+  }, [dirty, current.id])
+
+  function change(changes: Partial<Trip>) { setDraft(previous => ({ ...(previous ?? current), ...changes })) }
+  function changeDay(next: TripDay) { change({ days: shown.days.map(item => item.id === day.id ? next : item) }) }
+  function addDay(insertAt: number) {
+    if (shown.days.length >= 60) return
+    const next = emptyDay()
+    const days = [...shown.days]
+    days.splice(insertAt, 0, next)
+    change({ days })
+    setSelected(next.id)
+  }
+  function moveDay(direction: number) {
+    const target = dayIndex + direction
+    if (target < 0 || target >= shown.days.length) return
+    const days = [...shown.days]
+    days.splice(dayIndex, 1)
+    days.splice(target, 0, day)
+    change({ days })
+  }
+  function removeDay() {
+    if (shown.days.length <= 1 || !window.confirm(`刪除 Day ${dayIndex + 1} 和當天內容？`)) return
+    const days = shown.days.filter(item => item.id !== day.id)
+    setSelected(days[Math.min(dayIndex, days.length - 1)].id)
+    change({ days })
+  }
+  async function save() {
+    if (!activeDraft || saving || conflict) return
+    if (!activeDraft.title.trim() || activeDraft.days.some(entry => entry.stops.some(stop => !stop.title.trim()))) {
+      setNotice('請填寫旅程名稱，以及每個行程項目的名稱。')
+      return
+    }
+    setSaving(true)
+    setNotice('')
+    try {
+      const saved = await updateTrip(activeDraft)
+      setCommitted(saved)
+      setDraft(null)
+      setNotice('旅程已儲存。')
+    } catch (error) {
+      setNotice(error instanceof Error && error.message === 'TRIP_CHANGED'
+        ? '有旅伴先儲存了。你可先下載純文字保留草稿，再放棄修改以查看新版。'
+        : '儲存失敗，草稿仍保留在畫面上。')
+    } finally {
+      setSaving(false)
+    }
+  }
+  async function copyLink() {
+    const link = new URL('#trip/' + current.id, window.location.href).href
+    try {
+      await navigator.clipboard.writeText(link)
+      setShareLink('')
+      setNotice('分享連結已複製。')
+    } catch {
+      setShareLink(link)
+    }
+  }
+
+  return <article className="trip-workspace">
+    <a className="map" href="#trips" onClick={event => {
+      if (dirty && !window.confirm('放棄未儲存的旅程修改？')) event.preventDefault()
+      else if (dirty) setDraft(null)
+    }}>回我的旅程</a>
+    <h1>{shown.title || current.title}</h1>
+    {shown.destination && <p>{shown.destination}</p>}
+    <div className="actions trip-export">
+      <button className="map" type="button" onClick={() => downloadTrip(shown)}><Download size={17} />下載純文字</button>
+      <button className="map" type="button" onClick={() => window.print()}><Printer size={17} />列印或另存 PDF</button>
+      {current.sharing !== 'private' && <button className="map" type="button" onClick={() => void copyLink()}>複製分享連結</button>}
+    </div>
+    {shareLink && <label className="planner-field">分享連結<input readOnly value={shareLink} onFocus={event => event.target.select()} /></label>}
+    {canEdit && <fieldset disabled={saving} className="planner-edit">
+      {isOwner && <div className="panel form-grid">
+        <label>旅程名稱<input maxLength={100} value={shown.title} onChange={event => change({ title: event.target.value })} /></label>
+        <label>目的地<input maxLength={100} value={shown.destination} onChange={event => change({ destination: event.target.value })} /></label>
+        <label>出發日期<input type="date" value={shown.startDate} onChange={event => change({ startDate: event.target.value })} /></label>
+        <label>分享權限<select value={shown.sharing} onChange={event => change({ sharing: event.target.value as Sharing })}>{Object.entries(sharingLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+        {shown.sharing !== current.sharing && <p className="wide">儲存後會套用新的分享權限。</p>}
+      </div>}
+      <DayNavigation shown={shown} selected={day.id} choose={setSelected} />
+      <section className="panel planner-day">
+        <h2>Day {dayIndex + 1}{tripDate(shown.startDate, dayIndex) && ' · ' + tripDate(shown.startDate, dayIndex)}</h2>
+        <div className="actions planner-day-actions">
+          <button className="map" type="button" disabled={shown.days.length >= 60} onClick={() => addDay(shown.days.length)}><Plus size={16} />新增一天</button>
+          <button className="map" type="button" disabled={shown.days.length >= 60} onClick={() => addDay(dayIndex + 1)}>在這天後插入</button>
+          <button className="icon-button" type="button" aria-label="將這天往前移" disabled={dayIndex === 0} onClick={() => moveDay(-1)}><ArrowUp size={17} /></button>
+          <button className="icon-button" type="button" aria-label="將這天往後移" disabled={dayIndex === shown.days.length - 1} onClick={() => moveDay(1)}><ArrowDown size={17} /></button>
+          <button className="icon-button" type="button" aria-label="刪除這天" disabled={shown.days.length <= 1} onClick={removeDay}><Trash2 size={17} /></button>
+        </div>
+        <DayEditor day={day} change={changeDay} />
+      </section>
+      <div className="actions planner-save">
+        <button className="button" type="button" disabled={!dirty || conflict} onClick={() => void save()}>{saving ? '儲存中' : '儲存旅程'}</button>
+        {dirty && <button className="map" type="button" onClick={() => {
+          if (window.confirm('放棄未儲存的旅程修改？')) { setDraft(null); setNotice('') }
+        }}>放棄修改</button>}
+      </div>
+    </fieldset>}
+    {!canEdit && <>
+      {current.sharing === 'edit' && <p>使用 Google 登入即可共編。</p>}
+      <DayNavigation shown={shown} selected={day.id} choose={setSelected} />
+      <div className="panel planner-day"><DayDetails day={day} index={dayIndex} startDate={shown.startDate} /></div>
+    </>}
+    {conflict && <p role="alert">這趟旅程有新版。可以先下載純文字保留草稿。</p>}
+    {notice && <p role="status">{notice}</p>}
+    <div className="trip-print"><h1>{shown.title}</h1><p>{shown.destination}</p>
+      {shown.days.map((entry, index) => <DayDetails key={entry.id} day={entry} index={index} startDate={shown.startDate} />)}
+    </div>
+  </article>
+}
+
+function DayNavigation({ shown, selected, choose }: { shown: Trip; selected: string; choose: (id: string) => void }) {
+  return <div className="planner-dates" role="group" aria-label="選擇旅程天數">
+    {shown.days.map((day, index) => <button key={day.id} type="button" aria-pressed={selected === day.id || (index === 0 && !shown.days.some(entry => entry.id === selected))} onClick={() => choose(day.id)}>
+      Day {index + 1}<small>{tripDate(shown.startDate, index)}</small>
+    </button>)}
+  </div>
+}
+
+function DayEditor({ day, change }: { day: TripDay; change: (day: TripDay) => void }) {
+  function editStop(id: string, values: Partial<TripStop>) {
+    change({ ...day, stops: day.stops.map(stop => stop.id === id ? { ...stop, ...values } : stop) })
+  }
+  function moveStop(index: number, offset: number) {
+    const stops = [...day.stops]
+    const [stop] = stops.splice(index, 1)
+    stops.splice(index + offset, 0, stop)
+    change({ ...day, stops })
+  }
+  return <>
+    <div className="form-grid">
+      <label className="wide">當日標題<input maxLength={120} value={day.title} onChange={e => change({ ...day, title: e.target.value })} /></label>
+      <label className="wide">住宿<textarea maxLength={1000} value={day.lodging} onChange={e => change({ ...day, lodging: e.target.value })} /></label>
+      <label className="wide">備註<textarea maxLength={2000} value={day.notes} onChange={e => change({ ...day, notes: e.target.value })} /></label>
+    </div>
+    <h3>行程項目</h3>
+    <ol className="edit-stops">{day.stops.map((stop, index) => <li key={stop.id}>
+      <div className="edit-stop-header"><strong>第 {index + 1} 項</strong><div className="actions">
+        <button className="icon-button" type="button" aria-label={`上移項目 ${index + 1}`} disabled={index === 0} onClick={() => moveStop(index, -1)}><ArrowUp size={16} /></button>
+        <button className="icon-button" type="button" aria-label={`下移項目 ${index + 1}`} disabled={index === day.stops.length - 1} onClick={() => moveStop(index, 1)}><ArrowDown size={16} /></button>
+        <button className="icon-button" type="button" aria-label={`刪除項目 ${index + 1}`} onClick={() => change({ ...day, stops: day.stops.filter(item => item.id !== stop.id) })}><Trash2 size={16} /></button>
+      </div></div>
+      <div className="form-grid">
+        <label>項目名稱<input maxLength={120} value={stop.title} onChange={e => editStop(stop.id, { title: e.target.value })} /></label>
+        <label>時間<input maxLength={60} value={stop.time} onChange={e => editStop(stop.id, { time: e.target.value })} /></label>
+        <label className="wide">地點<input maxLength={160} value={stop.location} onChange={e => editStop(stop.id, { location: e.target.value })} /></label>
+        <label className="wide">項目備註<textarea maxLength={600} value={stop.note} onChange={e => editStop(stop.id, { note: e.target.value })} /></label>
+      </div>
+    </li>)}</ol>
+    <button className="map" type="button" disabled={day.stops.length >= 40} onClick={() => change({ ...day, stops: [...day.stops, emptyStop()] })}><Plus size={16} />新增行程項目</button>
+  </>
+}
+
+function DayDetails({ day, index, startDate }: { day: TripDay; index: number; startDate: string }) {
+  return <section className="planner-day-details">
+    <h2>{[`Day ${index + 1}`, tripDate(startDate, index), day.title].filter(Boolean).join(' · ')}</h2>
+    {day.stops.length ? <ol>{day.stops.map(stop => <li key={stop.id}>
+      <strong>{[stop.time, stop.title].filter(Boolean).join(' · ')}</strong>
+      {stop.location && <p>{stop.location}</p>}{stop.note && <p>{stop.note}</p>}
+    </li>)}</ol> : <p>尚未安排活動。</p>}
+    {day.lodging && <><h3>住宿</h3><p>{day.lodging}</p></>}
+    {day.notes && <><h3>備註</h3><p>{day.notes}</p></>}
+  </section>
+}

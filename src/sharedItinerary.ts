@@ -6,13 +6,19 @@ const appId = import.meta.env.VITE_FIREBASE_APP_ID
 
 export type SharedContent = Pick<Day, 'destination' | 'summary' | 'notes' | 'stops' | 'lodging'> & { reservation: string }
 export interface SharedDay { revision: number; content: SharedContent | null }
-export interface Editor { email: string; allowed: boolean }
+export interface Editor { uid: string; email: string; allowed: boolean }
 export const sharedEnabled = Boolean(projectId && apiKey && appId)
 
-const connection = sharedEnabled
+export const connection = sharedEnabled
   ? Promise.all([import('firebase/app'), import('firebase/auth'), import('firebase/firestore')]).then(([appModule, authModule, firestore]) => {
     const app = appModule.initializeApp({ projectId, apiKey, appId, authDomain: `${projectId}.firebaseapp.com` })
-    return { firestore, authModule, auth: authModule.getAuth(app), db: firestore.getFirestore(app) }
+    const auth = authModule.getAuth(app)
+    const db = firestore.getFirestore(app)
+    if (import.meta.env.DEV && import.meta.env.VITE_FIREBASE_EMULATORS === 'true') {
+      authModule.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
+      firestore.connectFirestoreEmulator(db, '127.0.0.1', 8080)
+    }
+    return { firestore, authModule, auth, db }
   })
   : null
 
@@ -27,11 +33,11 @@ export function subscribeEditor(onEditor: (editor: Editor | null) => void, onErr
       if (!user || !email) return
       void user.getIdTokenResult().then(token => {
         if (active && auth.currentUser === user) {
-          onEditor({ email, allowed: user.emailVerified && token.signInProvider === 'google.com' })
+          onEditor({ uid: user.uid, email, allowed: user.emailVerified && token.signInProvider === 'google.com' })
         }
       }).catch(() => {
         if (active && auth.currentUser === user) {
-          onEditor({ email, allowed: false })
+          onEditor({ uid: user.uid, email, allowed: false })
           onError()
         }
       })

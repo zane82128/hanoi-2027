@@ -43,6 +43,10 @@ Playwright 以 production build 模擬 `/hanoi-2027/` 路徑，測試四種視�
 
 ## 啟用 Firebase 共編
 
+「我的旅程」可建立獨立旅程，最多 60 天，每天最多 40 個行程項目。新旅程預設為私人。旅程擁有者可調整分享權限，持共編連結且透過 Google 登入的人可編輯和調整天數。多人同時儲存時，版本檢查會避免覆蓋更新。匯出 PDF 使用瀏覽器的「另存為 PDF」，純文字下載包含整趟旅程。
+
+開發模式可接本機模擬器。設定 `VITE_FIREBASE_EMULATORS=true` 與專案 ID、API key、App ID，並執行 `npx firebase-tools emulators:start --only auth,firestore --project <projectId>`。本機驗證可使用以 `demo-` 開頭的測試專案 ID，避免寫入正式資料。
+
 1. 在 [Firebase Console](https://console.firebase.google.com/) 用 Google 帳號建立 Spark 專案，註冊 Web App。取得 Firebase Web 設定中的 `projectId`、`apiKey` 與 `appId`。
 2. 在 Authentication 啟用 Google 登入，並在 Settings → Authorized domains 加入 `zane82128.github.io`。若需本機登入測試，另加 `localhost`。
 3. 建立 Cloud Firestore 的預設資料庫。從 Console 的 Rules 分頁發布 `firestore.rules`。若已設定 Firebase CLI，也可執行 `npx firebase-tools deploy --only firestore:rules --project <projectId>`。

@@ -5,6 +5,7 @@ import { Filters, Heading, MapLink, Photo } from './components'
 import { useStored } from './storage'
 import Budget from './Budget'
 import ItineraryEditor from './ItineraryEditor'
+import Planner from './Planner'
 import { sharedEnabled, signInEditor, signOutEditor, subscribeEditor, subscribeSharedDay, type Editor, type SharedDay } from './sharedItinerary'
 
 const links = [
@@ -177,6 +178,21 @@ function Checklist() {
 }
 
 export default function App() {
+  const [hash, setHash] = useState(() => window.location.hash)
+  useEffect(() => {
+    function updateRoute() {
+      // Wait until any unsaved-change handler has finished processing the navigation.
+      window.requestAnimationFrame(() => setHash(window.location.hash))
+    }
+    window.addEventListener('hashchange', updateRoute)
+    return () => window.removeEventListener('hashchange', updateRoute)
+  }, [])
+  const tripId = hash.match(/^#trip\/([A-Za-z0-9]{20})$/)?.[1]
+  if (hash === '#trips' || tripId) return <Planner tripId={tripId ?? null} />
+  return <Hanoi />
+}
+
+function Hanoi() {
   const [menu, setMenu] = useState(false)
   const closeMenu = () => setMenu(false)
   useEffect(() => {
@@ -190,6 +206,9 @@ export default function App() {
       window.requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView())
     }
     revealSection()
+    if (window.location.hash === '#itinerary') {
+      window.requestAnimationFrame(() => document.getElementById('itinerary')?.scrollIntoView())
+    }
     window.addEventListener('hashchange', revealSection)
     return () => window.removeEventListener('hashchange', revealSection)
   }, [])
@@ -198,7 +217,7 @@ export default function App() {
     <header className="site-header"><div className="shell header-inner">
       <a className="brand" href="#home" onClick={closeMenu}><Compass size={20} strokeWidth={1.5} /> HANOI <span>2027</span></a>
       <button className="icon-button menu-toggle" aria-expanded={menu} aria-controls="site-nav" aria-label={menu ? '關閉選單' : '開啟選單'} onClick={() => setMenu(!menu)}>{menu ? <X /> : <Menu />}</button>
-      <nav id="site-nav" aria-label="主要導覽" className={menu ? 'open' : ''} onKeyDown={event => { if (event.key === 'Escape') closeMenu() }}>{links.map(([id, name]) => <a key={id} href={`#${id}`} onClick={() => {
+      <nav id="site-nav" aria-label="主要導覽" className={menu ? 'open' : ''} onKeyDown={event => { if (event.key === 'Escape') closeMenu() }}><a href="./#trips" onClick={closeMenu}>我的旅程</a>{links.map(([id, name]) => <a key={id} href={`#${id}`} onClick={() => {
         closeMenu()
         const details = document.getElementById(id)
         if (details instanceof HTMLDetailsElement) details.open = true
@@ -207,7 +226,7 @@ export default function App() {
     <main>
       <section className="hero" id="home">
         <Photo id="trang-an" alt="寧平長安的石灰岩山峰與河道" eager />
-        <div className="hero-content shell"><p className="eyebrow">JAN 02 — JAN 07, 2027</p><h1>HANOI <em>2027</em></h1><p className="subtitle">A Journey Through Northern Vietnam</p><a href="#itinerary" className="button hero-button">查看行程 <ArrowDown size={17} /></a></div>
+        <div className="hero-content shell"><p className="eyebrow">JAN 02 — JAN 07, 2027</p><h1>HANOI <em>2027</em></h1><p className="subtitle">A Journey Through Northern Vietnam</p><div className="actions"><a href="#itinerary" className="button hero-button">查看行程 <ArrowDown size={17} /></a><a className="map hero-trips" href="./#trips">我的旅程</a></div></div>
         <p className="hero-caption">TRÀNG AN, NINH BÌNH</p>
       </section>
       <Itinerary />

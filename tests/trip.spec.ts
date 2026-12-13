@@ -1,5 +1,13 @@
 import { expect, test } from '@playwright/test'
 
+test('my trips opens without replacing the Hanoi itinerary', async ({ page }) => {
+  await page.goto('./#trips')
+  await expect(page.getByRole('heading', { name: '我的旅程' })).toBeVisible()
+  await page.getByRole('link', { name: /HANOI 2027/ }).click()
+  await expect(page).toHaveURL(/#itinerary$/)
+  await expect(page.locator('#active-day')).toBeVisible()
+})
+
 test('production subpath, images, navigation and responsive layout', async ({ page, request }, info) => {
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
