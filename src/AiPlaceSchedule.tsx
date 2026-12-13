@@ -6,6 +6,10 @@ import type { Trip } from './trips'
 const errors: Record<string, string> = {
   INVALID_INPUT: '請貼上 Google Maps 的地點分享連結。',
   PLACE_UNRESOLVED: '無法從連結讀取地點。請從 Google Maps 的地點頁重新複製分享連結。',
+  NETWORK_ERROR: '連不上行程安排服務，請確認網路後再試。',
+  AUTH_UNAVAILABLE: '暫時無法驗證 Google 登入，請稍後再試。',
+  AI_UNAVAILABLE: 'Groq 暫時無法處理安排請求，請稍後再試。',
+  AI_TIMEOUT: 'AI 回應逾時，請再試一次。',
   LOGIN_REQUIRED: '請重新使用 Google 登入後再試。',
   SITE_RATE_LIMITED: '已達網站每分鐘使用上限，請稍後再試。',
   PROVIDER_RATE_LIMITED: 'Groq 目前達到用量上限，請稍後再試。',

@@ -204,6 +204,8 @@ export default {
       return reply(200, { plan })
     } catch (error) {
       console.warn('AI import failed', JSON.stringify({ stage, name: error instanceof Error ? error.name : 'unknown' }))
+      if (stage === 'firebase') return reply(503, { error: 'AUTH_UNAVAILABLE' })
+      if (stage === 'groq') return reply(502, { error: error?.name === 'TimeoutError' ? 'AI_TIMEOUT' : 'AI_UNAVAILABLE' })
       return reply(503, { error: 'UNAVAILABLE' })
     }
   },

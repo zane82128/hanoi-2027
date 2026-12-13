@@ -51,11 +51,17 @@ async function requestAI(url: string | undefined, text: string, signal: AbortSig
   const user = client?.auth.currentUser
   if (!url || !user) throw new Error('LOGIN_REQUIRED')
   const token = await user.getIdToken()
-  const response = await fetch(url, {
-    method: 'POST', signal,
-    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text }),
-  })
+  let response: Response
+  try {
+    response = await fetch(url, {
+      method: 'POST', signal,
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text }),
+    })
+  } catch (error) {
+    if (signal.aborted) throw error
+    throw new Error('NETWORK_ERROR')
+  }
   const limitHeader = response.headers.get('X-AI-Token-Limit')
   const remainingHeader = response.headers.get('X-AI-Token-Remaining')
   if (limitHeader !== null && remainingHeader !== null) {
@@ -75,6 +81,10 @@ async function requestAI(url: string | undefined, text: string, signal: AbortSig
     const body = await response.json().catch(() => null)
     throw new Error(body?.error === 'PLACE_UNRESOLVED' ? 'PLACE_UNRESOLVED' : 'INCOMPLETE_RESULT')
   }
-  if (!response.ok) throw new Error('UNAVAILABLE')
+  if (!response.ok) {
+    const body = await response.json().catch(() => null)
+    const known = ['AI_UNAVAILABLE', 'AI_TIMEOUT', 'AUTH_UNAVAILABLE']
+    throw new Error(known.includes(body?.error) ? body.error : 'UNAVAILABLE')
+  }
   return response
 }
