@@ -1,5 +1,6 @@
 import { connection } from './sharedItinerary'
-import type { TripSeed, TripDay, TripStop } from './trips'
+import { splitScheduleNotes } from './splitSchedule'
+import type { Trip, TripSeed, TripDay, TripStop } from './trips'
 
 const endpoint = import.meta.env.VITE_AI_IMPORT_URL
 export const aiImportEnabled = Boolean(endpoint)
@@ -12,31 +13,7 @@ interface Plan {
 }
 
 export async function importNotes(text: string, signal: AbortSignal, onQuota: (quota: TokenQuota) => void): Promise<{ seed: TripSeed; warnings: string[] }> {
-  const client = await connection
-  const user = client?.auth.currentUser
-  if (!endpoint || !user) throw new Error('LOGIN_REQUIRED')
-  const token = await user.getIdToken()
-  const response = await fetch(endpoint, {
-    method: 'POST', signal,
-    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text }),
-  })
-  const limitHeader = response.headers.get('X-AI-Token-Limit')
-  const remainingHeader = response.headers.get('X-AI-Token-Remaining')
-  if (limitHeader !== null && remainingHeader !== null) {
-    const limit = Number(limitHeader)
-    const remaining = Number(remainingHeader)
-    if (Number.isSafeInteger(limit) && limit > 0 && Number.isSafeInteger(remaining) && remaining >= 0 && remaining <= limit) {
-      onQuota({ limit, remaining, receivedAt: Date.now() })
-    }
-  }
-  if (response.status === 401) throw new Error('LOGIN_REQUIRED')
-  if (response.status === 429) {
-    const body = await response.json().catch(() => null)
-    throw new Error(body?.error === 'SITE_RATE_LIMITED' ? 'SITE_RATE_LIMITED' : 'PROVIDER_RATE_LIMITED')
-  }
-  if (response.status === 422) throw new Error('INCOMPLETE_RESULT')
-  if (!response.ok) throw new Error('UNAVAILABLE')
+  const response = await requestAI(endpoint, text, signal, onQuota)
   const { plan } = await response.json() as { plan: Plan }
   return {
     warnings: plan.warnings,
@@ -49,4 +26,55 @@ export async function importNotes(text: string, signal: AbortSignal, onQuota: (q
       })),
     },
   }
+}
+
+export interface PlaceSuggestion {
+  day: number; before: number; time: string; reason: string; title: string; address: string; mapLink: string
+}
+
+export async function schedulePlace(link: string, trip: Trip, signal: AbortSignal): Promise<PlaceSuggestion> {
+  const summarize = (stop: Omit<TripStop, 'id'>) => [stop.time, stop.title, stop.location].filter(Boolean).join(' · ')
+  const days = trip.days.map(day => ({
+    title: day.title,
+    stops: day.stops.map(summarize),
+    timedNotes: splitScheduleNotes(day.notes, day.stops, 40).additions.map(summarize).join(' | '),
+  }))
+  if (days.every(day => day.stops.length >= 40)) throw new Error('NO_SPACE')
+  const text = JSON.stringify({ link, destination: trip.destination, days })
+  if (text.length > maxNotesLength) throw new Error('CONTEXT_LIMIT')
+  const response = await requestAI(endpoint && new URL('./schedule-place', endpoint).href, text, signal)
+  return response.json() as Promise<PlaceSuggestion>
+}
+
+async function requestAI(url: string | undefined, text: string, signal: AbortSignal, onQuota?: (quota: TokenQuota) => void) {
+  const client = await connection
+  const user = client?.auth.currentUser
+  if (!url || !user) throw new Error('LOGIN_REQUIRED')
+  const token = await user.getIdToken()
+  const response = await fetch(url, {
+    method: 'POST', signal,
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text }),
+  })
+  const limitHeader = response.headers.get('X-AI-Token-Limit')
+  const remainingHeader = response.headers.get('X-AI-Token-Remaining')
+  if (limitHeader !== null && remainingHeader !== null) {
+    const limit = Number(limitHeader)
+    const remaining = Number(remainingHeader)
+    if (Number.isSafeInteger(limit) && limit > 0 && Number.isSafeInteger(remaining) && remaining >= 0 && remaining <= limit) {
+      onQuota?.({ limit, remaining, receivedAt: Date.now() })
+    }
+  }
+  if (response.status === 401) throw new Error('LOGIN_REQUIRED')
+  if (response.status === 429) {
+    const body = await response.json().catch(() => null)
+    throw new Error(body?.error === 'SITE_RATE_LIMITED' ? 'SITE_RATE_LIMITED' : 'PROVIDER_RATE_LIMITED')
+  }
+  if (response.status === 400) throw new Error('INVALID_INPUT')
+  if (response.status === 422) {
+    const body = await response.json().catch(() => null)
+    throw new Error(body?.error === 'PLACE_UNRESOLVED' ? 'PLACE_UNRESOLVED' : 'INCOMPLETE_RESULT')
+  }
+  if (!response.ok) throw new Error('UNAVAILABLE')
+  return response
 }

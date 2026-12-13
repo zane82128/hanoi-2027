@@ -98,6 +98,12 @@ a { color:inherit; }
 .planner-header .actions { justify-content:flex-end; }
 .planner-email { font-size:.85rem; overflow-wrap:anywhere; }
 .planner-create { display:flex; flex-wrap:wrap; align-items:end; gap:.75rem; }
+.ai-place-schedule { margin-block-end:1rem; }
+.ai-place-schedule summary { cursor:pointer; list-style:none; }
+.ai-place-schedule summary::-webkit-details-marker { display:none; }
+.ai-place-schedule form { margin-block-start:.75rem; }
+.ai-place-schedule form > p { flex-basis:100%; margin:0; }
+.ai-place-schedule label { flex:1 1 16rem; }
 .planner-create label, .planner-field { display:grid; gap:.35rem; min-width:0; }
 .planner-create input, .planner-field input { width:100%; min-height:44px; border:1px solid var(--line); padding:.5rem; }
 .ai-import { margin-block:1rem; }

@@ -1,0 +1,60 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Sparkles } from 'lucide-react'
+import { schedulePlace, type PlaceSuggestion } from './aiImport'
+import type { Trip } from './trips'
+
+const errors: Record<string, string> = {
+  INVALID_INPUT: '請貼上 Google Maps 的地點分享連結。',
+  PLACE_UNRESOLVED: '無法從連結讀取地點。請從 Google Maps 的地點頁重新複製分享連結。',
+  LOGIN_REQUIRED: '請重新使用 Google 登入後再試。',
+  SITE_RATE_LIMITED: '已達網站每分鐘使用上限，請稍後再試。',
+  PROVIDER_RATE_LIMITED: 'Groq 目前達到用量上限，請稍後再試。',
+  INCOMPLETE_RESULT: 'AI 沒有找到有效的安排，請再試一次。',
+  CONTEXT_LIMIT: '目前行程內容太長，無法一次交給 AI 安排。',
+  NO_SPACE: '每天的行程項目都已滿，請先騰出一個位置。',
+}
+
+export default function AiPlaceSchedule({ trip, saving, add }: {
+  trip: Trip; saving: boolean; add: (suggestion: PlaceSuggestion) => void
+}) {
+  const [link, setLink] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const request = useRef<AbortController | null>(null)
+
+  useEffect(() => () => request.current?.abort(), [trip, saving])
+
+  async function arrange(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (request.current || !link.trim()) return
+    const controller = new AbortController()
+    request.current = controller
+    setBusy(true)
+    setError('')
+    try {
+      const suggestion = await schedulePlace(link.trim(), trip, controller.signal)
+      if (controller.signal.aborted) return
+      add(suggestion)
+      setLink('')
+    } catch (cause) {
+      if (controller.signal.aborted) setError('行程已更新，請用最新的行程重新安排。')
+      else setError(errors[cause instanceof Error ? cause.message : ''] ?? 'AI 暫時無法安排，請稍後再試。')
+    } finally {
+      request.current = null
+      setBusy(false)
+    }
+  }
+
+  return <details className="panel ai-place-schedule">
+    <summary className="map planner-secondary"><Sparkles size={17} />AI 安排地點</summary>
+    <form className="planner-create" onSubmit={arrange}>
+      <p>AI 會讀取目前的行程項目與有時間的備註，並把推薦的地點加進草稿。請先移除其中的私人資料。</p>
+      <label>Google Maps 地點連結
+        <input type="url" inputMode="url" maxLength={2048} required value={link} disabled={busy}
+          onChange={event => setLink(event.target.value)} placeholder="https://maps.app.goo.gl/…" />
+      </label>
+      <button className="button" disabled={busy || !link.trim()}>{busy ? '正在安排…' : '安排到行程'}</button>
+      {error && <p role="alert">{error}</p>}
+    </form>
+  </details>
+}

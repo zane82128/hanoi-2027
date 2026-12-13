@@ -4,7 +4,8 @@ import { sharedEnabled, signInEditor, signOutEditor, subscribeEditor, type Edito
 import { createTrip, deleteTrip, emptyDay, emptyStop, hanoiTripId, sharingLabels, tripDate, tripLink, tripShareLink, updateTrip, watchOwnedTrips, watchTrip, type Sharing, type Trip, type TripDay, type TripStop } from './trips'
 import { downloadTrip } from './tripExport'
 import AiTripImport from './AiTripImport'
-import { aiImportEnabled } from './aiImport'
+import { aiImportEnabled, type PlaceSuggestion } from './aiImport'
+import AiPlaceSchedule from './AiPlaceSchedule'
 import { MapLink } from './components'
 import { splitScheduleNotes } from './splitSchedule'
 
@@ -218,6 +219,19 @@ function TripWorkspace({ trip, isOwner, editMode, canEdit, onDirty }: { trip: Tr
     setDraft(previous => ({ ...(previous ?? current), ...changes }))
   }
   function changeDay(next: TripDay) { change({ days: shown.days.map(item => item.id === day.id ? next : item) }) }
+  function addSuggestedPlace(suggestion: PlaceSuggestion) {
+    const target = shown.days[suggestion.day]
+    if (!target || target.stops.length >= 40) return
+    const stops = [...target.stops]
+    stops.splice(suggestion.before, 0, {
+      ...emptyStop(), title: suggestion.title, time: suggestion.time,
+      location: suggestion.mapLink || suggestion.address,
+      note: suggestion.mapLink ? suggestion.address : '',
+    })
+    change({ days: shown.days.map(entry => entry.id === target.id ? { ...entry, stops } : entry) })
+    setSelected(target.id)
+    setNotice(`已加入 Day ${suggestion.day + 1} 草稿。請確認後儲存。AI 建議：${suggestion.reason}`)
+  }
   function addDay(insertAt: number) {
     if (shown.days.length >= 60) return
     const next = emptyDay()
@@ -320,6 +334,7 @@ function TripWorkspace({ trip, isOwner, editMode, canEdit, onDirty }: { trip: Tr
     </div>
     {shareLink && <label className="planner-field">分享連結<input readOnly value={shareLink} onFocus={event => event.target.select()} /></label>}
     {isEditing && <fieldset disabled={saving} className="planner-edit">
+      {aiImportEnabled && <AiPlaceSchedule trip={shown} saving={saving} add={addSuggestedPlace} />}
       {isOwner && <div className="panel form-grid">
         <label>旅程名稱<input maxLength={100} value={shown.title} onChange={event => change({ title: event.target.value })} /></label>
         <label>目的地<input maxLength={100} value={shown.destination} onChange={event => change({ destination: event.target.value })} /></label>

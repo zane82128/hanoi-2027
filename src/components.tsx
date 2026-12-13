@@ -9,7 +9,9 @@ export function Photo({ id, alt, eager = false }: { id?: string; alt: string; ea
 }
 
 export function MapLink({ query }: { query: string }) {
-  return <a className="map" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`} target="_blank" rel="noreferrer"><MapPin size={16} /> Google Maps <ArrowUpRight size={14} /></a>
+  const href = /^https:\/\/maps\.app\.goo\.gl\/[A-Za-z0-9]{5,40}\/?$/.test(query)
+    ? query : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`
+  return <a className="map" href={href} target="_blank" rel="noreferrer"><MapPin size={16} /> Google Maps <ArrowUpRight size={14} /></a>
 }
 
 export function Heading({ en, title, children }: { en: string; title: string; children?: ReactNode }) {

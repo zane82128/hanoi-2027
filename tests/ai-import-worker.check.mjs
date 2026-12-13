@@ -50,19 +50,39 @@ test('itinerary import authenticates Google accounts, validates Groq output and 
   let groqStatus = 200
   let result = plan
   let calls = 0
+  let mapsCalls = 0
+  let mapsLocation = 'https://www.google.com/maps/place/16+B%C3%A1nh+Cu%E1%BB%91n+B%C3%A0+Xu%C3%A2n,+D%E1%BB%91c+P.+Ho%C3%A8+Nhai,+Ba+%C4%90%C3%ACnh,+H%C3%A0+N%E1%BB%99i/data=!4m2'
+  const mapsLink = 'https://maps.app.goo.gl/BJu4nAuTSCz4XfBf7'
+  const schedule = { link: mapsLink, destination: 'Hanoi', days: [
+    { title: 'Ninh Binh', stops: ['08:00 Depart Hanoi'], timedNotes: '' },
+    { title: 'West Lake', stops: ['10:30 West Lake'], timedNotes: '' },
+  ] }
   context.mock.method(globalThis, 'fetch', async (url, init) => {
     if (new URL(url).hostname === 'www.googleapis.com') return Response.json({ keys: [key] })
+    if (new URL(url).hostname === 'maps.app.goo.gl') {
+      mapsCalls++
+      assert.equal(url.href, mapsLink)
+      assert.equal(init.method, 'HEAD')
+      assert.equal(init.redirect, 'manual')
+      return new Response(null, { status: 302, headers: { location: mapsLocation } })
+    }
     calls++
     assert.equal(new URL(url).hostname, 'api.groq.com')
     const payload = JSON.parse(init.body)
     assert.equal(payload.model, 'qwen/qwen3.8-27b')
     assert.equal(payload.response_format.json_schema.strict, true)
-    assert.equal(payload.messages[1].content, '3/1 下午淺草，住上野')
+    if (payload.response_format.json_schema.name === 'place_insertion') {
+      const content = JSON.parse(payload.messages[1].content)
+      assert.equal(content.place.title, '16 Bánh Cuốn Bà Xuân')
+      assert.deepEqual(content.days, schedule.days)
+    } else {
+      assert.equal(payload.messages[1].content, '3/1 下午淺草，住上野')
+    }
     const headers = { 'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-tokens': groqStatus === 429 ? '0' : '6200' }
     return groqStatus === 200 ? Response.json({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(result) } }] }, { headers })
       : new Response(null, { status: groqStatus, headers })
   })
-  const send = (value, body = '3/1 下午淺草，住上野', allowedOrigin = origin) => worker.fetch(new Request('https://example.workers.dev/import', {
+  const send = (value, body = '3/1 下午淺草，住上野', allowedOrigin = origin, path = 'import') => worker.fetch(new Request('https://example.workers.dev/' + path, {
     method: 'POST', headers: { Origin: allowedOrigin, Authorization: 'Bearer ' + value },
     body: JSON.stringify({ text: body }),
   }), env)
@@ -98,4 +118,18 @@ test('itinerary import authenticates Google accounts, validates Groq output and 
   groqStatus = 200
   result = { ...plan, startDate: '2027-02-30' }
   assert.equal((await send(signed)).status, 422)
+  const arrange = (input = schedule) => send(signed, JSON.stringify(input), origin, 'schedule-place')
+  result = { day: 1, before: 0, time: '08:30', reason: 'Near the morning itinerary.' }
+  const placed = await arrange()
+  assert.equal(placed.status, 200)
+  assert.deepEqual(await placed.json(), { ...result, title: '16 Bánh Cuốn Bà Xuân',
+    address: 'Dốc P. Hoè Nhai, Ba Đình, Hà Nội', mapLink: mapsLink })
+  result = { ...result, before: 4 }
+  assert.equal((await arrange()).status, 422)
+  const before = calls
+  mapsLocation = 'https://unrelated.example/maps/place/Restaurant'
+  assert.equal((await (await arrange()).json()).error, 'PLACE_UNRESOLVED')
+  assert.equal(calls, before)
+  assert.equal((await arrange({ ...schedule, link: 'https://maps.app.goo.gl.unrelated.example/location' })).status, 400)
+  assert.equal(mapsCalls, 3)
 })
