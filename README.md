@@ -61,4 +61,4 @@ Playwright 以 production build 模擬 `/hanoi-2027/` 路徑，測試四種視�
 3. 執行 `npx wrangler secret put GROQ_API_KEY --config worker/wrangler.toml`，在提示時貼入金鑰。
 4. 在 GitHub Actions 新增前端變數 `VITE_AI_IMPORT_URL`，填入 Worker URL 加上 `/import`，再重新部署 Pages。未設定時，網站不顯示 AI 入口。
 
-Worker 驗證 Firebase Google 登入、限制每個帳號的轉換頻率，以及檢查 Groq 回傳格式。可執行 `node --test tests/ai-import-worker.test.mjs` 驗證這些行為。
+Worker 驗證 Firebase Google 登入、限制每個帳號的轉換頻率，以及檢查 Groq 回傳格式。可執行 `node --test tests/ai-import-worker.check.mjs` 驗證這些行為。

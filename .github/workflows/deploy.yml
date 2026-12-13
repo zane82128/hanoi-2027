@@ -25,7 +25,7 @@ jobs:
       - uses: actions/configure-pages@v5
       - run: npm ci
       - run: npm run lint
-      - run: node --test tests/ai-import-worker.test.mjs
+      - run: node --test tests/ai-import-worker.check.mjs
       - run: npm run build
         env:
           VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
