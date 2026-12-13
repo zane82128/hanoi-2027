@@ -28,9 +28,11 @@ export function subscribeEditor(onEditor: (editor: Editor | null) => void, onErr
   void connection?.then(({ auth, authModule }) => {
     if (!active) return
     stopAuth = authModule.onAuthStateChanged(auth, user => {
-      onEditor(null)
       const email = user?.email
-      if (!user || !email) return
+      if (!user || !email) {
+        onEditor(null)
+        return
+      }
       void user.getIdTokenResult().then(token => {
         if (active && auth.currentUser === user) {
           onEditor({ uid: user.uid, email, allowed: user.emailVerified && token.signInProvider === 'google.com' })

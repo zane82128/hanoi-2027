@@ -8,6 +8,12 @@ export const sharingLabels = {
 export const hanoiTripId = 'Hanoi2027PublicTrip1'
 export const tripLink = (id: string, edit = false) => '#trip/' + id + (edit ? '/edit' : '')
 
+export function tripShareLink(id: string) {
+  const url = new URL(window.location.pathname, window.location.origin)
+  url.searchParams.set('trip', id)
+  return url.href
+}
+
 export type Sharing = keyof typeof sharingLabels
 export interface TripStop { id: string; title: string; time: string; location: string; note: string }
 export interface TripDay { id: string; title: string; lodging: string; notes: string; stops: TripStop[] }

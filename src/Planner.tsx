@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { ArrowDown, ArrowUp, CalendarDays, ChevronDown, Download, Lock, Pencil, Plus, Printer, Save, Share2, Sparkles, Trash2 } from 'lucide-react'
 import { sharedEnabled, signInEditor, signOutEditor, subscribeEditor, type Editor } from './sharedItinerary'
-import { createTrip, deleteTrip, emptyDay, emptyStop, hanoiTripId, sharingLabels, tripDate, tripLink, updateTrip, watchOwnedTrips, watchTrip, type Sharing, type Trip, type TripDay, type TripStop } from './trips'
+import { createTrip, deleteTrip, emptyDay, emptyStop, hanoiTripId, sharingLabels, tripDate, tripLink, tripShareLink, updateTrip, watchOwnedTrips, watchTrip, type Sharing, type Trip, type TripDay, type TripStop } from './trips'
 import { downloadTrip } from './tripExport'
 import AiTripImport from './AiTripImport'
 import { aiImportEnabled } from './aiImport'
@@ -10,10 +10,17 @@ import { splitScheduleNotes } from './splitSchedule'
 
 export default function Planner({ tripId, editMode }: { tripId: string | null; editMode: boolean }) {
   const [account, setAccount] = useState<Editor | null>(null)
+  const [authReady, setAuthReady] = useState(!sharedEnabled)
   const [authBusy, setAuthBusy] = useState(false)
   const [authError, setAuthError] = useState('')
   const [hasDraft, setHasDraft] = useState(false)
-  useEffect(() => subscribeEditor(setAccount, () => setAuthError('無法確認登入狀態。')), [])
+  useEffect(() => subscribeEditor(editor => {
+    setAccount(editor)
+    setAuthReady(true)
+  }, () => {
+    setAuthError('無法確認 Google 帳號的編輯權限。')
+    setAuthReady(true)
+  }), [])
   useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }) }, [tripId])
   async function changeAccount() {
     if (account && hasDraft && !window.confirm('登出會放棄未儲存的旅程修改。要繼續嗎？')) return
@@ -38,7 +45,7 @@ export default function Planner({ tripId, editMode }: { tripId: string | null; e
     </div></header>
     <main className="shell planner-main">
       {authError && <p role="alert">{authError}</p>}
-      {tripId ? <TripRoute key={tripId + ':' + editMode + ':' + (account?.uid ?? 'guest')} id={tripId} editMode={editMode} account={account} onDirty={setHasDraft} /> : <TripList key={account?.uid ?? 'guest'} account={account} />}
+      {!authReady ? <p role="status">正在確認登入狀態…</p> : tripId ? <TripRoute key={tripId + ':' + editMode + ':' + (account?.uid ?? 'guest')} id={tripId} editMode={editMode} account={account} onDirty={setHasDraft} /> : <TripList key={account?.uid ?? 'guest'} account={account} />}
     </main>
   </>
 }
@@ -138,8 +145,36 @@ function HanoiCard({ account, deleting, remove }: {
 function TripRoute({ id, editMode, account, onDirty }: { id: string; editMode: boolean; account: Editor | null; onDirty: (value: boolean) => void }) {
   const [trip, setTrip] = useState<Trip | null>()
   const [error, setError] = useState(false)
-  useEffect(() => watchTrip(id, value => { setTrip(value); setError(false) }, () => { setTrip(undefined); setError(true) }), [id])
-  if (!sharedEnabled || error || trip === null) return <><h1>無法開啟旅程</h1><p>請確認連結。私人旅程需用建立者的 Google 帳號登入。</p><a className="map" href="#trips">回我的旅程</a></>
+  const [attempt, setAttempt] = useState(0)
+  useEffect(() => {
+    const timeout = window.setTimeout(() => setError(true), 10000)
+    const stop = watchTrip(id, value => {
+      window.clearTimeout(timeout)
+      setTrip(value)
+      setError(false)
+    }, () => {
+      window.clearTimeout(timeout)
+      setTrip(undefined)
+      setError(true)
+    })
+    return () => {
+      window.clearTimeout(timeout)
+      stop()
+    }
+  }, [id, attempt])
+  if (!sharedEnabled || error || trip === null) return <>
+    <h1>無法開啟旅程</h1>
+    <p>{trip === null ? '找不到這趟旅程。請向建立者確認連結。'
+      : '請確認網路連線並重試，或請建立者確認旅程仍存在、分享權限已儲存。'}</p>
+    <div className="actions">
+      {sharedEnabled && <button className="button" type="button" onClick={() => {
+        setTrip(undefined)
+        setError(false)
+        setAttempt(value => value + 1)
+      }}>重新載入旅程</button>}
+      <a className="map" href="#trips">回我的旅程</a>
+    </div>
+  </>
   if (!trip) return <p role="status">正在載入旅程…</p>
   const isOwner = !!account?.allowed && account.uid === trip.owner
   return <TripWorkspace trip={trip} isOwner={isOwner} editMode={editMode} canEdit={isOwner || (!!account?.allowed && trip.sharing === 'edit')} onDirty={onDirty} />
@@ -227,7 +262,7 @@ function TripWorkspace({ trip, isOwner, editMode, canEdit, onDirty }: { trip: Tr
     }
   }
   async function copyLink() {
-    const link = new URL(tripLink(current.id), window.location.href).href
+    const link = tripShareLink(current.id)
     try {
       await navigator.clipboard.writeText(link)
       setShareLink('')

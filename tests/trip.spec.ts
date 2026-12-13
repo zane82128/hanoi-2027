@@ -104,3 +104,19 @@ test('countdown uses actual instants and Vietnam trip days', async ({ page }) =>
   await page.reload()
   await expect(page.locator('.countdown')).toContainText('旅程已完成')
 })
+
+test('invites without a URL fragment open the trip route and survive reload', async ({ page }) => {
+  await page.goto('./?trip=Hanoi2027PublicTrip1')
+  await expect(page).toHaveURL(/#trip\/Hanoi2027PublicTrip1$/)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: '無法開啟旅程' })).toBeVisible()
+  await page.getByRole('link', { name: '回我的旅程', exact: true }).click()
+  await page.reload()
+  await expect(page.getByRole('heading', { name: '我的旅程' })).toBeVisible()
+})
+
+test('truncated invites show a recovery link', async ({ page }) => {
+  await page.goto('./?trip=Hanoi2027')
+  await expect(page.getByRole('heading', { name: '邀請連結不完整' })).toBeVisible()
+  await expect(page.getByRole('link', { name: '回我的旅程' })).toBeVisible()
+})
