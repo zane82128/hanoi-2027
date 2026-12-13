@@ -70,12 +70,13 @@ test('itinerary import authenticates Google accounts, validates Groq output and 
     assert.equal(new URL(url).hostname, 'api.groq.com')
     const payload = JSON.parse(init.body)
     assert.equal(payload.model, 'qwen/qwen3.8-27b')
-    assert.equal(payload.response_format.json_schema.strict, true)
-    if (payload.response_format.json_schema.name === 'place_insertion') {
+    if (payload.response_format.type === 'json_object') {
+      assert.equal(payload.reasoning_effort, 'none')
       const content = JSON.parse(payload.messages[1].content)
       assert.equal(content.place.title, '16 Bánh Cuốn Bà Xuân')
       assert.deepEqual(content.days, schedule.days)
     } else {
+      assert.equal(payload.response_format.json_schema.strict, true)
       assert.equal(payload.messages[1].content, '3/1 下午淺草，住上野')
     }
     const headers = { 'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-tokens': groqStatus === 429 ? '0' : '6200' }
