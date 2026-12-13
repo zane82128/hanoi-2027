@@ -105,6 +105,9 @@ export async function deleteTrip(trip: Trip) {
     const current = await transaction.get(ref)
     if (!current.exists()) return
     if (current.data().revision !== trip.revision) throw new Error('TRIP_CHANGED')
+    transaction.set(firestore.doc(db, 'deletedTrips', trip.id), {
+      owner: current.data().owner, deletedAt: firestore.serverTimestamp(),
+    })
     transaction.delete(ref)
   })
 }

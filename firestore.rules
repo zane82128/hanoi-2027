@@ -21,8 +21,11 @@ service cloud.firestore {
       allow get: if (googleUser() && request.auth.uid == resource.data.owner)
         || resource.data.sharing in ['view', 'edit'];
       allow list: if googleUser() && request.auth.uid == resource.data.owner;
-      allow delete: if googleUser() && request.auth.uid == resource.data.owner;
+      allow delete: if googleUser() && request.auth.uid == resource.data.owner
+        && getAfter(/databases/$(database)/documents/deletedTrips/$(tripId)).data.owner == request.auth.uid;
       allow create: if googleUser() && request.resource.data.owner == request.auth.uid
+        && tripId.matches('[A-Za-z0-9]{20}') && tripId != 'Hanoi2027PublicTrip1'
+        && !exists(/databases/$(database)/documents/deletedTrips/$(tripId))
         && validTrip(request.resource.data) && request.resource.data.revision == 1;
       allow update: if googleUser() && validTrip(request.resource.data)
         && request.resource.data.revision == resource.data.revision + 1
@@ -30,6 +33,14 @@ service cloud.firestore {
         && (request.auth.uid == resource.data.owner
           || (resource.data.sharing == 'edit'
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['days', 'revision', 'updatedAt'])));
+    }
+    match /deletedTrips/{tripId} {
+      allow create: if googleUser()
+        && request.resource.data.keys().hasOnly(['owner', 'deletedAt'])
+        && request.resource.data.owner == request.auth.uid
+        && request.resource.data.deletedAt == request.time
+        && get(/databases/$(database)/documents/trips/$(tripId)).data.owner == request.auth.uid
+        && !existsAfter(/databases/$(database)/documents/trips/$(tripId));
     }
   }
 }
