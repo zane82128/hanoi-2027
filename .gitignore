@@ -3,5 +3,7 @@ dist/
 test-results/
 playwright-report/
 .env*
+.dev.vars*
+.wrangler/
 firebase-debug.log*
 firestore-debug.log*

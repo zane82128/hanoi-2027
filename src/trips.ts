@@ -15,6 +15,7 @@ export interface Trip {
   id: string; owner: string; title: string; destination: string; startDate: string
   sharing: Sharing; days: TripDay[]; revision: number
 }
+export type TripSeed = Pick<Trip, 'title' | 'destination' | 'startDate' | 'days'>
 
 export const emptyDay = (): TripDay => ({ id: crypto.randomUUID(), title: '', lodging: '', notes: '', stops: [] })
 export const emptyStop = (): TripStop => ({ id: crypto.randomUUID(), title: '', time: '', location: '', note: '' })
@@ -68,13 +69,14 @@ export function watchOwnedTrips(uid: string, loaded: (trips: Trip[]) => void, fa
   return () => { active = false; unsubscribe?.() }
 }
 
-export async function createTrip(owner: string, title: string) {
+export async function createTrip(owner: string, title: string, seed?: TripSeed) {
   const client = await connection
   if (!client) throw new Error('UNAVAILABLE')
   const { firestore, db } = client
   const ref = await firestore.addDoc(firestore.collection(db, 'trips'), {
-    owner, title: title.trim(), destination: '', startDate: '', sharing: 'private',
-    days: [emptyDay()], revision: 1, updatedAt: firestore.serverTimestamp(),
+    owner, title: title.trim(), destination: seed?.destination.trim() ?? '',
+    startDate: seed?.startDate ?? '', sharing: 'private',
+    days: seed?.days ?? [emptyDay()], revision: 1, updatedAt: firestore.serverTimestamp(),
   })
   return ref.id
 }

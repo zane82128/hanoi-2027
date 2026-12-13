@@ -3,6 +3,8 @@ import { ArrowDown, ArrowUp, CalendarDays, ChevronDown, Download, Pencil, Plus, 
 import { sharedEnabled, signInEditor, signOutEditor, subscribeEditor, type Editor } from './sharedItinerary'
 import { createTrip, emptyDay, emptyStop, hanoiTripId, sharingLabels, tripDate, tripLink, updateTrip, watchOwnedTrips, watchTrip, type Sharing, type Trip, type TripDay, type TripStop } from './trips'
 import { downloadTrip } from './tripExport'
+import AiTripImport from './AiTripImport'
+import { aiImportEnabled } from './aiImport'
 import { MapLink } from './components'
 
 export default function Planner({ tripId, editMode }: { tripId: string | null; editMode: boolean }) {
@@ -66,6 +68,7 @@ function TripList({ account }: { account: Editor | null }) {
       <button className="button" disabled={creating || !title.trim()}><Plus size={18} />{creating ? '建立中' : '新增旅程'}</button>
     </form> : <p>{sharedEnabled ? '使用 Google 登入即可建立旅程。' : '目前環境未啟用雲端旅程。'}</p>}
     {error && <p role="alert">{error}</p>}
+    {uid && aiImportEnabled && <AiTripImport uid={uid} renderDay={(day, change) => <DayEditor day={day} change={change} />} />}
     <div className="planner-list">
       <HanoiCard account={account} />
       {uid && (trips ?? []).filter(trip => trip.id !== hanoiTripId).map(trip => <TripCard key={trip.id} trip={trip} editable />)}

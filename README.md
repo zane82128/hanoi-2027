@@ -51,3 +51,14 @@ Playwright 以 production build 模擬 `/hanoi-2027/` 路徑，測試四種視�
 4. 在 GitHub 的 Settings → Secrets and variables → Actions → Variables 加入 `VITE_FIREBASE_PROJECT_ID`、`VITE_FIREBASE_API_KEY`、`VITE_FIREBASE_APP_ID`，重新執行 Pages 部署。本機可使用相同變數名稱放進 `.env.local`。Firebase Web 設定可公開，服務帳戶金鑰不可放進前端或 repo。
 
 新版行程儲存在 `trips` 集合。訪客與 Google 使用者的存取以各旅程的分享模式為準。多人同時儲存時，Firestore 交易與版本檢查會防止後續提交覆蓋已儲存的內容。舊 `itinerary` 集合由管理員保留作為移轉備份。
+
+## 啟用 AI 匯入
+
+「我的旅程」可讓 Google 登入者把旅遊筆記送給 Groq 的 Qwen 3.8 27B。每次最多 6,000 字元。使用者可先預覽與修改，再匯入為新的私人旅程。
+
+1. 在 Groq Console 的免費專案建立 API Key。
+2. 登入 Cloudflare Workers 後，執行 `npx wrangler deploy --config worker/wrangler.toml`。
+3. 執行 `npx wrangler secret put GROQ_API_KEY --config worker/wrangler.toml`，在提示時貼入金鑰。
+4. 在 GitHub Actions 新增前端變數 `VITE_AI_IMPORT_URL`，填入 Worker URL 加上 `/import`，再重新部署 Pages。未設定時，網站不顯示 AI 入口。
+
+Worker 驗證 Firebase Google 登入、限制每個帳號的轉換頻率，以及檢查 Groq 回傳格式。可執行 `node --test tests/ai-import-worker.test.mjs` 驗證這些行為。

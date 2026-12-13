@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import worker from '../worker/index.mjs'
+
+test('itinerary import authenticates Google accounts, validates Groq output and handles quotas', async context => {
+  const encoder = new TextEncoder()
+  const algorithm = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]) }
+  const { privateKey, publicKey } = await crypto.subtle.generateKey(algorithm, true, ['sign', 'verify'])
+  const key = { ...await crypto.subtle.exportKey('jwk', publicKey), kid: 'test-key' }
+  const encode = data => Buffer.from(JSON.stringify(data)).toString('base64url')
+  const now = Math.floor(Date.now() / 1000)
+  const project = 'demo-itinerary'
+  const origin = 'https://site.example'
+  const env = { SITE_ORIGIN: origin, FIREBASE_PROJECT: project, GROQ_API_KEY: 'test', IMPORT_RATE: { limit: async () => ({ success: !limited }) } }
+  const plan = { title: '東京行', destination: '東京', startDate: '', warnings: ['年份待確認'], days: [
+    { title: '3/1', lodging: '上野', notes: '', stops: [{ title: '淺草', time: '', location: '', note: '' }] },
+  ] }
+  async function token(overrides = {}) {
+    const header = encode({ alg: 'RS256', kid: key.kid })
+    const claims = encode({ aud: project, iss: 'https://securetoken.google.com/' + project, exp: now + 500, iat: now - 1,
+      auth_time: now - 1, sub: 'google-user', email_verified: true, firebase: { sign_in_provider: 'google.com' }, ...overrides })
+    const signed = header + '.' + claims
+    const signature = await crypto.subtle.sign(algorithm, privateKey, encoder.encode(signed))
+    return signed + '.' + Buffer.from(signature).toString('base64url')
+  }
+  let limited = false
+  let groqStatus = 200
+  let result = plan
+  let calls = 0
+  context.mock.method(globalThis, 'fetch', async (url, init) => {
+    if (new URL(url).hostname === 'www.googleapis.com') return Response.json({ keys: [key] })
+    calls++
+    assert.equal(new URL(url).hostname, 'api.groq.com')
+    const payload = JSON.parse(init.body)
+    assert.equal(payload.model, 'qwen/qwen3.8-27b')
+    assert.equal(payload.response_format.json_schema.strict, true)
+    assert.equal(payload.messages[1].content, '3/1 下午淺草，住上野')
+    return groqStatus === 200 ? Response.json({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(result) } }] }) : new Response(null, { status: groqStatus })
+  })
+  const send = (value, body = '3/1 下午淺草，住上野', allowedOrigin = origin) => worker.fetch(new Request('https://example.workers.dev/import', {
+    method: 'POST', headers: { Origin: allowedOrigin, Authorization: 'Bearer ' + value },
+    body: JSON.stringify({ text: body }),
+  }), env)
+  const signed = await token()
+  assert.equal((await send(signed, '', 'https://unrelated.example')).status, 403)
+  const tampered = signed.slice(0, signed.lastIndexOf('.') + 1) + Buffer.alloc(256).toString('base64url')
+  assert.equal((await send(tampered)).status, 401)
+  assert.equal((await send(await token({ aud: 'other' }))).status, 401)
+  assert.equal((await send(await token({ email_verified: false }))).status, 401)
+  assert.equal((await send(signed, 'x'.repeat(6001))).status, 400)
+  limited = true
+  assert.equal((await send(signed)).status, 429)
+  assert.equal(calls, 0)
+  limited = false
+  const success = await send(signed)
+  assert.equal(success.status, 200)
+  assert.deepEqual((await success.json()).plan, plan)
+  groqStatus = 429
+  assert.equal((await send(signed)).status, 429)
+  groqStatus = 200
+  result = { ...plan, startDate: '2027-02-30' }
+  assert.equal((await send(signed)).status, 422)
+})

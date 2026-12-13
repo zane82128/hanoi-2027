@@ -25,11 +25,13 @@ jobs:
       - uses: actions/configure-pages@v5
       - run: npm ci
       - run: npm run lint
+      - run: node --test tests/ai-import-worker.test.mjs
       - run: npm run build
         env:
           VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
           VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
           VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
+          VITE_AI_IMPORT_URL: ${{ vars.VITE_AI_IMPORT_URL }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

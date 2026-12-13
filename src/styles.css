@@ -93,6 +93,12 @@ a { color:inherit; }
 .planner-create { display:flex; flex-wrap:wrap; align-items:end; gap:.75rem; }
 .planner-create label, .planner-field { display:grid; gap:.35rem; min-width:0; }
 .planner-create input, .planner-field input { width:100%; min-height:44px; border:1px solid var(--line); padding:.5rem; }
+.ai-import { margin-top:1rem; }
+.ai-import > summary { cursor:pointer; list-style:none; }
+.ai-import > summary::-webkit-details-marker { display:none; }
+.ai-import > p, .ai-import .ai-warnings { margin:.5rem 0; }
+.ai-import .ai-warnings { list-style:disc; padding-inline-start:1.25rem; }
+.ai-import .planner-dates { position:static; }
 .planner-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr)); gap:.75rem; margin-top:1rem; }
 .planner-card { display:flex; align-items:center; gap:.8rem; }
 .planner-card-view { display:flex; align-items:center; gap:.8rem; flex:1; min-width:0; }
