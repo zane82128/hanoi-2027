@@ -12,7 +12,8 @@ service cloud.firestore {
     }
     function validContent(content) {
       return content is map
-        && content.keys().hasOnly(['destination', 'summary', 'notes', 'reservation', 'stops'])
+        && content.keys().hasOnly(['destination', 'summary', 'notes', 'reservation', 'stops', 'lodging'])
+        && (!('lodging' in content) || (content.lodging is string && content.lodging.size() <= 1000))
         && content.destination is string
         && content.destination.size() > 0
         && content.destination.size() <= 120

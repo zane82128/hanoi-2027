@@ -74,6 +74,7 @@ function Itinerary() {
           setAuthBusy(false)
         }
       }} disabled={!!editing || authBusy}>{editor ? '登出' : '使用 Google 登入'}</button>
+      {!editor && <span>登入即可編輯</span>}
       {authError && <p role="alert">{authError}</p>}
     </div>}
     {notice && <p role="status">{notice}</p>}
@@ -96,6 +97,7 @@ function Itinerary() {
         }}><Pencil size={16} /> 編輯本日行程</button>
           : <a className="map" href={`https://github.com/zane82128/hanoi-2027/edit/main/src/data/itinerary/${dayFile}`} target="_blank" rel="noreferrer"><Pencil size={16} /> 在 GitHub 編輯本日行程</a>}
       </div>
+      <section className="day-lodging" aria-label="本日住宿"><h4><Hotel size={18} /> 本日住宿</h4><p>{day.lodging?.trim() || '尚未填寫住宿'}</p></section>
       <ol className="timeline">{day.stops.map((stop, index) => {
         const place = attractions.find(item => item.id === stop.place)
         return <li key={index}><span className="time">{stop.time || pending}</span><div><strong>{stop.title}</strong>{(stop.note || place) && <p>{stop.note || place?.description}</p>}{place && <MapLink query={place.en} />}</div></li>

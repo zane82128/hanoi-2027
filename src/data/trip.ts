@@ -28,7 +28,7 @@ export const attractions = [
 ]
 
 export interface Stop { title: string; time?: string; place?: string; note?: string }
-export interface Day { title: string; destination: string; image?: string; group: string; summary: string; notes: string; stops: Stop[]; reservation?: string }
+export interface Day { title: string; destination: string; image?: string; group: string; summary: string; notes: string; stops: Stop[]; reservation?: string; lodging?: string }
 export const days: Day[] = [day1, day2, day3, day4, day5, day6]
 
 export const flights = [

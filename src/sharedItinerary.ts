@@ -4,7 +4,7 @@ const projectId = import.meta.env.VITE_FIREBASE_PROJECT_ID
 const apiKey = import.meta.env.VITE_FIREBASE_API_KEY
 const appId = import.meta.env.VITE_FIREBASE_APP_ID
 
-export type SharedContent = Pick<Day, 'destination' | 'summary' | 'notes' | 'stops'> & { reservation: string }
+export type SharedContent = Pick<Day, 'destination' | 'summary' | 'notes' | 'stops' | 'lodging'> & { reservation: string }
 export interface SharedDay { revision: number; content: SharedContent | null }
 export interface Editor { email: string; allowed: boolean }
 export const sharedEnabled = Boolean(projectId && apiKey && appId)
@@ -58,6 +58,7 @@ function record(data?: { revision?: number; content?: SharedContent }): SharedDa
   const { revision, content } = data
   if (typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision < 1 || !content) return null
   if (![content.destination, content.summary, content.notes, content.reservation].every(value => typeof value === 'string')) return null
+  if (content.lodging !== undefined && typeof content.lodging !== 'string') return null
   if (!Array.isArray(content.stops) || content.stops.some(stop => !stop || typeof stop.title !== 'string'
     || [stop.time, stop.note, stop.place].some(value => value !== undefined && typeof value !== 'string'))) return null
   return { revision, content }
