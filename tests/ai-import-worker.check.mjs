@@ -1,6 +1,29 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import worker from '../worker/index.mjs'
+import { splitScheduleNotes } from '../src/splitSchedule.ts'
+
+test('timed lines become separate stops while general notes remain', () => {
+  const original = [
+    '06:30 抵達桃園國際機場第二航廈',
+    '09:15–11:35 搭乘 BR397 抵達河內',
+    '**15:00** 河內大教堂',
+    '19:30週末夜市',
+    '視營業時間及食量安排',
+  ].join('\n')
+  const { notes, additions } = splitScheduleNotes(original, [], 40)
+  assert.deepEqual(additions.map(({ time, title }) => [time, title]), [
+    ['06:30', '抵達桃園國際機場第二航廈'],
+    ['09:15–11:35', '搭乘 BR397 抵達河內'],
+    ['15:00', '河內大教堂'],
+    ['19:30', '週末夜市'],
+  ])
+  assert.equal(notes, '視營業時間及食量安排')
+  const limited = splitScheduleNotes(original, additions.slice(0, 1), 2)
+  assert.equal(limited.additions.length, 1)
+  assert.ok(!limited.notes.includes('桃園國際機場'))
+  assert.ok(limited.notes.includes('週末夜市'))
+})
 
 test('itinerary import authenticates Google accounts, validates Groq output and handles quotas', async context => {
   const encoder = new TextEncoder()
@@ -55,6 +78,10 @@ test('itinerary import authenticates Google accounts, validates Groq output and 
   const success = await send(signed)
   assert.equal(success.status, 200)
   assert.deepEqual((await success.json()).plan, plan)
+  result = { ...plan, days: [{ ...plan.days[0], stops: [], notes: '14:00 午餐\n15:00 大教堂\n自由選擇' }] }
+  const recovered = (await (await send(signed)).json()).plan.days[0]
+  assert.deepEqual(recovered.stops.map(stop => stop.title), ['午餐', '大教堂'])
+  assert.equal(recovered.notes, '自由選擇')
   groqStatus = 429
   assert.equal((await send(signed)).status, 429)
   groqStatus = 200

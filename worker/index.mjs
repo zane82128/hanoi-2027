@@ -1,4 +1,5 @@
 import { firebaseUser } from './firebaseAuth.mjs'
+import { splitScheduleNotes } from '../src/splitSchedule.ts'
 
 const maxText = 6000
 const groqUrl = 'https://api.groq.com/openai/v1/chat/completions'
@@ -19,6 +20,9 @@ const instructions = [
   'Keep stated dates without a year in the day title or notes, and flag the ambiguity in warnings.',
   'The website assigns dates starting from startDate. If the dates are not consecutive, keep the dates in the daily notes, flag the gap in warnings, and leave startDate empty.',
   'Preserve day order and separate lodging from activities. Include at most 20 days and 20 stops per day. Flag any omitted material.',
+  'For every day, put each scheduled activity into its own stops entry, even when no time is given. Put the time or time range in time and the activity name in title. Preserve suggestions as suggestions.',
+  'Do not put an itinerary, a list of activities, or lines that start with times in notes. Reserve notes for general reminders that are not activities.',
+  'Example: "09:15–11:35 搭 BR397 抵達河內\n15:00 參觀大教堂" becomes two stops with times "09:15–11:35" and "15:00"; notes is empty.',
   'If no itinerary can be extracted, return an empty days array and explain briefly in warnings.',
 ].join(' ')
 
@@ -82,14 +86,17 @@ export default {
     if (request.method !== 'POST') return reply(405, { error: 'METHOD' })
     if (!env.GROQ_API_KEY || !env.FIREBASE_PROJECT || !env.IMPORT_RATE) return reply(503, { error: 'UNAVAILABLE' })
 
+    let stage = 'firebase'
     try {
       const uid = await firebaseUser(request, env.FIREBASE_PROJECT)
       if (!uid) return reply(401, { error: 'LOGIN_REQUIRED' })
       const text = await parseNotes(request)
       if (!text) return reply(400, { error: 'INVALID_INPUT' })
+      stage = 'rate-limit'
       const limit = await env.IMPORT_RATE.limit({ key: uid })
       if (!limit.success) return reply(429, { error: 'RATE_LIMITED' })
 
+      stage = 'groq'
       const response = await fetch(groqUrl, {
         method: 'POST', signal: AbortSignal.timeout(35000),
         headers: { Authorization: 'Bearer ' + env.GROQ_API_KEY, 'Content-Type': 'application/json' },
@@ -101,14 +108,26 @@ export default {
         }),
       })
       if (response.status === 429) return reply(429, { error: 'RATE_LIMITED' })
-      if (!response.ok) return reply(502, { error: 'AI_UNAVAILABLE' })
+      if (!response.ok) {
+        const payload = await response.json().catch(() => null)
+        const code = payload?.error?.code
+        console.warn('AI import provider rejected request', JSON.stringify({
+          status: response.status, code: typeof code === 'string' && /^[a-z0-9_.-]{1,80}$/i.test(code) ? code : 'unknown',
+        }))
+        return reply(502, { error: 'AI_UNAVAILABLE' })
+      }
       const result = (await response.json()).choices?.[0]
       if (!result || result.finish_reason !== 'stop') return reply(422, { error: 'INCOMPLETE_RESULT' })
       let plan
       try { plan = JSON.parse(result.message.content) } catch { return reply(422, { error: 'INCOMPLETE_RESULT' }) }
       if (!validTrip(plan) || !plan.days.length) return reply(422, { error: 'INCOMPLETE_RESULT' })
+      plan.days = plan.days.map(day => {
+        const { notes, additions } = splitScheduleNotes(day.notes, day.stops, 20)
+        return { ...day, notes, stops: [...day.stops, ...additions] }
+      })
       return reply(200, { plan })
-    } catch {
+    } catch (error) {
+      console.warn('AI import failed', JSON.stringify({ stage, name: error instanceof Error ? error.name : 'unknown' }))
       return reply(503, { error: 'UNAVAILABLE' })
     }
   },

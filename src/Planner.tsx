@@ -6,6 +6,7 @@ import { downloadTrip } from './tripExport'
 import AiTripImport from './AiTripImport'
 import { aiImportEnabled } from './aiImport'
 import { MapLink } from './components'
+import { splitScheduleNotes } from './splitSchedule'
 
 export default function Planner({ tripId, editMode }: { tripId: string | null; editMode: boolean }) {
   const [account, setAccount] = useState<Editor | null>(null)
@@ -280,6 +281,7 @@ function DayNavigation({ shown, selected, choose }: { shown: Trip; selected: str
 }
 
 function DayEditor({ day, change }: { day: TripDay; change: (day: TripDay) => void }) {
+  const { notes, additions } = splitScheduleNotes(day.notes, day.stops, 40)
   function editStop(id: string, values: Partial<TripStop>) {
     change({ ...day, stops: day.stops.map(stop => stop.id === id ? { ...stop, ...values } : stop) })
   }
@@ -294,6 +296,11 @@ function DayEditor({ day, change }: { day: TripDay; change: (day: TripDay) => vo
       <label className="wide">當日標題<input maxLength={120} value={day.title} onChange={e => change({ ...day, title: e.target.value })} /></label>
       <label className="wide">住宿<textarea maxLength={1000} value={day.lodging} onChange={e => change({ ...day, lodging: e.target.value })} /></label>
       <label className="wide">備註<textarea maxLength={2000} value={day.notes} onChange={e => change({ ...day, notes: e.target.value })} /></label>
+      {additions.length > 0 && <div className="wide"><button className="map" type="button" onClick={() => change({
+        ...day,
+        notes,
+        stops: [...day.stops, ...additions.map(stop => ({ ...stop, id: crypto.randomUUID() }))],
+      })}>將備註中的 {additions.length} 個時段轉成行程項目</button></div>}
     </div>
     <h3>行程項目</h3>
     <ol className="edit-stops">{day.stops.map((stop, index) => <li key={stop.id}>
