@@ -56,16 +56,28 @@ export async function researchPlace(name: string, address: string, findPhoto: bo
   return response.json() as Promise<{ description: string; websiteUrl: string; imageUrl?: string; photoSource?: string; photoCreditUrl?: string }>
 }
 
-export interface GuideCandidate { name: string; address: string; findPhoto: boolean; destination?: string; findDescription?: boolean }
+export interface GuideCandidate { name: string; address: string; findPhoto: boolean; destination?: string; findDescription?: boolean; kind?: 'region' | 'scheduled' | 'recommendation'; category?: 'restaurant' | 'attraction' }
 export interface GuideMatch {
-  index: number; name: string; category: 'restaurant' | 'attraction'
+  index: number; name: string; status?: 'pending' | 'confirmed' | 'review' | 'missing' | 'failed'; category: 'restaurant' | 'attraction'
   description?: string; websiteUrl?: string; imageUrl?: string; photoCreditUrl?: string; photoSource?: string; address?: string
+  suggestions?: { name: string; category: 'restaurant' | 'attraction'; description: string; websiteUrl: string; address: string }[]
 }
 
-export async function researchTripPlaces(candidates: GuideCandidate[], signal: AbortSignal) {
-  const response = await requestAI(endpoint && new URL('./research-trip-places', endpoint).href, JSON.stringify(candidates), signal)
+export interface GuideDayContext { title: string; stops: string[]; terms: string[] }
+export interface GuideTopic { day: number; name: string; area: string; kind: 'region' | 'recommendation' }
+
+export async function inventoryGuideTopics(days: GuideDayContext[], destination: string, signal: AbortSignal) {
+  const response = await requestAI(endpoint && new URL('./inventory-guide', endpoint).href, JSON.stringify({ days, destination }), signal)
+  const { topics } = await response.json() as { topics: GuideTopic[] }
+  return topics
+}
+
+export async function researchTripPlaces(candidates: GuideCandidate[], tavilyAllowance: number, signal: AbortSignal) {
+  const response = await requestAI(endpoint && new URL('./research-trip-places', endpoint).href, JSON.stringify({ candidates, tavilyAllowance }), signal)
   const { places } = await response.json() as { places: GuideMatch[] }
-  return places
+  const count = Number(response.headers.get('X-Tavily-Search-Count'))
+  const tavilySearches = Number.isInteger(count) && count >= 0 && count <= candidates.length ? count : 0
+  return { places, tavilySearches }
 }
 
 async function requestAI(url: string | undefined, text: string, signal: AbortSignal, onQuota?: (quota: TokenQuota) => void) {

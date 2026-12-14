@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowUpRight, Plus, Sparkles, Trash2 } from 'lucide-react'
+import { ArrowUpRight, Image, MapPin, Plus, Sparkles, Trash2 } from 'lucide-react'
 import { aiImportEnabled, researchPlace } from './aiImport'
 import { MapLink } from './components'
 import TripGuideResearch from './TripGuideResearch'
-import { httpsLink, mapsLink, maxTripPlaces, placeCategories, type TripDay, type TripPlace } from './trips'
+import './tripGuide.css'
+import { guideStatuses, httpsLink, mapsLink, maxTripPlaces, placeCategories, type GuideKind, type TripDay, type TripPlace } from './trips'
 
 export function PlacePhoto({ place }: { place: TripPlace }) {
   const src = httpsLink(place.imageUrl)
@@ -24,9 +25,9 @@ function Photo({ src, place }: { src: string; place: TripPlace }) {
 
 export function PlacesPanel({ places, selected, select, days, showStop, editing, destination = '' }: {
   places: TripPlace[]; selected: string; select: (id: string) => void; destination?: string
-  days: TripDay[]; showStop: (dayId: string, stopId: string) => void
+  days: TripDay[]; showStop: (dayId: string, stopId?: string) => void
   editing?: { add: () => void; change: (place: TripPlace) => void; remove: (place: TripPlace) => void; count: (id: string) => number
-    applyGuide: (days: TripDay[], places: TripPlace[]) => void }
+    applyGuide: (days: TripDay[], places: TripPlace[]) => void; addRecommendation: (place: TripPlace, dayId: string) => void }
 }) {
   const place = places.find(entry => entry.id === selected)
   return <section className="panel trip-places" aria-labelledby="trip-guide-heading">
@@ -36,16 +37,12 @@ export function PlacesPanel({ places, selected, select, days, showStop, editing,
     </div>
     {editing && <TripGuideResearch days={days} places={places} destination={destination} apply={editing.applyGuide} />}
     {!places.length && <p>{editing ? '新增景點或餐廳，或從每日行程連結已有的項目。' : '這趟旅程還沒有景點或餐廳介紹。'}</p>}
-    {!editing && places.length > 0 && <div className="trip-guide-grid">
-      {places.map(entry => <GuideCard key={entry.id} place={entry} days={days} showStop={showStop} />)}
-    </div>}
-    {editing && places.length > 0 && <ul className="trip-places-list">
-      {places.map(entry => <li key={entry.id}>
-        <button type="button" className="map planner-secondary" aria-pressed={entry.id === selected}
-          onClick={() => select(entry.id)}>{entry.name || '未命名地點'}</button>
-      </li>)}
-    </ul>}
-    {editing && place && <div className="trip-place-detail">
+    {places.length > 0 && <GuideSections places={places} days={days} showStop={showStop}
+      editPlace={editing ? id => {
+        select(id)
+        window.requestAnimationFrame(() => document.getElementById('guide-place-editor')?.scrollIntoView({ block: 'start' }))
+      } : undefined} addRecommendation={editing?.addRecommendation} />}
+    {editing && place && <div id="guide-place-editor" className="trip-place-detail">
       <PlacePhoto place={place} />
       <div className="form-grid">
         <label>地點名稱<input maxLength={120} value={place.name} onChange={e => editing.change({ ...place, name: e.target.value })} /></label>
@@ -59,7 +56,7 @@ export function PlacesPanel({ places, selected, select, days, showStop, editing,
           onChange={e => editing.change({ ...place, websiteUrl: e.target.value })} /></label>
         <label className="wide">地址<input maxLength={160} value={place.address} onChange={e => editing.change({ ...place, address: e.target.value })} /></label>
         <label className="wide">Google Maps 連結<input type="url" maxLength={2048} value={place.mapUrl} onChange={e => editing.change({ ...place, mapUrl: e.target.value })} /></label>
-        <label className="wide">圖片網址<input type="url" maxLength={2048} value={place.imageUrl} onChange={e => editing.change({ ...place, imageUrl: e.target.value, photoCreditUrl: '', photoSource: place.photoCreditUrl ? '' : place.photoSource })} /></label>
+        <label className="wide">圖片網址<input type="url" maxLength={2048} value={place.imageUrl} onChange={e => editing.change({ ...place, imageUrl: e.target.value, guidePhotoStatus: e.target.value.trim() ? 'confirmed' : 'pending', photoCreditUrl: '', photoSource: place.photoCreditUrl ? '' : place.photoSource })} /></label>
         <label className="wide">照片來源<input maxLength={160} value={place.photoSource} onChange={e => editing.change({ ...place, photoSource: e.target.value })} /></label>
         <div className="wide actions">
           {(place.name.trim() || mapsLink(place.mapUrl)) && <MapLink query={[place.name, place.address].filter(Boolean).join(' ')} url={place.mapUrl} />}
@@ -71,26 +68,79 @@ export function PlacesPanel({ places, selected, select, days, showStop, editing,
   </section>
 }
 
-function GuideCard({ place, days, showStop }: { place: TripPlace; days: TripDay[]; showStop: (dayId: string, stopId: string) => void }) {
+const guideSections: { kind: GuideKind; title: string }[] = [
+  { kind: 'region', title: '地區概覽' },
+  { kind: 'scheduled', title: '已安排景點與餐廳' },
+  { kind: 'recommendation', title: '附近推薦' },
+]
+
+interface GuideActions {
+  days: TripDay[]
+  showStop: (dayId: string, stopId?: string) => void
+  editPlace?: (id: string) => void
+  addRecommendation?: (place: TripPlace, dayId: string) => void
+}
+
+function GuideSections({ places, ...actions }: GuideActions & { places: TripPlace[] }) {
+  const visible = places.filter(place => !(place.guidePendingSuggestion && place.guideStatus === 'confirmed'))
+  return <>
+    {actions.editPlace && <p className="trip-guide-progress">
+      已找到來源 {places.filter(place => place.guideStatus === 'confirmed' || (place.description && place.websiteUrl)).length} 筆
+      {' · '}未完成 {places.filter(place => place.guideStatus && place.guideStatus !== 'confirmed').length} 筆
+    </p>}
+    {guideSections.map(({ kind, title }) => {
+      const group = visible.filter(place => (place.guideKind || 'scheduled') === kind)
+      return group.length ? <section key={kind} className="trip-guide-section"><h3>{title}</h3>
+        <div className="trip-guide-grid">{group.map(place => <GuideCard key={place.id} place={place} {...actions} />)}</div>
+      </section> : null
+    })}
+  </>
+}
+
+function GuideCard({ place, days, showStop, editPlace, addRecommendation }: GuideActions & { place: TripPlace }) {
   const website = httpsLink(place.websiteUrl)
   const researchSource = httpsLink(place.researchSourceUrl)
+  const recommendation = place.guideKind === 'recommendation'
+  const linkedStops = days.flatMap((day, index) => day.stops.filter(stop => stop.placeId === place.id)
+    .map(stop => ({ day, index, stop })))
+  const eligible = days.filter(day => day.stops.length < 40 && !day.stops.some(stop => stop.placeId === place.id))
+  const [preferredDay, setPreferredDay] = useState(place.guideDayIds?.[0] ?? '')
+  const target = eligible.find(day => day.id === preferredDay) ?? eligible[0]
+  const regionDays = (place.guideKind === 'region' || (!linkedStops.length && !recommendation)) ? days.filter(day => place.guideDayIds?.includes(day.id)) : []
   return <article id={`trip-guide-place-${place.id}`} className="trip-guide-card" tabIndex={-1}>
-    <PlacePhoto place={place} />
+    {httpsLink(place.imageUrl) ? <PlacePhoto place={place} /> : <div className="trip-guide-photo-placeholder" aria-hidden="true"><Image size={23} /></div>}
     <div className="trip-guide-copy">
-      <span className="trip-guide-category">{placeCategories[place.category]}</span>
+      <span className="trip-guide-category">{place.guideKind === 'region' ? '旅遊地區' : recommendation ? '可考慮' : placeCategories[place.category]}</span>
       <h3>{place.name}</h3>
+      {place.guideStatus && guideStatuses[place.guideStatus] && <p className="trip-guide-status">{guideStatuses[place.guideStatus]}</p>}
+      {editPlace && !place.imageUrl && place.guidePhotoStatus === 'missing' && <p className="trip-guide-status">未找到可用照片</p>}
+      {editPlace && !place.imageUrl && place.guidePhotoStatus === 'failed' && <p className="trip-guide-status">照片搜尋失敗，可以重試</p>}
+      {recommendation && place.guideTarget && !place.guidePendingSuggestion && <p>推薦給想體驗「{place.guideTarget}」的旅伴。</p>}
       {typeof place.description === 'string' && place.description && <p className="trip-guide-description">{place.description}</p>}
       {place.address && <p>{place.address}</p>}
       <div className="actions">
-        <MapLink query={[place.name, place.address].filter(Boolean).join(' ')} url={place.mapUrl} />
+        {!place.guidePendingSuggestion && <MapLink query={[place.name, place.address || place.guideArea].filter(Boolean).join(' ')} url={place.mapUrl} />}
+        {!httpsLink(place.imageUrl) && mapsLink(place.mapUrl) && <a className="map" href={mapsLink(place.mapUrl)} target="_blank" rel="noreferrer"><MapPin size={15} />看地圖照片</a>}
         {researchSource && researchSource !== website && <a className="map" href={researchSource} target="_blank" rel="noreferrer">介紹來源 ↗</a>}
         {website && <a className="map" href={website} target="_blank" rel="noreferrer">相關網站 <ArrowUpRight size={15} /></a>}
+        {editPlace && <button type="button" className="map planner-secondary" onClick={() => editPlace(place.id)}>編輯地點</button>}
       </div>
-      <div className="actions trip-guide-schedule">{days.flatMap((day, index) => day.stops.filter(stop => stop.placeId === place.id).map(stop =>
-        <button key={stop.id} className="map planner-secondary" type="button" onClick={() => showStop(day.id, stop.id)}
-          aria-label={`前往 Day ${index + 1} ${stop.time} ${stop.title}`}>
-          Day {index + 1}{stop.time && ` · ${stop.time}`}
-        </button>))}</div>
+      <div className="actions trip-guide-schedule">
+        {regionDays.map(day => <button key={day.id} className="map planner-secondary" type="button" onClick={() => showStop(day.id)}>
+          Day {days.indexOf(day) + 1} 行程
+        </button>)}
+        {linkedStops.map(({ day, index, stop }) =>
+          <button key={stop.id} className="map planner-secondary" type="button" onClick={() => showStop(day.id, stop.id)}
+            aria-label={`前往 Day ${index + 1} ${stop.time} ${stop.title}`}>
+            Day {index + 1}{stop.time && ` · ${stop.time}`}
+          </button>)}
+      </div>
+      {recommendation && !place.guidePendingSuggestion && addRecommendation && target && !linkedStops.length && <div className="actions trip-guide-schedule">
+        <label>排入日期 <select value={target.id} onChange={event => setPreferredDay(event.target.value)}>
+          {eligible.map(day => <option key={day.id} value={day.id}>Day {days.indexOf(day) + 1}{day.title ? ` · ${day.title}` : ''}</option>)}
+        </select></label>
+        <button type="button" className="button" onClick={() => addRecommendation(place, target.id)}>加入行程</button>
+      </div>}
     </div>
   </article>
 }

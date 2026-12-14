@@ -61,6 +61,12 @@ Playwright 以 production build 模擬 `/hanoi-2027/` 路徑，測試四種視�
 1. 在 Groq Console 的免費專案建立 API Key。
 2. 登入 Cloudflare Workers 後，執行 `npx wrangler deploy --config worker/wrangler.toml`。
 3. 執行 `npx wrangler secret put GROQ_API_KEY --config worker/wrangler.toml`，在提示時貼入金鑰。若要啟用旅程背景資料的網頁補搜，另外執行 `npx wrangler secret put TAVILY_API_KEY --config worker/wrangler.toml`。Tavily 未設定時仍可使用維基百科與 ChatGPT／Gemini 批次匯入。
+
+背景資料從每日標題、行程項目和備註中辨識出的公開旅遊詞彙盤點地區與推薦需求。盤點、分類、來源核對和摘要使用現有 Groq 模型。Worker 先找維基百科；只有還缺來源、能識別地點或需要推薦時才用 Tavily basic。每輪介面最多要求 10 次補搜，Worker 會回傳每批實際呼叫次數。只補照片時不呼叫 Tavily。
+
+已儲存的查詢狀態保存在旅程地點資料中。舊旅程可照常開啟。只讀旅伴可查看資料，編輯者可重試未完成項目或把推薦加入行程草稿。
+
+整合驗證可先以 `demo-` 專案啟動 Firebase 模擬器和 Vite（port 4187，並設定 `VITE_AI_IMPORT_URL=http://127.0.0.1:4187/import`），再執行 `node tests/guide-flow.check.mjs`。測試會模擬 AI 回應與限流，不扣正式額度。
 4. 在 GitHub Actions 新增前端變數 `VITE_AI_IMPORT_URL`，填入 Worker URL 加上 `/import`，再重新部署 Pages。未設定時，網站不顯示 AI 入口。
 
 Worker 驗證 Firebase Google 登入、限制每個帳號每分鐘 5 次轉換，以及檢查 Groq 回傳格式。網站顯示 Groq 上次回應的共用每分鐘 Token 餘額。可執行 `node --test tests/ai-import-worker.check.mjs` 驗證這些行為。

@@ -65,9 +65,12 @@ test('itinerary import authenticates Google accounts, validates Groq output and 
       tavilyCalls++
       assert.equal(init.headers.Authorization, 'Bearer test-search')
       assert.equal(init.redirect, 'error')
-      assert.deepEqual(JSON.parse(init.body), {
-        query: 'Example Restaurant Hanoi', search_depth: 'basic', max_results: 3, chunks_per_source: 1, auto_parameters: false,
-      })
+      const { query, ...options } = JSON.parse(init.body)
+      assert.deepEqual(options, { search_depth: 'basic', max_results: 3, chunks_per_source: 1, auto_parameters: false })
+      if (query === 'Egg coffee Hanoi recommendations local venues') return Response.json({ results: [
+        { title: 'Egg Coffee Cafe, Hanoi', content: 'A cafe near the Old Quarter serving egg coffee.', url: 'https://cafe.example/menu' },
+      ] })
+      assert.equal(query, 'Example Restaurant Hanoi')
       return Response.json({ results: [
         { title: 'Example Restaurant website', content: 'An independent restaurant in Hanoi.', url: 'https://restaurant.example/menu' },
         { title: 'Unsafe', content: 'Skip', url: 'javascript:alert(1)' },
@@ -107,10 +110,15 @@ test('itinerary import authenticates Google accounts, validates Groq output and 
         if (content[0]?.index !== undefined) {
           assert.equal(content.length, 1)
           assert.equal(content[0].results.length, 1)
-          result = { places: [{ index: 1, source: 0, description: 'An independent restaurant in Hanoi.' }] }
+          result = content[0].kind === 'recommendation'
+            ? { places: [{ index: content[0].index, suggestions: [{ name: 'Egg Coffee Cafe', source: 0,
+              category: 'restaurant', address: 'Old Quarter', description: 'A cafe serving egg coffee.' }] }] }
+            : { places: [{ index: 1, source: 0, description: 'An independent restaurant in Hanoi.' }] }
         } else {
           assert.equal(content.length, 2)
         }
+      } else if (content.days) {
+        assert.equal(content.destination, 'Hanoi')
       } else if (content.results) {
         assert.equal(content.results[0].title, 'Hoan Kiem Lake')
       } else {
@@ -203,9 +211,45 @@ test('itinerary import authenticates Google accounts, validates Groq output and 
     { index: 0, name: 'Hoan Kiem Lake', category: 'attraction', source: 0, description: 'A lake in Hanoi.' },
     { index: 1, name: 'Example Restaurant', category: 'restaurant', source: -1, description: '' },
   ] }
-  const supplemented = await (await batchResearch([items[0], { name: 'Example Restaurant', address: '', destination: 'Hanoi' }])).json()
+  const sample = [items[0], { name: 'Example Restaurant', address: '', destination: 'Hanoi' }]
+  const requestBatch = allowance => send(signed, JSON.stringify({ candidates: sample, tavilyAllowance: allowance }), origin, 'research-trip-places')
+  const withoutBudget = await requestBatch(0)
+  assert.equal(withoutBudget.status, 200)
+  assert.equal(tavilyCalls, 0)
+  assert.equal((await withoutBudget.json()).places[1].websiteUrl, undefined)
+  assert.equal((await requestBatch(11)).status, 400)
+  const withBudget = await requestBatch(1)
+  assert.equal(withBudget.headers.get('X-Tavily-Search-Count'), '1')
+  const supplemented = await withBudget.json()
   assert.equal(tavilyCalls, 1)
   assert.equal(supplemented.places[0].websiteUrl, 'https://en.wikipedia.org/?curid=42')
   assert.equal(supplemented.places[1].websiteUrl, 'https://restaurant.example/menu')
+
+  const guideInventory = body => send(signed, JSON.stringify(body), origin, 'inventory-guide')
+  result = { topics: [
+    { day: 0, kind: 'region', name: 'Ninh Binh', area: 'Ninh Binh' },
+    { day: 0, kind: 'recommendation', name: 'Egg coffee', area: 'Hanoi' },
+    { day: 5, kind: 'region', name: 'Outside trip', area: '' },
+  ] }
+  const inventory = await guideInventory({ destination: 'Hanoi', days: [{ title: 'Ninh Binh', stops: [], terms: ['Egg coffee'] }] })
+  assert.equal(inventory.status, 200)
+  assert.equal((await inventory.json()).topics.length, 2)
+  assert.equal(tavilyCalls, 1)
+
+  const food = { name: 'Egg coffee', address: '', destination: 'Hanoi', kind: 'recommendation' }
+  const batchMixed = allowance => send(signed, JSON.stringify({
+    candidates: [items[0], food], tavilyAllowance: allowance,
+  }), origin, 'research-trip-places')
+  result = { places: [{ index: 0, name: 'Hoan Kiem Lake', category: 'attraction', source: 0, description: 'A lake in Hanoi.' }] }
+  const waiting = await batchMixed(0)
+  assert.equal((await waiting.json()).places[1].status, 'pending')
+  assert.equal(tavilyCalls, 1)
+  const researched = await batchMixed(1)
+  assert.equal(researched.headers.get('X-Tavily-Search-Count'), '1')
+  const researchedPlaces = (await researched.json()).places
+  assert.equal(researchedPlaces[0].websiteUrl, 'https://en.wikipedia.org/?curid=42')
+  assert.deepEqual(researchedPlaces[1].suggestions, [{ name: 'Egg Coffee Cafe', category: 'restaurant',
+    address: 'Old Quarter', description: 'A cafe serving egg coffee.', websiteUrl: 'https://cafe.example/menu' }])
+  assert.equal(tavilyCalls, 2)
 
 })
