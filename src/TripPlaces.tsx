@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowUpRight, Image, MapPin, Plus, Sparkles, Trash2 } from 'lucide-react'
+import { ArrowUpRight, ChevronRight, Image, MapPin, Plus, Sparkles, Trash2, X } from 'lucide-react'
 import { aiImportEnabled, researchPlace } from './aiImport'
 import { MapLink } from './components'
 import TripGuideResearch from './TripGuideResearch'
@@ -117,7 +117,46 @@ function GuideSections({ places, ...actions }: GuideActions & { places: TripPlac
   </>
 }
 
-function GuideCard({ place, days, showStop, editPlace, addRecommendation }: GuideActions & { place: TripPlace }) {
+function GuideCard({ place, ...actions }: GuideActions & { place: TripPlace }) {
+  const [open, setOpen] = useState(false)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const category = place.guideKind === 'region' ? '旅遊地區'
+    : place.guideKind === 'recommendation' ? (place.guidePendingSuggestion ? '待選店家' : '附近推薦')
+      : placeCategories[place.category]
+  return <article id={`trip-guide-place-${place.id}`} className="trip-guide-card" tabIndex={-1}>
+    <GuideCardPhoto place={place} />
+    <div className="trip-guide-copy">
+      <span className="trip-guide-category">{category}</span>
+      <h3>{place.name}</h3>
+      {place.description && <p className="trip-guide-description trip-guide-excerpt">{place.description}</p>}
+    </div>
+    <button ref={trigger} type="button" className="trip-guide-open" aria-haspopup="dialog"
+      aria-label={`查看詳細資料：${place.name}`} onClick={() => setOpen(true)}>
+      <span>查看詳細資料 <ChevronRight size={16} aria-hidden="true" /></span>
+    </button>
+    {open && <GuideDetails place={place} category={category} {...actions} onClose={() => {
+      setOpen(false)
+      trigger.current?.focus({ preventScroll: true })
+    }} />}
+  </article>
+}
+
+function GuideDetails({ place, category, days, showStop, editPlace, addRecommendation, onClose }: GuideActions & {
+  place: TripPlace; category: string; onClose: () => void
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const element = dialog.current
+    if (!element) return
+    element.showModal()
+    return () => { if (element.open) element.close() }
+  }, [])
+
+  function go(action: () => void) {
+    dialog.current?.close()
+    action()
+  }
+
   const website = httpsLink(place.websiteUrl)
   const researchSource = httpsLink(place.researchSourceUrl)
   const recommendation = place.guideKind === 'recommendation'
@@ -127,30 +166,38 @@ function GuideCard({ place, days, showStop, editPlace, addRecommendation }: Guid
   const [preferredDay, setPreferredDay] = useState(place.guideDayIds?.[0] ?? '')
   const target = eligible.find(day => day.id === preferredDay) ?? eligible[0]
   const regionDays = (place.guideKind === 'region' || (!linkedStops.length && !recommendation)) ? days.filter(day => place.guideDayIds?.includes(day.id)) : []
-  return <article id={`trip-guide-place-${place.id}`} className="trip-guide-card" tabIndex={-1}>
-    <GuideCardPhoto place={place} />
-    <div className="trip-guide-copy">
-      <span className="trip-guide-category">{place.guideKind === 'region' ? '旅遊地區' : recommendation ? (place.guidePendingSuggestion ? '待選店家' : '附近推薦') : placeCategories[place.category]}</span>
-      <h3>{place.name}</h3>
+  return <dialog ref={dialog} className="trip-guide-dialog" aria-labelledby={`trip-guide-title-${place.id}`}
+    onClose={() => { if (!dialog.current?.open) onClose() }}>
+    <div className="trip-guide-dialog-header">
+      <div>
+        <span className="trip-guide-category">{category}</span>
+        <h2 id={`trip-guide-title-${place.id}`}>{place.name}</h2>
+      </div>
+      <button type="button" className="icon-button" aria-label="關閉詳細資料" autoFocus onClick={() => dialog.current?.close()}>
+        <X size={22} aria-hidden="true" />
+      </button>
+    </div>
+    <div className="trip-guide-dialog-body">
+      <GuideCardPhoto place={place} />
       {place.guideStatus && guideStatuses[place.guideStatus] && <p className="trip-guide-status">{guideStatuses[place.guideStatus]}</p>}
       {editPlace && !place.imageUrl && place.guidePhotoStatus === 'missing' && <p className="trip-guide-status">未找到可用照片</p>}
       {editPlace && !place.imageUrl && place.guidePhotoStatus === 'failed' && <p className="trip-guide-status">照片搜尋失敗，可以重試</p>}
       {recommendation && place.guideTarget && !place.guidePendingSuggestion && <p>推薦給想體驗「{place.guideTarget}」的旅伴。</p>}
-      {typeof place.description === 'string' && place.description && <p className="trip-guide-description">{place.description}</p>}
-      {place.address && <p>{place.address}</p>}
+      {place.description ? <p className="trip-guide-description">{place.description}</p> : <p>這個地點還沒有介紹。</p>}
+      {place.address && <p><strong>地址</strong> {place.address}</p>}
       <div className="actions">
         {!place.guidePendingSuggestion && <MapLink query={[place.name, place.address || place.guideArea].filter(Boolean).join(' ')} url={place.mapUrl} />}
         {!httpsLink(place.imageUrl) && mapsLink(place.mapUrl) && <a className="map" href={mapsLink(place.mapUrl)} target="_blank" rel="noreferrer"><MapPin size={15} />看地圖照片</a>}
         {researchSource && researchSource !== website && <a className="map" href={researchSource} target="_blank" rel="noreferrer">介紹來源 ↗</a>}
         {website && <a className="map" href={website} target="_blank" rel="noreferrer">相關網站 <ArrowUpRight size={15} /></a>}
-        {editPlace && <button type="button" className="map planner-secondary" onClick={() => editPlace(place.id)}>編輯地點</button>}
+        {editPlace && <button type="button" className="map planner-secondary" onClick={() => go(() => editPlace(place.id))}>編輯地點</button>}
       </div>
       <div className="actions trip-guide-schedule">
-        {regionDays.map(day => <button key={day.id} className="map planner-secondary" type="button" onClick={() => showStop(day.id)}>
+        {regionDays.map(day => <button key={day.id} className="map planner-secondary" type="button" onClick={() => go(() => showStop(day.id))}>
           Day {days.indexOf(day) + 1} 行程
         </button>)}
         {linkedStops.map(({ day, index, stop }) =>
-          <button key={stop.id} className="map planner-secondary" type="button" onClick={() => showStop(day.id, stop.id)}
+          <button key={stop.id} className="map planner-secondary" type="button" onClick={() => go(() => showStop(day.id, stop.id))}
             aria-label={`前往 Day ${index + 1} ${stop.time} ${stop.title}`}>
             Day {index + 1}{stop.time && ` · ${stop.time}`}
           </button>)}
@@ -159,10 +206,10 @@ function GuideCard({ place, days, showStop, editPlace, addRecommendation }: Guid
         <label>排入日期 <select value={target.id} onChange={event => setPreferredDay(event.target.value)}>
           {eligible.map(day => <option key={day.id} value={day.id}>Day {days.indexOf(day) + 1}{day.title ? ` · ${day.title}` : ''}</option>)}
         </select></label>
-        <button type="button" className="button" onClick={() => addRecommendation(place, target.id)}>加入行程</button>
+        <button type="button" className="button" onClick={() => go(() => addRecommendation(place, target.id))}>加入行程</button>
       </div>}
     </div>
-  </article>
+  </dialog>
 }
 
 const researchErrors: Record<string, string> = {
