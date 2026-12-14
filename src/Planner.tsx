@@ -95,13 +95,32 @@ function TripRoute({ id, editMode, account, onDirty }: { id: string; editMode: b
 }
 
 function TripWorkspace({ trip, isOwner, uid, editMode, canEdit, onDirty }: { trip: Trip; isOwner: boolean; uid: string | null; editMode: boolean; canEdit: boolean; onDirty: (value: boolean) => void }) {
-  const [draft, setDraft] = useState<Trip | null>(null)
+  const guideKey = `trip-guide:${uid}:${trip.id}`
+  const [savedGuide] = useState(() => {
+    if (!editMode || !canEdit || !uid) return null
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(guideKey) || 'null') as Trip | null
+      return saved?.revision === trip.revision ? saved : null
+    } catch { return null }
+  })
+  const [draft, setDraft] = useState<Trip | null>(savedGuide)
+  const guideJobKey = guideKey + ':running'
+  function guideRunning(active: boolean, retryAt = 0) {
+    try {
+      if (active) sessionStorage.setItem(guideJobKey, JSON.stringify({ revision: current.revision, retryAt }))
+      else sessionStorage.removeItem(guideJobKey)
+    } catch { /* Storage may be disabled. */ }
+  }
+  function clearGuideDraft() {
+    guideRunning(false)
+    try { sessionStorage.removeItem(guideKey) } catch { /* Storage may be disabled. */ }
+  }
   const [committed, setCommitted] = useState<Trip | null>(null)
   const [selected, setSelected] = useState(trip.days[0].id)
   const [saving, setSaving] = useState(false)
   const [notice, setNotice] = useState('')
   const [shareLink, setShareLink] = useState('')
-  const [placeView, setPlaceView] = useState<string | null>(null)
+  const [placeView, setPlaceView] = useState<string | null>(savedGuide ? savedGuide.places[0]?.id ?? '' : null)
   const [lastPlacement, setLastPlacement] = useState<{ dayId: string; stopId: string; createdPlace?: TripPlace; reason: string } | null>(null)
   const current = committed && committed.revision > trip.revision ? committed : trip
   const isEditing = canEdit && editMode
@@ -111,6 +130,13 @@ function TripWorkspace({ trip, isOwner, uid, editMode, canEdit, onDirty }: { tri
   const day = shown.days[dayIndex]
   const conflict = !!activeDraft && activeDraft.revision < current.revision
   const dirty = !!activeDraft
+  let resumeGuide = false
+  let guideRetryAt = 0
+  try {
+    const pending = JSON.parse(sessionStorage.getItem(guideJobKey) || 'null')
+    resumeGuide = !!uid && pending?.revision === current.revision
+    if (resumeGuide) guideRetryAt = Number(pending.retryAt) || 0
+  } catch { /* Storage may be disabled. */ }
   const placedDay = activeDraft?.days.find(entry => entry.id === lastPlacement?.dayId)
   const placedStop = placedDay?.stops.find(stop => stop.id === lastPlacement?.stopId)
   useEffect(() => { onDirty(dirty); return () => onDirty(false) }, [dirty, onDirty])
@@ -276,6 +302,7 @@ function TripWorkspace({ trip, isOwner, uid, editMode, canEdit, onDirty }: { tri
       }))
       const saved = await updateTrip({ ...activeDraft, places })
       setCommitted(saved)
+      clearGuideDraft()
       setDraft(null)
       setLastPlacement(null)
       setNotice('旅程已儲存。')
@@ -313,7 +340,7 @@ function TripWorkspace({ trip, isOwner, uid, editMode, canEdit, onDirty }: { tri
   return <article className="trip-workspace" data-editing={isEditing}>
     <a className="map" href="#trips" onClick={event => {
       if (dirty && !window.confirm('放棄未儲存的旅程修改？')) event.preventDefault()
-      else if (dirty) setDraft(null)
+      else if (dirty) { clearGuideDraft(); setDraft(null) }
     }}>回我的旅程</a>
     <div className="trip-heading">
       <div className="trip-heading-title"><h1>{shown.title || current.title}</h1>
@@ -351,12 +378,16 @@ function TripWorkspace({ trip, isOwner, uid, editMode, canEdit, onDirty }: { tri
     </nav>
     {shareLink && <label className="planner-field">分享連結<input readOnly value={shareLink} onFocus={event => event.target.select()} /></label>}
     {isEditing && <fieldset disabled={saving} className="planner-edit">
-      {placeView !== null ? <PlacesPanel places={shown.places} selected={placeView} days={shown.days} showStop={showGuideStop} select={setPlaceView} destination={shown.destination}
+      <div hidden={placeView === null}><PlacesPanel places={shown.places} selected={placeView ?? ''} days={shown.days} showStop={showGuideStop} select={setPlaceView} destination={shown.destination}
         editing={{ add: () => addPlace(), change: changePlace, remove: removePlace, count: placeUses, addRecommendation,
+          guideRun: { active: resumeGuide, retryAt: guideRetryAt, set: guideRunning },
           applyGuide: (days, places) => {
+            const next = { ...shown, days, places }
+            try { sessionStorage.setItem(guideKey, JSON.stringify(next)) } catch { /* The in-memory draft remains available. */ }
             change({ days, places })
-            if (!placeView) setPlaceView(places[0]?.id ?? '')
-          } }} /> : <>
+            if (placeView === '') setPlaceView(places[0]?.id ?? '')
+          } }} /></div>
+      {placeView === null && <>
       {aiImportEnabled && <AiPlaceSchedule trip={shown} saving={saving} add={addSuggestedPlace}
         result={placedStop && lastPlacement && placedDay ? {
           title: placedStop.title, time: placedStop.time, day: shown.days.indexOf(placedDay) + 1,
@@ -387,7 +418,7 @@ function TripWorkspace({ trip, isOwner, uid, editMode, canEdit, onDirty }: { tri
           <p role="status" className="planner-save-status" data-dirty={dirty}>{saveStatus}</p>
           <div className="actions">
             {dirty && <button className="map planner-secondary" type="button" onClick={() => {
-              if (window.confirm('放棄未儲存的旅程修改？')) { setDraft(null); setLastPlacement(null); setNotice('') }
+              if (window.confirm('放棄未儲存的旅程修改？')) { clearGuideDraft(); setDraft(null); setLastPlacement(null); setNotice('') }
             }}>放棄修改</button>}
             <button className="button" type="button" disabled={!dirty || conflict} onClick={() => void save()}><Save size={17} />{saving ? '儲存中' : '儲存旅程'}</button>
           </div>

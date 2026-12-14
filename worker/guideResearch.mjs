@@ -31,6 +31,21 @@ export async function candidatePhoto(candidate, image) {
   return commonsGuidePhoto(candidate.name).catch(() => ({}))
 }
 
+export async function collectBatchEvidence(candidates, env, uid, lookup) {
+  return Promise.all(candidates.map(async (candidate, index) => {
+    const place = { index, name: candidate.name,
+      category: candidate.category || (candidate.kind === 'region' ? 'attraction' : candidate.kind === 'recommendation' ? 'restaurant' : 'other') }
+    if (candidate.kind === 'recommendation') return { ...place, status: 'review' }
+    const results = await lookup(candidate, 2).catch(() => null)
+    if (!candidate.findDescription || !results?.length) {
+      const photo = await candidatePhoto(candidate)
+      return { ...place, ...photo, status: results === null ? 'failed' : 'missing' }
+    }
+    const evidenceToken = await sealEvidence({ place, candidate, results }, env.GROQ_API_KEY, uid)
+    return { ...place, status: 'verifying', evidenceToken }
+  }))
+}
+
 export async function supplementBatch(places, candidates, env, allowance, headers, uid) {
   const queries = new Map()
   const searchErrors = new Set()
@@ -62,6 +77,7 @@ export async function supplementBatch(places, candidates, env, allowance, header
 async function verifySources(pending, env, headers, uid, searchErrors = [], queryCount = 0) {
   const found = pending.filter(entry => entry.results)
   let plan
+  let usage
   let verificationError = ''
   if (found.length) {
     try {
@@ -77,9 +93,11 @@ async function verifySources(pending, env, headers, uid, searchErrors = [], quer
         ...(candidate.kind !== 'scheduled' ? { kind: candidate.kind } : {}),
         ...(candidate.excludeNames?.length ? { excludeNames: candidate.excludeNames } : {}),
         results: results.map(({ title, excerpt }) => ({ title, excerpt: excerpt.slice(0, 240) })),
-      }))), Math.min(1600, 190 * found.length + 220), true)
+      }))), Math.min(2700, 200 * found.length + 300), true, env.GUIDE_MODEL)
       if (response.ok) {
-        const result = (await response.json()).choices?.[0]
+        const payload = await response.json()
+        usage = payload.usage?.total_tokens
+        const result = payload.choices?.[0]
         if (result?.finish_reason === 'stop') plan = parseModelJSON(result.message.content)
         if (!Array.isArray(plan?.places)) verificationError = 'GROQ_INVALID_OUTPUT'
       } else {
@@ -114,13 +132,13 @@ async function verifySources(pending, env, headers, uid, searchErrors = [], quer
       return { ...place, suggestions }
     }
     const supplemental = sourcedGuide(entry, results)
-    if (supplemental) return { ...place, ...supplemental }
+    if (supplemental) return { ...place, ...supplemental, ...await candidatePhoto(candidate, results[entry.source]?.image) }
     return entry.source === -1 ? next : waiting()
   }))
   if (queryCount || found.length) console.info('guide supplemental research', JSON.stringify({
     queries: queryCount, candidatesWithResults: found.length,
     confirmed: researched.filter((place, index) => pending[index].results && (place.description || place.suggestions?.length)).length,
-    notices,
+    notices, model: env.GUIDE_MODEL || 'qwen/qwen3.8-27b', tokens: usage,
   }))
   return researched
 }
@@ -153,7 +171,7 @@ export function batchGuideInput(text) {
     const candidates = entries.map(entry => guideInput(JSON.stringify(entry)))
     const limit = Array.isArray(payload) ? 8 : payload.tavilyAllowance
     if (!Number.isInteger(limit) || limit < 0 || limit > 10 || !candidates.every(Boolean)) return null
-    return { candidates, allowance: limit }
+    return { candidates, allowance: limit, collectOnly: payload.collectOnly === true }
   } catch { return null }
 }
 

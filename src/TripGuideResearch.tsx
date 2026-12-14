@@ -1,21 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Sparkles } from 'lucide-react'
-import { AiRateLimitError, aiImportEnabled, inventoryGuideTopics, researchTripPlaces, verifyGuideSources, type GuideMatch } from './aiImport'
+import { AiRateLimitError, aiImportEnabled, researchTripPlaces, verifyGuideSources, type GuideMatch } from './aiImport'
 import ExternalGuideImport from './ExternalGuideImport'
 import { httpsLink, type TripDay, type TripPlace } from './trips'
-import { arrangedVenueNames, collectGuideCandidates, guideDayContext, localGuideTopics, mergeGuideMatches, type Candidate } from './guideInventory'
+import { collectGuideCandidates, localGuideTopics, mergeGuideMatches, type Candidate } from './guideInventory'
 
-function searchNotice(code: string) {
-  if (code === 'GROQ_RATE_LIMITED') return '本輪曾遇到 Groq 核對限流，候選來源會保留。'
-  if (code === 'GROQ_INVALID_OUTPUT') return 'Groq 回傳的核對結果格式不完整。'
-  if (code === 'TAVILY_HTTP_401' || code === 'TAVILY_HTTP_403') return 'Tavily 拒絕了搜尋請求，請檢查金鑰或帳號權限。'
-  if (['TAVILY_HTTP_429', 'TAVILY_HTTP_432', 'TAVILY_HTTP_433'].includes(code)) return 'Tavily 目前達到搜尋用量上限。'
-  if (code.startsWith('TAVILY_')) return 'Tavily 搜尋服務暫時無法使用。'
-  if (code.startsWith('GROQ_')) return 'Tavily 已找回候選來源，但 Groq 暫時無法核對。'
-  return ''
-}
-
-export default function TripGuideResearch({ days, places, destination, apply }: {
+export default function TripGuideResearch({ days, places, destination, apply, running }: {
+  running: { active: boolean; retryAt: number; set: (active: boolean, retryAt?: number) => void }
   days: TripDay[]; places: TripPlace[]; destination: string; apply: (days: TripDay[], places: TripPlace[]) => void
 }) {
   const request = useRef<AbortController | null>(null)
@@ -27,21 +18,26 @@ export default function TripGuideResearch({ days, places, destination, apply }: 
   }, [days, places])
   useEffect(() => () => request.current?.abort(), [])
 
-  async function run(retry: boolean, photoOnly = false) {
+  const resume = useEffectEvent(() => {
+    if (running.active && aiImportEnabled) void run(true, false, running.retryAt)
+  })
+  useEffect(() => {
+    const timer = window.setTimeout(() => resume(), 0)
+    return () => window.clearTimeout(timer)
+  }, [])
+
+  async function run(retry: boolean, photoOnly = false, resumeAt = 0) {
     if (request.current) return
     const controller = new AbortController()
     const { signal } = controller
     request.current = controller
     setBusy(true)
-    const notices = new Set<string>()
-    const tavilyLimit = photoOnly ? 0 : 10
-    let tavilySearches = 0
-    let inventoryWarning = ''
-    let failure = ''
+    if (!photoOnly) running.set(true, resumeAt)
     let workingDays = days
     let workingPlaces = places
+    let keepRunning = false
     let capped = false
-    const matches: { candidate: Candidate; match: GuideMatch }[] = []
+    const entries: { candidate: Candidate; match: GuideMatch }[] = []
 
     function updateDraft(nextDays: TripDay[], nextPlaces: TripPlace[]) {
       signal.throwIfAborted()
@@ -50,21 +46,25 @@ export default function TripGuideResearch({ days, places, destination, apply }: 
       workingPlaces = nextPlaces
       apply(nextDays, nextPlaces)
     }
-    function checkpoint(entries: typeof matches) {
-      if (photoOnly || !entries.length) return
-      const result = mergeGuideMatches(entries, workingDays, workingPlaces)
+
+    function checkpoint(batch: typeof entries) {
+      if (!batch.length) return
+      const result = mergeGuideMatches(batch, workingDays, workingPlaces)
       capped ||= result.capped
       if (result.count) updateDraft(result.days, result.places)
     }
-    function addNotices(codes: string[]) {
-      for (const code of codes) {
-        const notice = searchNotice(code)
-        if (notice) notices.add(notice)
-      }
+
+    function progress(detail = '') {
+      const confirmed = workingPlaces.filter(place => place.guideStatus === 'confirmed').length
+      const pending = workingPlaces.filter(place => ['pending', 'verifying'].includes(place.guideStatus || '')).length
+      const review = workingPlaces.filter(place => ['review', 'missing', 'failed'].includes(place.guideStatus || '')).length
+      setMessage(`已補齊 ${confirmed} 筆 · 待處理 ${pending} 筆 · 待補查 ${review} 筆。${detail}`)
     }
-    async function wait(seconds: number, label: string) {
+
+    async function wait(seconds: number) {
       signal.throwIfAborted()
-      setMessage(`${label}，約 ${seconds} 秒後自動接續。已完成的項目可先儲存。`)
+      if (!photoOnly) running.set(true, Date.now() + seconds * 1000)
+      progress(`額度恢復後會自動續跑，約 ${seconds} 秒。`)
       await new Promise<void>((resolve, reject) => {
         function abort() {
           window.clearTimeout(timer)
@@ -76,61 +76,23 @@ export default function TripGuideResearch({ days, places, destination, apply }: 
         }, seconds * 1000)
         signal.addEventListener('abort', abort, { once: true })
       })
+      if (!photoOnly) running.set(true)
     }
+
     async function withQuota<T>(send: () => Promise<T>): Promise<T> {
-      for (let retryCount = 0; ; retryCount++) {
+      for (let attempt = 0; ; attempt++) {
         try { return await send() }
         catch (error) {
-          if (!(error instanceof AiRateLimitError) || retryCount >= 2) throw error
-          await wait(error.retryAfter, error.message === 'SITE_RATE_LIMITED' ? '等待網站請求額度' : '等待 Groq 額度')
-        }
-      }
-    }
-    async function verify(entries: typeof matches, initialDelay = 0) {
-      if (!entries.length) return
-      if (initialDelay) await wait(initialDelay, '已保留 Tavily 結果，等待 Groq 核對')
-      for (let offset = 0; offset < entries.length; offset += 3) {
-        let group = entries.slice(offset, offset + 3)
-        for (let pass = 0; group.length && pass < 3; pass++) {
-          const sent = group
-          const result = await withQuota(() => verifyGuideSources(sent.map(entry => entry.match.evidenceToken!), signal))
-          signal.throwIfAborted()
-          addNotices(result.notices)
-          sent.forEach((entry, index) => {
-            const found = result.places.find(place => place.index === index)
-            if (found) entry.match = found
-            else if (result.unavailable.includes(index)) {
-              entry.match = { ...entry.match, evidenceToken: undefined, status: 'review' }
-              entry.candidate.evidenceToken = undefined
-              notices.add('有候選來源快取已失效，將按剩餘額度重新補查。')
-            }
-          })
-          checkpoint(sent)
-          group = sent.filter(entry => entry.match.evidenceToken)
-          if (result.notices.includes('GROQ_RATE_LIMITED')) {
-            if (pass === 2) throw new AiRateLimitError('PROVIDER_RATE_LIMITED', result.retryAfter)
-            await wait(result.retryAfter, '已保留 Tavily 結果，等待 Groq 核對')
-          } else if (pass >= 1) break
+          if (!(error instanceof AiRateLimitError) || attempt >= 3) throw error
+          await wait(error.retryAfter)
         }
       }
     }
 
     try {
-      const topics = retry || photoOnly ? [] : localGuideTopics(days, destination)
-      if (!retry && !photoOnly) {
-        setMessage('正在盤點地區、景點和料理…')
-        const context = guideDayContext(days)
-        try {
-          for (let offset = 0; offset < context.length; offset += 12) {
-            const found = await withQuota(() => inventoryGuideTopics(context.slice(offset, offset + 12), destination, signal))
-            topics.push(...found.map(topic => ({ ...topic, day: topic.day + offset })))
-          }
-        } catch {
-          signal.throwIfAborted()
-          inventoryWarning = 'AI 盤點暫時未完成，已保留可辨識的行程及地區。'
-        }
-      }
-
+      const remainingWait = Math.ceil((resumeAt - Date.now()) / 1000)
+      if (remainingWait > 0) await wait(remainingWait)
+      const topics = localGuideTopics(days, destination)
       const candidates = photoOnly
         ? places.filter(place => !place.imageUrl && !place.guidePendingSuggestion && place.category !== 'lodging' && place.name.trim())
           .map((place): Candidate => ({
@@ -138,133 +100,99 @@ export default function TripGuideResearch({ days, places, destination, apply }: 
             mapUrl: place.mapUrl, stopIds: [], kind: place.guideKind === 'region' ? 'region' : 'scheduled',
             findPhoto: true, findDescription: false, category: place.category === 'restaurant' ? 'restaurant' : 'attraction',
           }))
-        : collectGuideCandidates(days, places, retry, topics)
-          .sort((first, second) => Number(first.kind === 'recommendation') - Number(second.kind === 'recommendation'))
+        : collectGuideCandidates(days, places, false, topics)
 
-      if (!candidates.length) {
-        setMessage(photoOnly ? '目前沒有缺照片的地點。' : '目前沒有待整理的項目。')
-        return
-      }
-
-      for (const candidate of candidates) matches.push({ candidate, match: {
+      for (const candidate of candidates) entries.push({ candidate, match: {
         index: 0, name: candidate.name, category: candidate.category || (candidate.kind === 'recommendation' ? 'restaurant' : 'other'),
-        status: candidate.evidenceToken ? 'verifying' : 'pending', evidenceToken: candidate.evidenceToken,
+        status: candidate.evidenceToken ? 'verifying' : candidate.kind === 'recommendation' ? 'review' : 'pending',
+        evidenceToken: candidate.evidenceToken,
       } })
-      const resume = matches.filter(entry => entry.match.evidenceToken)
-      if (resume.length) await verify(resume)
-      const fresh = matches.filter(entry => !entry.candidate.evidenceToken)
-      const excludeNames = arrangedVenueNames(days, places)
-      const recommendationReserve = Math.min(2, fresh.filter(entry => entry.candidate.kind === 'recommendation').length)
-      let skipped = 0
-
-      async function search(batch: typeof matches, reserve: number): Promise<void> {
-        let result
-        try {
-          result = await withQuota(() => researchTripPlaces(batch.map(({ candidate }) => {
-            const { name, address, findPhoto, findDescription, destination: area, kind, category } = candidate
-            return { name, address, findPhoto, findDescription, destination: area || destination, kind, category,
-              ...(kind === 'recommendation' && excludeNames.length ? { excludeNames } : {}) }
-          }), Math.max(0, tavilyLimit - reserve - tavilySearches), signal))
-        } catch (error) {
-          if (!(error instanceof Error) || error.message !== 'INCOMPLETE_RESULT') throw error
-          if (batch.length > 1) {
-            const midpoint = Math.ceil(batch.length / 2)
-            await search(batch.slice(0, midpoint), reserve)
-            await search(batch.slice(midpoint), reserve)
-          } else {
-            batch[0].match.status = 'failed'
-            checkpoint(batch)
-            skipped += 1
-          }
-          return
-        }
-        tavilySearches += result.tavilySearches
-        addNotices(result.notices)
-        signal.throwIfAborted()
+      if (!photoOnly) checkpoint(entries)
+      const fresh = entries.filter(entry => entry.match.status === 'pending' && (photoOnly || !entry.candidate.key || workingPlaces.some(place => place.guideKey === entry.candidate.key || place.id === entry.candidate.placeId)))
+      progress(photoOnly ? '正在補照片。' : '正在查找資料來源。')
+      for (let offset = 0; offset < fresh.length; offset += 6) {
+        const batch = fresh.slice(offset, offset + 6)
+        const { places: results } = await withQuota(() => researchTripPlaces(batch.map(({ candidate }) => {
+          const { name, address, findPhoto, findDescription, destination: area, kind, category } = candidate
+          return { name, address, findPhoto, findDescription, destination: area || destination, kind, category }
+        }), 0, signal, true))
         batch.forEach((entry, index) => {
-          const found = result.places.find(match => match.index === index)
-          entry.match = photoOnly
-            ? { ...entry.match, ...found, status: found?.imageUrl ? 'confirmed' : 'missing' }
-            : found ?? { ...entry.match, status: 'review' }
+          entry.match = results.find(result => result.index === index) ?? { ...entry.match, status: 'failed' }
         })
-        checkpoint(batch)
-        if (!photoOnly) await verify(batch.filter(entry => entry.match.evidenceToken),
-          result.notices.includes('GROQ_RATE_LIMITED') ? result.retryAfter : 0)
-        if (result.notices.some(code => ['TAVILY_HTTP_401', 'TAVILY_HTTP_403', 'TAVILY_HTTP_429', 'TAVILY_HTTP_432', 'TAVILY_HTTP_433'].includes(code))) {
-          throw new Error('TAVILY_STOPPED')
-        }
+        if (photoOnly) {
+          const found = new Map(batch.map(({ candidate, match }) => [candidate.placeId, match]))
+          updateDraft(workingDays, workingPlaces.map(place => {
+            const match = found.get(place.id)
+            const imageUrl = httpsLink(match?.imageUrl)
+            const photoCreditUrl = httpsLink(match?.photoCreditUrl)
+            return imageUrl && photoCreditUrl && match?.photoSource
+              ? { ...place, imageUrl, photoCreditUrl, photoSource: match.photoSource, guidePhotoStatus: 'confirmed' } : place
+          }))
+        } else checkpoint(batch)
+        progress()
       }
-
-      const scheduled = fresh.filter(entry => entry.candidate.kind !== 'recommendation')
-      const recommended = fresh.filter(entry => entry.candidate.kind === 'recommendation')
-      for (const [group, reserve] of [[scheduled, recommendationReserve], [recommended, 0]] as const) {
-        for (let offset = 0; offset < group.length; offset += 4) {
-          const processed = group === scheduled ? offset : scheduled.length + offset
-          setMessage(`已處理 ${processed} / ${fresh.length} 個待查項目，Tavily 已補搜 ${tavilySearches} 次…`)
-          await search(group.slice(offset, offset + 4), reserve)
+      const pending = entries.filter(entry => entry.match.evidenceToken)
+      while (pending.length) {
+        const batch = pending.splice(0, 10)
+        // Encoded evidence size is a conservative ceiling for article text and batch overhead.
+        while (batch.length > 1 && batch.reduce((sum, entry) => sum + entry.match.evidenceToken!.length, 0) > 21000) {
+          pending.unshift(batch.pop()!)
         }
+        let remaining = batch
+        for (let attempt = 0; remaining.length; attempt++) {
+          const sent = remaining
+          const result = await withQuota(() => verifyGuideSources(sent.map(entry => entry.match.evidenceToken!), signal))
+          sent.forEach((entry, index) => {
+            const match = result.places.find(place => place.index === index)
+            if (match) entry.match = match
+            else if (result.unavailable.includes(index)) entry.match = { ...entry.match, evidenceToken: undefined, status: 'failed' }
+          })
+          checkpoint(sent)
+          remaining = sent.filter(entry => entry.match.evidenceToken)
+          if (!remaining.length) break
+          if (result.notices.includes('GROQ_RATE_LIMITED')) {
+            if (attempt >= 3) throw new AiRateLimitError('PROVIDER_RATE_LIMITED', result.retryAfter)
+            await wait(result.retryAfter)
+          } else if (attempt >= 1) {
+            remaining.forEach(entry => { entry.match = { ...entry.match, status: 'review' } })
+            checkpoint(remaining)
+            break
+          }
+        }
+        progress()
       }
-      if (skipped) failure = `有 ${skipped} 筆回覆格式不完整，已保留待重試狀態。`
-
-    } catch (error) {
+      progress(capped ? '已達地點數量上限。請確認後儲存旅程。' : '請確認後儲存旅程。')
+    } catch {
       if (signal.aborted) {
-        if (signal.reason === 'itinerary-changed') setMessage('行程已更新，整理已暫停。可重試未完成項目。')
-        return
+        keepRunning = signal.reason instanceof DOMException
+        if (signal.reason === 'itinerary-changed') progress('行程已更新，請重新整理。')
+      } else {
+        progress(retry ? '整理暫停，可按繼續整理接著處理。' : '整理暫停，已保留草稿，可接著處理。')
       }
-      const code = error instanceof Error ? error.message : ''
-      failure = code === 'SITE_RATE_LIMITED' || code === 'PROVIDER_RATE_LIMITED'
-        ? '仍在等待額度，已保留可繼續核對的來源。'
-        : code === 'TAVILY_STOPPED' ? '本輪已停止補搜，未處理的項目可稍後重試。'
-        : '搜尋暫時中斷。稍後可重試未完成項目。'
     } finally {
+      if (!photoOnly && !keepRunning) running.set(false)
       request.current = null
       setBusy(false)
     }
-    if (signal.aborted) return
-    if (photoOnly) {
-      const photos = new Map(matches.filter(entry => entry.match.status !== 'pending').map(entry => [entry.candidate.placeId, entry.match]))
-      let added = 0
-      const updated = places.map(place => {
-        const photo = photos.get(place.id)
-        if (!photo || place.imageUrl) return place
-        const imageUrl = httpsLink(photo.imageUrl)
-        const photoCreditUrl = httpsLink(photo.photoCreditUrl)
-        if (!imageUrl || !photoCreditUrl || !photo.photoSource) return { ...place, guidePhotoStatus: photo.status || 'missing' }
-        added += 1
-        return { ...place, imageUrl, photoCreditUrl, photoSource: photo.photoSource, guidePhotoStatus: 'confirmed' as const }
-      })
-      if (photos.size) updateDraft(days, updated)
-      setMessage([`找到 ${added} 張可用照片。`, '本次使用 Tavily 補搜 0 次。', failure].filter(Boolean).join(' '))
-      return
-    }
-    checkpoint(matches.filter(entry => entry.match.status === 'pending'))
-    setMessage([
-      `已盤點 ${matches.length} 個項目到草稿。請確認後儲存旅程。`,
-      `本次使用 Tavily 補搜 ${tavilySearches} 次。`,
-      tavilySearches >= tavilyLimit ? '已達本次補搜上限，未處理的項目會保留。' : '',
-      capped ? '已達地點數量上限。' : '',
-      inventoryWarning,
-      ...notices,
-      failure,
-    ].filter(Boolean).join(' '))
   }
 
-  const importCandidates = collectGuideCandidates(days, places, true)
+  const importCandidates = collectGuideCandidates(days, places, true, localGuideTopics(days, destination))
   const candidateId = (candidate: Candidate) => candidate.placeId ?? candidate.stopIds[0] ?? candidate.key ?? ''
-  const targets = importCandidates.map(candidate => ({
+  const targets = importCandidates.filter(candidate => candidate.kind === 'recommendation' || !places.find(place => place.id === candidate.placeId)?.description).map(candidate => ({
     id: candidateId(candidate), name: candidate.name, address: candidate.address,
+    area: candidate.destination, kind: candidate.kind,
   }))
 
   return <div>
     {aiImportEnabled && <div className="actions">
       <button type="button" className="map planner-secondary" disabled={busy || !days.some(day => day.stops.length || day.title || day.notes)}
-        onClick={() => void run(false)}><Sparkles size={17} />{busy ? 'AI 正在整理…' : 'AI 一鍵整理旅程背景資料'}</button>
+        onClick={() => void run(false)}><Sparkles size={17} />{busy ? 'AI 正在整理…' : '整理旅程資料'}</button>
       {busy && <button type="button" className="map planner-secondary" onClick={() => {
-        request.current?.abort()
+        request.current?.abort('paused')
         setMessage('已暫停。已保留目前草稿中的結果，請儲存旅程。')
       }}>暫停整理</button>}
-      {places.some(place => place.guideStatus && place.guideStatus !== 'confirmed') &&
-        <button type="button" className="map planner-secondary" disabled={busy} onClick={() => void run(true)}>重試未完成項目</button>}
+      {places.some(place => ['pending', 'verifying'].includes(place.guideStatus || '')) &&
+        <button type="button" className="map planner-secondary" disabled={busy} onClick={() => void run(true)}>繼續整理</button>}
       {places.some(place => !place.imageUrl && !place.guidePendingSuggestion) &&
         <button type="button" className="map planner-secondary" disabled={busy} onClick={() => void run(true, true)}>只補照片</button>}
     </div>}

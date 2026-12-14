@@ -9,14 +9,14 @@ const schema = object({
     stops: list(object({ title: string, time: string, location: string, note: string })),
   })),
 })
-export function requestGroq(apiKey, system, content, maxTokens, jsonObject) {
+export function requestGroq(apiKey, system, content, maxTokens, jsonObject, model = 'qwen/qwen3.8-27b') {
   return fetch(groqUrl, {
     method: 'POST', signal: AbortSignal.timeout(35000),
     headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      model: 'qwen/qwen3.8-27b',
+      model,
       messages: [{ role: 'system', content: system }, { role: 'user', content }],
-      ...(jsonObject ? { reasoning_effort: 'none', response_format: { type: 'json_object' } }
+      ...(jsonObject ? { reasoning_effort: model.startsWith('openai/gpt-oss-') ? 'low' : 'none', response_format: { type: 'json_object' } }
         : { response_format: { type: 'json_schema', json_schema: { name: 'travel_itinerary', strict: true, schema } } }),
       max_completion_tokens: maxTokens,
     }),

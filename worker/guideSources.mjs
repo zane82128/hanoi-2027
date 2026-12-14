@@ -13,6 +13,9 @@ function guideQueries(name) {
   if (/^(?:河[內内]|hanoi|hà nội)$/iu.test(cleaned)) return [['en', 'Hanoi'], ['vi', 'Hà Nội']]
   if (/^(?:[寧宁]平|ninh binh|ninh bình)$/iu.test(cleaned)) return [['en', 'Ninh Binh Vietnam'], ['vi', 'Ninh Bình']]
   if (/^(?:下[龍龙][灣湾]|ha long bay|hạ long bay|vịnh hạ long)$/iu.test(cleaned)) return [['en', 'Ha Long Bay'], ['vi', 'Vịnh Hạ Long']]
+  if (/舞洞|hang múa|hang mua/iu.test(cleaned)) return [['vi', 'Hang Múa Ninh Bình'], ['en', 'Hang Mua Ninh Binh']]
+  if (/長安名勝群|tràng an/iu.test(cleaned)) return [['zh', '長安名勝群'], ['vi', 'Quần thể danh thắng Tràng An']]
+  if (/碧洞寺|bích động/iu.test(cleaned)) return [['zh', '碧洞寺'], ['vi', 'Chùa Bích Động']]
   const hasHan = /[\u3400-\u9fff]/u.test(cleaned)
   const localName = cleaned.replace(/[^\p{Script=Han}\s]/gu, ' ').replace(/\s+/g, ' ').trim()
   const latinName = cleaned.replace(/[\p{Script=Han}]+/gu, ' ').replace(/\s+/g, ' ').trim()
@@ -66,7 +69,8 @@ export async function guidePhoto(file) {
 }
 
 export async function commonsGuidePhoto(name) {
-  const term = guideQueries(name)[0]?.[1]?.replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim()
+  const queries = guideQueries(name)
+  const term = (queries.find(([language]) => language === 'vi') ?? queries[0])?.[1]?.replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim()
   if (!term || term.length < 4) return {}
   const url = new URL('https://commons.wikimedia.org/w/api.php')
   url.search = new URLSearchParams({

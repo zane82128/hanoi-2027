@@ -27,7 +27,7 @@ export function PlacesPanel({ places, selected, select, days, showStop, editing,
   places: TripPlace[]; selected: string; select: (id: string) => void; destination?: string
   days: TripDay[]; showStop: (dayId: string, stopId?: string) => void
   editing?: { add: () => void; change: (place: TripPlace) => void; remove: (place: TripPlace) => void; count: (id: string) => number
-    applyGuide: (days: TripDay[], places: TripPlace[]) => void; addRecommendation: (place: TripPlace, dayId: string) => void }
+    guideRun: { active: boolean; retryAt: number; set: (active: boolean, retryAt?: number) => void }; applyGuide: (days: TripDay[], places: TripPlace[]) => void; addRecommendation: (place: TripPlace, dayId: string) => void }
 }) {
   const place = places.find(entry => entry.id === selected)
   return <section className="panel trip-places" aria-labelledby="trip-guide-heading">
@@ -35,7 +35,7 @@ export function PlacesPanel({ places, selected, select, days, showStop, editing,
       <h2 id="trip-guide-heading">旅程背景資料</h2>
       {editing && <button type="button" className="button" onClick={editing.add} disabled={places.length >= maxTripPlaces}><Plus size={17} />新增地點</button>}
     </div>
-    {editing && <TripGuideResearch days={days} places={places} destination={destination} apply={editing.applyGuide} />}
+    {editing && <TripGuideResearch days={days} places={places} destination={destination} apply={editing.applyGuide} running={editing.guideRun} />}
     {!places.length && <p>{editing ? '新增景點或餐廳，或從每日行程連結已有的項目。' : '這趟旅程還沒有景點或餐廳介紹。'}</p>}
     {places.length > 0 && <GuideSections places={places} days={days} showStop={showStop}
       editPlace={editing ? id => {
@@ -84,10 +84,6 @@ interface GuideActions {
 function GuideSections({ places, ...actions }: GuideActions & { places: TripPlace[] }) {
   const visible = places.filter(place => !(place.guidePendingSuggestion && place.guideStatus === 'confirmed'))
   return <>
-    {actions.editPlace && <p className="trip-guide-progress">
-      已找到來源 {places.filter(place => place.guideStatus === 'confirmed' || (place.description && place.websiteUrl)).length} 筆
-      {' · '}未完成 {places.filter(place => place.guideStatus && place.guideStatus !== 'confirmed').length} 筆
-    </p>}
     {guideSections.map(({ kind, title }) => {
       const group = visible.filter(place => (place.guideKind || 'scheduled') === kind)
       return group.length ? <section key={kind} className="trip-guide-section"><h3>{title}</h3>
@@ -110,7 +106,7 @@ function GuideCard({ place, days, showStop, editPlace, addRecommendation }: Guid
   return <article id={`trip-guide-place-${place.id}`} className="trip-guide-card" tabIndex={-1}>
     {httpsLink(place.imageUrl) ? <PlacePhoto place={place} /> : <div className="trip-guide-photo-placeholder" aria-hidden="true"><Image size={23} /></div>}
     <div className="trip-guide-copy">
-      <span className="trip-guide-category">{place.guideKind === 'region' ? '旅遊地區' : recommendation ? '可考慮' : placeCategories[place.category]}</span>
+      <span className="trip-guide-category">{place.guideKind === 'region' ? '旅遊地區' : recommendation ? (place.guidePendingSuggestion ? '待選店家' : '附近推薦') : placeCategories[place.category]}</span>
       <h3>{place.name}</h3>
       {place.guideStatus && guideStatuses[place.guideStatus] && <p className="trip-guide-status">{guideStatuses[place.guideStatus]}</p>}
       {editPlace && !place.imageUrl && place.guidePhotoStatus === 'missing' && <p className="trip-guide-status">未找到可用照片</p>}

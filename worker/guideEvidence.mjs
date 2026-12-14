@@ -9,9 +9,9 @@ async function evidenceKey(secret) {
 
 export async function sealEvidence(entry, secret, uid) {
   const iv = crypto.getRandomValues(new Uint8Array(12))
-  const { name, address, destination, kind, excludeNames } = entry.candidate
-  const bound = { place: entry.place, candidate: { name, address, destination, kind, excludeNames },
-    results: entry.results.map(({ title, excerpt, url }) => ({ title, excerpt: excerpt.slice(0, 240), url })),
+  const { name, address, destination, kind, excludeNames, category, findPhoto, findDescription } = entry.candidate
+  const bound = { place: entry.place, candidate: { name, address, destination, kind, excludeNames, category, findPhoto, findDescription },
+    results: entry.results.map(({ title, excerpt, url, image }) => ({ title, excerpt: excerpt.slice(0, 240), url, image })),
     expires: Date.now() + lifetimeMs }
   const encrypted = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: encoder.encode(uid) },
     await evidenceKey(secret), encoder.encode(JSON.stringify(bound)))

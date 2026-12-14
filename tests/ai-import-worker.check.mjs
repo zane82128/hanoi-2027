@@ -109,14 +109,19 @@ test('itinerary import authenticates Google accounts, validates Groq output and 
       const content = JSON.parse(payload.messages[1].content)
       if (Array.isArray(content)) {
         if (content[0]?.index !== undefined) {
-          assert.equal(content.length, 1)
-          assert.equal(content[0].results.length, 1)
-          if (forceVerificationLimit) return new Response(null, { status: 429 })
-          result = content[0].kind === 'recommendation'
-            ? { places: [{ index: content[0].index, suggestions: [{ name: 'Egg Coffee Cafe', source: 0,
-              category: 'restaurant', address: 'Old Quarter', description: 'A cafe serving egg coffee.' },
-              { name: 'Phở 10 Lý Quốc Sư', source: 0, category: 'restaurant', address: 'Hanoi', description: 'Already planned.' }] }] }
-            : { places: [{ index: 1, source: 0, description: 'An independent restaurant in Hanoi.' }] }
+          if (content.length === 2) {
+            assert.deepEqual(content.map(item => item.index), [0, 1])
+            result = { places: content.map(({ index }) => ({ index, source: 0, description: 'Matched article.' })) }
+          } else {
+            assert.equal(content.length, 1)
+            assert.equal(content[0].results.length, 1)
+            if (forceVerificationLimit) return new Response(null, { status: 429 })
+            result = content[0].kind === 'recommendation'
+              ? { places: [{ index: content[0].index, suggestions: [{ name: 'Egg Coffee Cafe', source: 0,
+                category: 'restaurant', address: 'Old Quarter', description: 'A cafe serving egg coffee.' },
+                { name: 'Phở 10 Lý Quốc Sư', source: 0, category: 'restaurant', address: 'Hanoi', description: 'Already planned.' }] }] }
+              : { places: [{ index: 1, source: 0, description: 'An independent restaurant in Hanoi.' }] }
+          }
         } else {
           assert.equal(content.length, 2)
         }
@@ -276,5 +281,24 @@ test('itinerary import authenticates Google accounts, validates Groq output and 
   const anotherUser = await send(await token({ sub: 'another-user' }), JSON.stringify({ tokens: [evidence] }), origin, 'verify-guide-sources')
   assert.deepEqual((await anotherUser.json()).unavailable, [0])
   assert.equal(tavilyCalls, attempted)
+
+  const beforeCollection = calls
+  const beforeTavily = tavilyCalls
+  const collected = await send(signed, JSON.stringify({
+    collectOnly: true, tavilyAllowance: 0,
+    candidates: ['Hoan Kiem Lake', '河內大教堂'].map(name => ({
+      name, address: '', destination: 'Hanoi', category: 'attraction', findDescription: true,
+    })),
+  }), origin, 'research-trip-places')
+  assert.equal(collected.status, 200)
+  const staged = (await collected.json()).places
+  assert.equal(staged.length, 2)
+  assert.ok(staged.every(place => place.evidenceToken && place.status === 'verifying'))
+  assert.equal(calls, beforeCollection)
+  assert.equal(tavilyCalls, beforeTavily)
+  const combined = await send(signed, JSON.stringify({ tokens: staged.map(place => place.evidenceToken) }), origin, 'verify-guide-sources')
+  assert.equal(combined.status, 200)
+  assert.ok((await combined.json()).places.every(place => place.description === 'Matched article.'))
+  assert.equal(calls, beforeCollection + 1)
 
 })

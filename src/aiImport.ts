@@ -73,8 +73,8 @@ export async function inventoryGuideTopics(days: GuideDayContext[], destination:
   return topics
 }
 
-export async function researchTripPlaces(candidates: GuideCandidate[], tavilyAllowance: number, signal: AbortSignal) {
-  const response = await requestAI(endpoint && new URL('./research-trip-places', endpoint).href, JSON.stringify({ candidates, tavilyAllowance }), signal)
+export async function researchTripPlaces(candidates: GuideCandidate[], tavilyAllowance: number, signal: AbortSignal, collectOnly = false) {
+  const response = await requestAI(endpoint && new URL('./research-trip-places', endpoint).href, JSON.stringify({ candidates, tavilyAllowance, collectOnly }), signal)
   const { places } = await response.json() as { places: GuideMatch[] }
   const count = Number(response.headers.get('X-Tavily-Search-Count'))
   const tavilySearches = Number.isInteger(count) && count >= 0 && count <= candidates.length ? count : 0

@@ -22,6 +22,8 @@ const publicTerms = [
 ] as const
 
 const blocked = /(?:@|https?:\/\/|訂位代碼|護照|預訂編號|booking (?:code|reference)|passport|\d[\d -]{7,}\d)/iu
+const transfer = /(?:機場|航廈|\bairport\b|\bEVA\s+[A-Z]*\d+|搭機|登船、午餐|遊輪早餐|船上晚餐|飯店退房)/iu
+const optionalActivity = /^(?:午餐|晚餐|市區咖啡廳|河內美食|啤酒街或返回飯店)(?:[、，,（(]|$)/u
 const vague = /^(?:早餐|午餐|晚餐|自由行|自由活動|市區自由活動|休息|買東西|晚餐與自由活動)$/u
 const areaKey = (value: string) => publicTerms.find(([, pattern, kind]) => kind === 'region' && pattern.test(value))?.[0] ?? normalized(value)
 function topicKey(kind: GuideKind, name: string, area: string) {
@@ -36,7 +38,7 @@ function placeNameKey(name: string) {
 }
 
 function categoryHint(name: string): GuideCandidate['category'] {
-  if (/大教堂|寺廟|寺庙|教堂|博物館|博物馆|玉山祠|三十六古街|長安名勝群|舞洞|碧洞寺|還劍湖|夜市|cathedral|museum|pagoda/iu.test(name)) return 'attraction'
+  if (/大教堂|寺廟|寺庙|教堂|博物館|博物馆|玉山祠|三十六古街|長安名勝群|舞洞|碧洞寺|還劍湖|夜市|火車街|陶瓷村|西湖|鎮國寺|cathedral|museum|pagoda/iu.test(name)) return 'attraction'
   if (/餐廳|餐厅|餐館|restaurant|quán|nhà hàng|phở\s*\d+|bánh mì\s*\d+|bánh cuốn\s+bà|bún chả\s+[a-zà-ỹ]/iu.test(name)) return 'restaurant'
   return undefined
 }
@@ -57,7 +59,7 @@ function cleanName(title: string) {
 }
 
 function publicName(name: string) {
-  return Boolean(name && !blocked.test(name) && !logistics.test(name) && !vague.test(name))
+  return Boolean(name && !blocked.test(name) && !logistics.test(name) && !transfer.test(name) && !optionalActivity.test(name) && !vague.test(name))
 }
 
 export function guideDayContext(days: TripDay[]): GuideDayContext[] {
@@ -84,7 +86,7 @@ export function localGuideTopics(days: TripDay[], destination: string): GuideTop
 export function collectGuideCandidates(days: TripDay[], places: TripPlace[], retry = false, topics: GuideTopic[] = []) {
   const grouped = new Map<string, Candidate>()
   const isDone = (place?: TripPlace) => {
-    if (place?.guideStatus === 'review') return !retry
+    if (place?.guideStatus === 'review' && !place.guideEvidence) return !retry
     return Boolean(place && ((place.description && (place.researchSourceUrl || place.websiteUrl))
       || place.guideStatus === 'confirmed' || (!retry && place.guideStatus === 'missing')))
   }
@@ -110,12 +112,15 @@ export function collectGuideCandidates(days: TripDay[], places: TripPlace[], ret
     for (const stop of day.stops) {
       const place = places.find(entry => entry.id === stop.placeId)
       const name = cleanName(place?.name || stop.title)
+        .replace(/^(?:飯店入住[、，,]\s*)/u, '')
+        .replace(/[，,]\s*(?:搭船遊覽|登高欣賞山水).*$/u, '')
+        .replace(/[（(](?:建議|視[^）)]*|依[^）)]*|可選)[）)]$/u, '').trim()
       if (!publicName(name) || (!place && /^(?:蛋咖啡(?: cà phê trứng)?|咖啡|河粉|越南烤肉米[線线](?: bún chả)?|bún chả|phở|cà phê trứng|越南法[國国][麵面]包|bánh mì)$/iu.test(name)
         && !mapsLink(stop.location) && !mapsLink(stop.mapUrl))) continue
       const { address, mapUrl } = placeLocation(stop, place)
       const existing = place ?? places.find(entry => (mapUrl && mapsLink(entry.mapUrl) === mapUrl)
         || (placeNameKey(entry.name) === placeNameKey(name) && normalized(entry.address) === normalized(address)))
-      const hint = categoryHint(name)
+      const hint = categoryHint(name) || (place?.category === 'restaurant' ? 'restaurant' : undefined)
       const knownCategory = ['restaurant', 'attraction'].includes(existing?.category ?? '') ? existing?.category as GuideCandidate['category'] : undefined
       add({
         name, address: blocked.test(address) ? '' : address.trim().slice(0, 160), mapUrl,

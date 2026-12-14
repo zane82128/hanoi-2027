@@ -2,7 +2,7 @@ import { guidePhoto, guideResults } from './guideSources.mjs'
 import { requestGroq } from './groq.mjs'
 import { guideRetryDelay } from './guideEvidence.mjs'
 import {
-  batchGuideInput, batchGuideInstructions, candidatePhoto, guideInput, guideInstructions, inventoryInput,
+  batchGuideInput, batchGuideInstructions, candidatePhoto, collectBatchEvidence, guideInput, guideInstructions, inventoryInput,
   inventoryInstructions, parseModelJSON, resumeGuideEvidence, sourcedGuide, supplementBatch,
 } from './guideResearch.mjs'
 import { firebaseUser } from './firebaseAuth.mjs'
@@ -143,7 +143,7 @@ export default {
     try {
       const uid = await firebaseUser(request, env.FIREBASE_PROJECT)
       if (!uid) return reply(401, { error: 'LOGIN_REQUIRED' })
-      const text = await parseNotes(request, resuming ? 39000 : maxText)
+      const text = await parseNotes(request, resuming ? 80000 : batchResearch ? 10000 : maxText)
       const inventory = inventorying ? inventoryInput(text) : null
       if (inventorying && !inventory) return reply(400, { error: 'INVALID_INPUT' })
       const input = arranging ? placementInput(text) : null
@@ -153,7 +153,8 @@ export default {
       if (batchResearch && !batchRequest) return reply(400, { error: 'INVALID_INPUT' })
       if (!text || (arranging && !input) || (researching && !guide)) return reply(400, { error: 'INVALID_INPUT' })
       stage = 'rate-limit'
-      const limit = await env.IMPORT_RATE.limit({ key: uid })
+      const limiter = batchRequest?.collectOnly ? env.GUIDE_SEARCH_RATE ?? env.IMPORT_RATE : env.IMPORT_RATE
+      const limit = await limiter.limit({ key: uid })
       if (!limit.success) {
         if (batchResearch || inventorying) console.warn('guide request limited', JSON.stringify({ cause: 'SITE_RATE_LIMITED' }))
         headers.set('Retry-After', '60')
@@ -162,7 +163,7 @@ export default {
 
       if (resuming) {
         const payload = parseModelJSON(text)
-        if (!Array.isArray(payload?.tokens) || !payload.tokens.length || payload.tokens.length > 3
+        if (!Array.isArray(payload?.tokens) || !payload.tokens.length || payload.tokens.length > 10
           || payload.tokens.some(token => typeof token !== 'string' || token.length > 12500)) return reply(400, { error: 'INVALID_INPUT' })
         stage = 'groq'
         headers.set('X-Tavily-Search-Count', '0')
@@ -193,6 +194,10 @@ export default {
       stage = 'search'
       const results = guide ? await guideResults(guide) : []
       if (guide && !results.length) return reply(422, { error: 'NO_PLACE_SOURCE' })
+      if (batchRequest?.collectOnly) {
+        headers.set('X-Tavily-Search-Count', '0')
+        return reply(200, { places: await collectBatchEvidence(batch, env, uid, guideResults) })
+      }
       const batchResults = batch ? await Promise.all(batch.map(async candidate => ({
         ...candidate, results: candidate.kind === 'recommendation' ? [] : await guideResults(candidate, 2).catch(() => null),
       }))) : null

@@ -10,3 +10,8 @@ FIREBASE_PROJECT = "brohonaitrip"
 name = "IMPORT_RATE"
 namespace_id = "9272027"
 simple = { limit = 5, period = 60 }
+
+[[ratelimits]]
+name = "GUIDE_SEARCH_RATE"
+namespace_id = "9272028"
+simple = { limit = 12, period = 60 }
