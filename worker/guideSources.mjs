@@ -29,7 +29,7 @@ export async function guideResults({ name }, limit = 4) {
       gsrnamespace: '0', gsrlimit: String(limit), prop: 'extracts|pageimages', exintro: '1', explaintext: '1', exlimit: 'max', piprop: 'name', pilicense: 'free',
     }).toString()
     const response = await fetch(url, {
-      redirect: 'error', signal: AbortSignal.timeout(6500),
+      redirect: 'manual', signal: AbortSignal.timeout(6500),
       headers: { 'User-Agent': wikiAgent },
     })
     if (!response.ok) throw new Error('SEARCH_UNAVAILABLE')
@@ -50,7 +50,7 @@ export async function guidePhoto(file) {
     action: 'query', format: 'json', formatversion: '2', titles: 'File:' + file, prop: 'imageinfo',
     iiprop: 'url|extmetadata', iiurlwidth: '640', iiextmetadatafilter: 'Artist|LicenseShortName|Attribution',
   }).toString()
-  const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(5000), headers: { 'User-Agent': wikiAgent } })
+  const response = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(5000), headers: { 'User-Agent': wikiAgent } })
   if (!response.ok) return {}
   const image = (await response.json()).query?.pages?.[0]?.imageinfo?.[0]
   const license = image?.extmetadata?.LicenseShortName?.value
@@ -73,7 +73,7 @@ export async function commonsGuidePhoto(name) {
     action: 'query', format: 'json', formatversion: '2', list: 'search', srnamespace: '6', srlimit: '5', srsearch: `"${term}"`,
   }).toString()
   const response = await fetch(url, {
-    redirect: 'error', signal: AbortSignal.timeout(5000), headers: { 'User-Agent': wikiAgent },
+    redirect: 'manual', signal: AbortSignal.timeout(5000), headers: { 'User-Agent': wikiAgent },
   })
   if (!response.ok) return {}
   const data = await response.json()
@@ -89,7 +89,7 @@ export async function tavilyResults(candidate, apiKey) {
   const query = [candidate.name, candidate.address || candidate.destination,
     candidate.kind === 'recommendation' ? 'recommendations local venues' : ''].filter(Boolean).join(' ')
   const response = await fetch('https://api.tavily.com/search', {
-    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(6500),
+    method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(6500),
     headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
     body: JSON.stringify({ query, search_depth: 'basic', max_results: 3, chunks_per_source: 1, auto_parameters: false }),
   })

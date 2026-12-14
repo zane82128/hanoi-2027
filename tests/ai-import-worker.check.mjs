@@ -65,7 +65,7 @@ test('itinerary import authenticates Google accounts, validates Groq output and 
     if (new URL(url).hostname === 'api.tavily.com') {
       tavilyCalls++
       assert.equal(init.headers.Authorization, 'Bearer test-search')
-      assert.equal(init.redirect, 'error')
+      assert.equal(init.redirect, 'manual')
       const { query, ...options } = JSON.parse(init.body)
       assert.deepEqual(options, { search_depth: 'basic', max_results: 3, chunks_per_source: 1, auto_parameters: false })
       if (query === 'Egg coffee Hanoi recommendations local venues') return Response.json({ results: [
@@ -90,7 +90,7 @@ test('itinerary import authenticates Google accounts, validates Groq output and 
         return Response.json({ query: { pages: [{ pageid: 43, title: "St. Joseph's Cathedral, Hanoi", extract: 'A cathedral in Hanoi.' }] } })
       }
       if (url.searchParams.get('gsrsearch') !== 'Hoan Kiem Lake') return Response.json({})
-      assert.equal(init.redirect, 'error')
+      assert.equal(init.redirect, 'manual')
       return Response.json({ query: { pages: [{ pageid: 42, title: 'Hoan Kiem Lake', extract: 'A lake in Hanoi.', pageimage: 'Lake.jpg' }] } })
     }
     if (new URL(url).hostname === 'maps.app.goo.gl') {
