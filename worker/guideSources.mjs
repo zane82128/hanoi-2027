@@ -93,7 +93,7 @@ export async function tavilyResults(candidate, apiKey) {
     headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
     body: JSON.stringify({ query, search_depth: 'basic', max_results: 3, chunks_per_source: 1, auto_parameters: false }),
   })
-  if (!response.ok) throw new Error('SEARCH_UNAVAILABLE')
+  if (!response.ok) throw Object.assign(new Error('SEARCH_UNAVAILABLE'), { status: response.status })
   const { results } = await response.json()
   return (Array.isArray(results) ? results.slice(0, 3) : []).flatMap(result => {
     if (!result || typeof result.url !== 'string' || result.url.length > 2048

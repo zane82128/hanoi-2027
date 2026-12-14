@@ -77,7 +77,8 @@ export async function researchTripPlaces(candidates: GuideCandidate[], tavilyAll
   const { places } = await response.json() as { places: GuideMatch[] }
   const count = Number(response.headers.get('X-Tavily-Search-Count'))
   const tavilySearches = Number.isInteger(count) && count >= 0 && count <= candidates.length ? count : 0
-  return { places, tavilySearches }
+  const notices = (response.headers.get('X-Guide-Notices') ?? '').split(',').filter(Boolean)
+  return { places, tavilySearches, notices }
 }
 
 async function requestAI(url: string | undefined, text: string, signal: AbortSignal, onQuota?: (quota: TokenQuota) => void) {

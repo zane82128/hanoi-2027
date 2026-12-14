@@ -52,6 +52,7 @@ test('itinerary import authenticates Google accounts, validates Groq output and 
   let calls = 0
   let mapsCalls = 0
   let tavilyCalls = 0
+  let forceVerificationLimit = false
   const wikiQueries = new Set()
   let mapsLocation = 'https://www.google.com/maps/place/16+B%C3%A1nh+Cu%E1%BB%91n+B%C3%A0+Xu%C3%A2n,+D%E1%BB%91c+P.+Ho%C3%A8+Nhai,+Ba+%C4%90%C3%ACnh,+H%C3%A0+N%E1%BB%99i/data=!4m2'
   const mapsLink = 'https://maps.app.goo.gl/BJu4nAuTSCz4XfBf7'
@@ -110,6 +111,7 @@ test('itinerary import authenticates Google accounts, validates Groq output and 
         if (content[0]?.index !== undefined) {
           assert.equal(content.length, 1)
           assert.equal(content[0].results.length, 1)
+          if (forceVerificationLimit) return new Response(null, { status: 429 })
           result = content[0].kind === 'recommendation'
             ? { places: [{ index: content[0].index, suggestions: [{ name: 'Egg Coffee Cafe', source: 0,
               category: 'restaurant', address: 'Old Quarter', description: 'A cafe serving egg coffee.' }] }] }
@@ -251,5 +253,12 @@ test('itinerary import authenticates Google accounts, validates Groq output and 
   assert.deepEqual(researchedPlaces[1].suggestions, [{ name: 'Egg Coffee Cafe', category: 'restaurant',
     address: 'Old Quarter', description: 'A cafe serving egg coffee.', websiteUrl: 'https://cafe.example/menu' }])
   assert.equal(tavilyCalls, 2)
+  forceVerificationLimit = true
+  result = { places: [{ index: 0, name: 'Hoan Kiem Lake', category: 'attraction', source: 0, description: 'A lake in Hanoi.' }] }
+  const partial = await batchMixed(1)
+  assert.equal(partial.headers.get('X-Guide-Notices'), 'GROQ_RATE_LIMITED')
+  const partialPlaces = (await partial.json()).places
+  assert.equal(partialPlaces[0].websiteUrl, 'https://en.wikipedia.org/?curid=42')
+  assert.equal(partialPlaces[1].status, 'failed')
 
 })

@@ -5,6 +5,16 @@ import ExternalGuideImport from './ExternalGuideImport'
 import { httpsLink, type TripDay, type TripPlace } from './trips'
 import { collectGuideCandidates, guideDayContext, localGuideTopics, mergeGuideMatches, type Candidate } from './guideInventory'
 
+function searchNotice(code: string) {
+  if (code === 'GROQ_RATE_LIMITED') return 'Tavily 已找回候選來源，但 Groq 核對時達到用量上限。'
+  if (code === 'GROQ_INVALID_OUTPUT') return 'Groq 回傳的核對結果格式不完整。'
+  if (code === 'TAVILY_HTTP_401' || code === 'TAVILY_HTTP_403') return 'Tavily 拒絕了搜尋請求，請檢查金鑰或帳號權限。'
+  if (['TAVILY_HTTP_429', 'TAVILY_HTTP_432', 'TAVILY_HTTP_433'].includes(code)) return 'Tavily 目前達到搜尋用量上限。'
+  if (code.startsWith('TAVILY_')) return 'Tavily 搜尋服務暫時無法使用。'
+  if (code.startsWith('GROQ_')) return 'Tavily 已找回候選來源，但 Groq 暫時無法核對。'
+  return ''
+}
+
 export default function TripGuideResearch({ days, places, destination, apply }: {
   days: TripDay[]; places: TripPlace[]; destination: string; apply: (days: TripDay[], places: TripPlace[]) => void
 }) {
@@ -22,6 +32,7 @@ export default function TripGuideResearch({ days, places, destination, apply }: 
     let inventoryWarning = ''
     const tavilyLimit = photoOnly ? 0 : 10
     let tavilySearches = 0
+    const notices = new Set<string>()
     let matches: { candidate: Candidate; match: GuideMatch }[] = []
     try {
       const topics = retry || photoOnly ? [] : localGuideTopics(days, destination)
@@ -66,6 +77,10 @@ export default function TripGuideResearch({ days, places, destination, apply }: 
           const result = await researchTripPlaces(batch.map(({ name, address, findPhoto, findDescription, destination: area, kind, category }) =>
             ({ name, address, findPhoto, findDescription, destination: area || destination, kind, category })), tavilyLimit - tavilySearches, controller.signal)
           tavilySearches += result.tavilySearches
+          for (const code of result.notices) {
+            const notice = searchNotice(code)
+            if (notice) notices.add(notice)
+          }
           if (controller.signal.aborted) return
           batch.forEach((candidate, index) => {
             const found = result.places.find(match => match.index === index)
@@ -76,10 +91,16 @@ export default function TripGuideResearch({ days, places, destination, apply }: 
               matches[offset + index].match = found ?? { ...pendingFor(candidate), status: 'review' }
             }
           })
+          if (result.notices.some(code => code === 'GROQ_RATE_LIMITED'
+            || ['TAVILY_HTTP_401', 'TAVILY_HTTP_403', 'TAVILY_HTTP_429', 'TAVILY_HTTP_432', 'TAVILY_HTTP_433'].includes(code))) {
+            failure = '本輪已停止補搜，未處理的項目可稍後重試。'
+            break
+          }
         } catch (error) {
           if (controller.signal.aborted) return
-          failure = error instanceof Error && ['SITE_RATE_LIMITED', 'PROVIDER_RATE_LIMITED'].includes(error.message)
-            ? '已達 AI 用量上限。稍後可重試未完成項目。'
+          const code = error instanceof Error ? error.message : ''
+          failure = code === 'SITE_RATE_LIMITED' ? '已達網站每分鐘請求上限。稍後可重試未完成項目。'
+            : code === 'PROVIDER_RATE_LIMITED' ? '已達 Groq 用量上限。稍後可重試未完成項目。'
             : '搜尋暫時中斷。稍後可重試未完成項目。'
           batch.forEach((_, index) => { matches[offset + index].match.status = 'failed' })
           break
@@ -116,6 +137,7 @@ export default function TripGuideResearch({ days, places, destination, apply }: 
       tavilySearches >= tavilyLimit ? '已達本次補搜上限，未處理的項目會保留。' : '',
       result.capped ? '已達地點數量上限。' : '',
       inventoryWarning,
+      ...notices,
       failure,
     ].filter(Boolean).join(' '))
   }

@@ -123,7 +123,7 @@ export default {
       'Access-Control-Allow-Origin': origin,
       'Access-Control-Allow-Methods': 'POST, OPTIONS',
       'Access-Control-Allow-Headers': 'Authorization, Content-Type',
-      'Access-Control-Expose-Headers': 'X-AI-Token-Limit, X-AI-Token-Remaining, X-Tavily-Search-Count',
+      'Access-Control-Expose-Headers': 'X-AI-Token-Limit, X-AI-Token-Remaining, X-Tavily-Search-Count, X-Guide-Notices',
     } : {}
     const headers = new Headers({ ...cors, 'Cache-Control': 'no-store', Vary: 'Origin' })
     const reply = (status, body) => Response.json(body, { status, headers })
@@ -152,12 +152,18 @@ export default {
       if (!text || (arranging && !input) || (researching && !guide)) return reply(400, { error: 'INVALID_INPUT' })
       stage = 'rate-limit'
       const limit = await env.IMPORT_RATE.limit({ key: uid })
-      if (!limit.success) return reply(429, { error: 'SITE_RATE_LIMITED' })
+      if (!limit.success) {
+        if (batchResearch || inventorying) console.warn('guide request limited', JSON.stringify({ cause: 'SITE_RATE_LIMITED' }))
+        return reply(429, { error: 'SITE_RATE_LIMITED' })
+      }
 
       if (inventory) {
         stage = 'groq'
         const response = await requestGroq(env.GROQ_API_KEY, inventoryInstructions, JSON.stringify(inventory), 1800, true)
-        if (response.status === 429) return reply(429, { error: 'PROVIDER_RATE_LIMITED' })
+        if (response.status === 429) {
+          if (batchResearch || inventorying) console.warn('guide request limited', JSON.stringify({ cause: 'GROQ_RATE_LIMITED' }))
+          return reply(429, { error: 'PROVIDER_RATE_LIMITED' })
+        }
         if (!response.ok) return reply(502, { error: 'AI_UNAVAILABLE' })
         const result = (await response.json()).choices?.[0]
         if (result?.finish_reason !== 'stop') return reply(422, { error: 'INCOMPLETE_RESULT' })
@@ -189,7 +195,10 @@ export default {
         headers.set('X-AI-Token-Limit', tokenLimit)
         headers.set('X-AI-Token-Remaining', tokenRemaining)
       }
-      if (response.status === 429) return reply(429, { error: 'PROVIDER_RATE_LIMITED' })
+      if (response.status === 429) {
+          if (batchResearch || inventorying) console.warn('guide request limited', JSON.stringify({ cause: 'GROQ_RATE_LIMITED' }))
+          return reply(429, { error: 'PROVIDER_RATE_LIMITED' })
+        }
       if (!response.ok) {
         const payload = await response.json().catch(() => null)
         const code = payload?.error?.code

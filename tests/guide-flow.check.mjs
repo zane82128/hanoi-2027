@@ -72,7 +72,7 @@ try {
     })}})
   })
   await page.getByRole('button',{name:'AI 一鍵整理旅程背景資料',exact:true}).click()
-  await page.getByText(/已達 AI 用量上限/).waitFor()
+  await page.getByText(/已達 Groq 用量上限/).waitFor()
   await page.getByRole('heading',{name:/河內大教堂/}).waitFor()
   await page.getByRole('heading',{name:'寧平',exact:true}).waitFor()
   await page.getByRole('heading',{name:'下龍灣',exact:true}).waitFor()
