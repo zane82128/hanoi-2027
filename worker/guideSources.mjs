@@ -46,12 +46,26 @@ export async function guideResults({ name }, limit = 4) {
   return results.flatMap(result => result.status === 'fulfilled' ? result.value : [])
 }
 
+export async function guideArticleImage(source) {
+  const match = /^https:\/\/([a-z]{2,3})\.wikipedia\.org\/\?curid=([1-9]\d{0,11})$/.exec(source || '')
+  if (!match) return undefined
+  const [, language, pageId] = match
+  const url = new URL(`https://${language}.wikipedia.org/w/api.php`)
+  url.search = new URLSearchParams({
+    action: 'query', format: 'json', formatversion: '2', pageids: pageId,
+    prop: 'pageimages', piprop: 'name', pilicense: 'free',
+  }).toString()
+  const response = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(5000), headers: { 'User-Agent': wikiAgent } })
+  if (!response.ok) return undefined
+  return (await response.json()).query?.pages?.[0]?.pageimage
+}
+
 export async function guidePhoto(file) {
   if (typeof file !== 'string' || !/\.(jpe?g|png|webp)$/i.test(file) || file.length > 250) return {}
   const url = new URL('https://commons.wikimedia.org/w/api.php')
   url.search = new URLSearchParams({
     action: 'query', format: 'json', formatversion: '2', titles: 'File:' + file, prop: 'imageinfo',
-    iiprop: 'url|extmetadata', iiurlwidth: '640', iiextmetadatafilter: 'Artist|LicenseShortName|Attribution',
+    iiprop: 'url|extmetadata', iiurlwidth: '500', iiextmetadatafilter: 'Artist|LicenseShortName|Attribution',
   }).toString()
   const response = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(5000), headers: { 'User-Agent': wikiAgent } })
   if (!response.ok) return {}

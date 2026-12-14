@@ -11,6 +11,30 @@ export function PlacePhoto({ place }: { place: TripPlace }) {
   return src ? <Photo key={src} src={src} place={place} /> : null
 }
 
+const guidePhotoExamples: [RegExp, string, string][] = [
+  [/^(?:河[內内]|hanoi|hà nội)$/iu, 'old-quarter', '河內老城區'],
+  [/^(?:[寧宁]平|ninh bình|ninh binh)$/iu, 'trang-an', '寧平長安名勝群'],
+  [/^(?:下[龍龙][灣湾]|(?:ha long|hạ long) bay|vịnh hạ long)$/iu, 'ha-long', '下龍灣'],
+  [/^(?:漫遊)?(?:三十六古街|河內老城區|hanoi old quarter)$/iu, 'old-quarter', '河內老城區'],
+  [/^還劍湖(?:、玉山祠)?$/u, 'hoan-kiem', '還劍湖'],
+  [/^河內火車街(?:\s+Trần Phú)?$/iu, 'train-street', '河內火車街'],
+  [/^長安名勝群(?:\s+Tràng An)?$/iu, 'trang-an', '長安名勝群'],
+  [/^舞洞(?:\s+Hang Múa)?$/iu, 'hang-mua', '舞洞'],
+  [/^八場陶瓷村(?:\s+Bát Tràng)?$/iu, 'bat-trang', '八場陶瓷村'],
+  [/^西湖(?:\s+Hồ Tây)?(?:、鎮國寺(?:\s+Trấn Quốc)?)?$/iu, 'west-lake', '河內西湖'],
+]
+
+function GuideCardPhoto({ place }: { place: TripPlace }) {
+  if (httpsLink(place.imageUrl)) return <PlacePhoto place={place} />
+  const example = place.category !== 'restaurant' && guidePhotoExamples.find(([pattern]) => pattern.test(place.name.trim()))
+  if (!example) return <div className="trip-guide-photo-placeholder" aria-hidden="true"><Image size={23} /></div>
+  const [, slug, subject] = example
+  return <figure className="trip-place-photo">
+    <img src={`${import.meta.env.BASE_URL}images/${slug}.webp`} alt={subject} loading="lazy" decoding="async" />
+    <figcaption>{subject} · <a href={`${import.meta.env.BASE_URL}image-credits.html`} target="_blank" rel="noreferrer">攝影來源與授權</a></figcaption>
+  </figure>
+}
+
 function Photo({ src, place }: { src: string; place: TripPlace }) {
   const [failed, setFailed] = useState(false)
   if (failed) return <span className="trip-place-photo-missing">照片無法載入</span>
@@ -104,7 +128,7 @@ function GuideCard({ place, days, showStop, editPlace, addRecommendation }: Guid
   const target = eligible.find(day => day.id === preferredDay) ?? eligible[0]
   const regionDays = (place.guideKind === 'region' || (!linkedStops.length && !recommendation)) ? days.filter(day => place.guideDayIds?.includes(day.id)) : []
   return <article id={`trip-guide-place-${place.id}`} className="trip-guide-card" tabIndex={-1}>
-    {httpsLink(place.imageUrl) ? <PlacePhoto place={place} /> : <div className="trip-guide-photo-placeholder" aria-hidden="true"><Image size={23} /></div>}
+    <GuideCardPhoto place={place} />
     <div className="trip-guide-copy">
       <span className="trip-guide-category">{place.guideKind === 'region' ? '旅遊地區' : recommendation ? (place.guidePendingSuggestion ? '待選店家' : '附近推薦') : placeCategories[place.category]}</span>
       <h3>{place.name}</h3>

@@ -56,7 +56,7 @@ export async function researchPlace(name: string, address: string, findPhoto: bo
   return response.json() as Promise<{ description: string; websiteUrl: string; imageUrl?: string; photoSource?: string; photoCreditUrl?: string }>
 }
 
-export interface GuideCandidate { name: string; address: string; findPhoto: boolean; destination?: string; findDescription?: boolean; excludeNames?: string[]; kind?: 'region' | 'scheduled' | 'recommendation'; category?: 'restaurant' | 'attraction' }
+export interface GuideCandidate { name: string; address: string; findPhoto: boolean; photoArticle?: string; destination?: string; findDescription?: boolean; excludeNames?: string[]; kind?: 'region' | 'scheduled' | 'recommendation'; category?: 'restaurant' | 'attraction' }
 export interface GuideMatch {
   index: number; name: string; status?: 'pending' | 'verifying' | 'confirmed' | 'review' | 'missing' | 'failed'; category: 'restaurant' | 'attraction' | 'other'
   evidenceToken?: string

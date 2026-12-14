@@ -85,6 +85,7 @@ test('itinerary import authenticates Google accounts, validates Groq output and 
       }] }] } })
     }
     if (new URL(url).hostname.endsWith('.wikipedia.org')) {
+      if (url.searchParams.get('pageids') === '42') return Response.json({ query: { pages: [{ pageimage: 'Lake.jpg' }] } })
       wikiQueries.add(url.searchParams.get('gsrsearch'))
       if (url.searchParams.get('gsrsearch') === 'St Joseph Cathedral Hanoi') {
         return Response.json({ query: { pages: [{ pageid: 43, title: "St. Joseph's Cathedral, Hanoi", extract: 'A cathedral in Hanoi.' }] } })
@@ -299,6 +300,15 @@ test('itinerary import authenticates Google accounts, validates Groq output and 
   const combined = await send(signed, JSON.stringify({ tokens: staged.map(place => place.evidenceToken) }), origin, 'verify-guide-sources')
   assert.equal(combined.status, 200)
   assert.ok((await combined.json()).places.every(place => place.description === 'Matched article.'))
+  assert.equal(calls, beforeCollection + 1)
+
+  const photoOnly = await send(signed, JSON.stringify({
+    collectOnly: true, tavilyAllowance: 0,
+    candidates: [{ name: 'Hoan Kiem Lake', address: '', findPhoto: true, findDescription: false,
+      photoArticle: 'https://en.wikipedia.org/?curid=42' }],
+  }), origin, 'research-trip-places')
+  assert.equal(photoOnly.status, 200)
+  assert.equal((await photoOnly.json()).places[0].imageUrl, 'https://upload.wikimedia.org/lake.jpg')
   assert.equal(calls, beforeCollection + 1)
 
 })

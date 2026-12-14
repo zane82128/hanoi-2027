@@ -98,7 +98,7 @@ export default function TripGuideResearch({ days, places, destination, apply, ru
           .map((place): Candidate => ({
             name: place.name, address: place.address, destination: place.guideArea || destination, placeId: place.id,
             mapUrl: place.mapUrl, stopIds: [], kind: place.guideKind === 'region' ? 'region' : 'scheduled',
-            findPhoto: true, findDescription: false, category: place.category === 'restaurant' ? 'restaurant' : 'attraction',
+            findPhoto: true, findDescription: false, photoArticle: place.researchSourceUrl || place.websiteUrl, category: place.category === 'restaurant' ? 'restaurant' : 'attraction',
           }))
         : collectGuideCandidates(days, places, false, topics)
 
@@ -113,8 +113,8 @@ export default function TripGuideResearch({ days, places, destination, apply, ru
       for (let offset = 0; offset < fresh.length; offset += 6) {
         const batch = fresh.slice(offset, offset + 6)
         const { places: results } = await withQuota(() => researchTripPlaces(batch.map(({ candidate }) => {
-          const { name, address, findPhoto, findDescription, destination: area, kind, category } = candidate
-          return { name, address, findPhoto, findDescription, destination: area || destination, kind, category }
+          const { name, address, findPhoto, findDescription, photoArticle, destination: area, kind, category } = candidate
+          return { name, address, findPhoto, findDescription, photoArticle, destination: area || destination, kind, category }
         }), 0, signal, true))
         batch.forEach((entry, index) => {
           entry.match = results.find(result => result.index === index) ?? { ...entry.match, status: 'failed' }
@@ -126,7 +126,7 @@ export default function TripGuideResearch({ days, places, destination, apply, ru
             const imageUrl = httpsLink(match?.imageUrl)
             const photoCreditUrl = httpsLink(match?.photoCreditUrl)
             return imageUrl && photoCreditUrl && match?.photoSource
-              ? { ...place, imageUrl, photoCreditUrl, photoSource: match.photoSource, guidePhotoStatus: 'confirmed' } : place
+              ? { ...place, imageUrl, photoCreditUrl, photoSource: match.photoSource, guidePhotoStatus: 'confirmed' } : match ? { ...place, guidePhotoStatus: 'missing' } : place
           }))
         } else checkpoint(batch)
         progress()

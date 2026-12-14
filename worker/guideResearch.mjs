@@ -1,7 +1,7 @@
 import { venueNameKey } from '../src/guideNames.ts'
 import { requestGroq } from './groq.mjs'
 import { guideRetryDelay, openEvidence, sealEvidence } from './guideEvidence.mjs'
-import { commonsGuidePhoto, guidePhoto, tavilyResults } from './guideSources.mjs'
+import { commonsGuidePhoto, guideArticleImage, guidePhoto, tavilyResults } from './guideSources.mjs'
 
 export const guideInstructions = [
   'Identify the exact restaurant or attraction using its name and location and the supplied search results.',
@@ -36,8 +36,13 @@ export async function collectBatchEvidence(candidates, env, uid, lookup) {
     const place = { index, name: candidate.name,
       category: candidate.category || (candidate.kind === 'region' ? 'attraction' : candidate.kind === 'recommendation' ? 'restaurant' : 'other') }
     if (candidate.kind === 'recommendation') return { ...place, status: 'review' }
+    if (!candidate.findDescription) {
+      const image = await guideArticleImage(candidate.photoArticle).catch(() => undefined)
+      const photo = await candidatePhoto(candidate, image)
+      return { ...place, ...photo, status: photo.imageUrl ? 'confirmed' : 'missing' }
+    }
     const results = await lookup(candidate, 2).catch(() => null)
-    if (!candidate.findDescription || !results?.length) {
+    if (!results?.length) {
       const photo = await candidatePhoto(candidate)
       return { ...place, ...photo, status: results === null ? 'failed' : 'missing' }
     }
@@ -153,9 +158,10 @@ export async function resumeGuideEvidence(tokens, env, headers, uid) {
 
 export function guideInput(text) {
   try {
-    const { name, address, findPhoto, destination, findDescription, kind, category, excludeNames } = JSON.parse(text)
+    const { name, address, findPhoto, destination, findDescription, kind, category, excludeNames, photoArticle } = JSON.parse(text)
     if (typeof name !== 'string' || !name.trim() || name.length > 120 || typeof address !== 'string' || address.length > 160) return null
     return { name: name.trim(), address: address.trim(), findPhoto: findPhoto === true,
+      photoArticle: typeof photoArticle === 'string' ? photoArticle.slice(0, 120) : '',
       destination: typeof destination === 'string' ? destination.trim().slice(0, 100) : '', findDescription: findDescription !== false,
       kind: ['region', 'recommendation'].includes(kind) ? kind : 'scheduled',
       category: ['restaurant', 'attraction'].includes(category) ? category : '',
