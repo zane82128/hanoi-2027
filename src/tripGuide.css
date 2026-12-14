@@ -43,11 +43,21 @@
 .trip-guide-card:has(.trip-guide-open:hover) { border-color:var(--green); }
 .trip-guide-open:hover span { text-decoration:underline; }
 .trip-guide-open:focus-visible::before { outline:2px solid var(--green); outline-offset:-3px; }
-.trip-guide-dialog { width:min(calc(100% - 1.5rem), 42rem); max-height:90dvh; padding:0; overflow:auto; border:1px solid var(--line); border-radius:.75rem; background:var(--paper); color:inherit; }
+.trip-guide-dialog { position:fixed; inset:0; margin:auto; width:min(calc(100% - 1.5rem), 48rem); max-height:calc(100dvh - 1.5rem); padding:0; overflow:auto; border:1px solid var(--line); border-radius:.75rem; background:var(--paper); color:inherit; }
 .trip-guide-dialog::backdrop { background:rgb(18 38 32 / 64%); }
 .trip-guide-dialog-header { position:sticky; top:0; z-index:1; display:flex; align-items:flex-start; justify-content:space-between; gap:1rem; padding:.8rem 1rem; border-bottom:1px solid var(--line); background:var(--paper); }
 .trip-guide-dialog-header h2 { margin:.15rem 0; overflow-wrap:anywhere; }
 .trip-guide-dialog-header button { flex-shrink:0; }
 .trip-guide-dialog-body { padding:1rem; overflow-wrap:anywhere; }
-.trip-guide-dialog .trip-place-photo img { aspect-ratio:16/9; }
+.trip-guide-dialog .trip-place-photo img { aspect-ratio: 16/9; max-height:min(39dvh, 22rem); }
+.trip-guide-dialog-header h2 { font-size:clamp(1.5rem, 4vw, 2.1rem); }
+.trip-guide-overview { margin-top:1rem; }
+.trip-guide-overview .trip-guide-description { font-size:1rem; line-height:1.7; }
+.trip-guide-visit { margin-top:1.1rem; padding-top:.9rem; border-top:1px solid var(--line); }
+.trip-guide-visit h3 { display:flex; align-items:center; gap:.45rem; margin:0 0 .55rem; font-size:1.06rem; }
+.trip-guide-visit-list { list-style:none; margin:0; padding:0; }
+.trip-guide-visit-list button { width:100%; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.4rem 1rem; min-height:44px; padding:.55rem .65rem; text-align:left; border:0; border-bottom:1px solid var(--line); background:transparent; color:var(--green); cursor:pointer; }
+.trip-guide-visit-list button:hover { background:var(--soft-green, #e8eee9); }
+.trip-guide-visit-list button span:last-child { display:inline-flex; align-items:center; gap:.25rem; font-size:.85rem; }
+.trip-guide-visit .trip-guide-schedule { border-top:0; padding-top:0; }
 @media print { .trip-guide-open,.trip-guide-dialog { display:none; } }

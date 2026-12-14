@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowUpRight, ChevronRight, Image, MapPin, Plus, Sparkles, Trash2, X } from 'lucide-react'
+import { ArrowUpRight, CalendarDays, ChevronRight, Image, MapPin, Plus, Sparkles, Trash2, X } from 'lucide-react'
 import { aiImportEnabled, researchPlace } from './aiImport'
 import { MapLink } from './components'
 import TripGuideResearch from './TripGuideResearch'
@@ -166,6 +166,8 @@ function GuideDetails({ place, category, days, showStop, editPlace, addRecommend
   const [preferredDay, setPreferredDay] = useState(place.guideDayIds?.[0] ?? '')
   const target = eligible.find(day => day.id === preferredDay) ?? eligible[0]
   const regionDays = (place.guideKind === 'region' || (!linkedStops.length && !recommendation)) ? days.filter(day => place.guideDayIds?.includes(day.id)) : []
+  const areaStops = place.guideKind === 'region' ? regionDays.flatMap(day =>
+    day.stops.filter(stop => stop.placeId && stop.placeId !== place.id).map(stop => ({ day, stop }))) : []
   return <dialog ref={dialog} className="trip-guide-dialog" aria-labelledby={`trip-guide-title-${place.id}`}
     onClose={() => { if (!dialog.current?.open) onClose() }}>
     <div className="trip-guide-dialog-header">
@@ -179,7 +181,8 @@ function GuideDetails({ place, category, days, showStop, editPlace, addRecommend
     </div>
     <div className="trip-guide-dialog-body">
       <GuideCardPhoto place={place} />
-      {place.guideStatus && guideStatuses[place.guideStatus] && <p className="trip-guide-status">{guideStatuses[place.guideStatus]}</p>}
+      <section className="trip-guide-overview" aria-label="地點介紹">
+      {editPlace && place.guideStatus && guideStatuses[place.guideStatus] && <p className="trip-guide-status">{guideStatuses[place.guideStatus]}</p>}
       {editPlace && !place.imageUrl && place.guidePhotoStatus === 'missing' && <p className="trip-guide-status">未找到可用照片</p>}
       {editPlace && !place.imageUrl && place.guidePhotoStatus === 'failed' && <p className="trip-guide-status">照片搜尋失敗，可以重試</p>}
       {recommendation && place.guideTarget && !place.guidePendingSuggestion && <p>推薦給想體驗「{place.guideTarget}」的旅伴。</p>}
@@ -192,6 +195,16 @@ function GuideDetails({ place, category, days, showStop, editPlace, addRecommend
         {website && <a className="map" href={website} target="_blank" rel="noreferrer">相關網站 <ArrowUpRight size={15} /></a>}
         {editPlace && <button type="button" className="map planner-secondary" onClick={() => go(() => editPlace(place.id))}>編輯地點</button>}
       </div>
+      </section>
+      {(regionDays.length > 0 || linkedStops.length > 0) && <section className="trip-guide-visit">
+        <h3><CalendarDays size={19} aria-hidden="true" /> 旅程安排</h3>
+        {areaStops.length > 0 && <ul className="trip-guide-visit-list">{areaStops.map(({ day, stop }) =>
+          <li key={stop.id}>
+            <button type="button" onClick={() => go(() => showStop(day.id, stop.id))}>
+              <span>{stop.title}</span>
+              <span>Day {days.indexOf(day) + 1}{stop.time && ` · ${stop.time}`} <ChevronRight size={16} aria-hidden="true" /></span>
+            </button>
+          </li>)}</ul>}
       <div className="actions trip-guide-schedule">
         {regionDays.map(day => <button key={day.id} className="map planner-secondary" type="button" onClick={() => go(() => showStop(day.id))}>
           Day {days.indexOf(day) + 1} 行程
@@ -199,9 +212,10 @@ function GuideDetails({ place, category, days, showStop, editPlace, addRecommend
         {linkedStops.map(({ day, index, stop }) =>
           <button key={stop.id} className="map planner-secondary" type="button" onClick={() => go(() => showStop(day.id, stop.id))}
             aria-label={`前往 Day ${index + 1} ${stop.time} ${stop.title}`}>
-            Day {index + 1}{stop.time && ` · ${stop.time}`}
+            Day {index + 1}{stop.time && ` · ${stop.time}`} · {stop.title}
           </button>)}
       </div>
+      </section>}
       {recommendation && !place.guidePendingSuggestion && addRecommendation && target && !linkedStops.length && <div className="actions trip-guide-schedule">
         <label>排入日期 <select value={target.id} onChange={event => setPreferredDay(event.target.value)}>
           {eligible.map(day => <option key={day.id} value={day.id}>Day {days.indexOf(day) + 1}{day.title ? ` · ${day.title}` : ''}</option>)}

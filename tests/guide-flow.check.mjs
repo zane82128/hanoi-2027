@@ -114,6 +114,14 @@ try {
   const detail = guest.getByRole('dialog', { name: '寧平' })
   await detail.getByRole('link', { name: 'Google Maps' }).waitFor()
   await detail.getByAltText('寧平長安名勝群').waitFor()
+  await detail.getByRole('heading', { name: '旅程安排' }).waitFor()
+  for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+    await guest.setViewportSize(viewport)
+    const bounds = await detail.boundingBox()
+    assert.ok(Math.abs(bounds.x - (viewport.width - bounds.width) / 2) < 2)
+    assert.ok(Math.abs(bounds.y - (viewport.height - bounds.height) / 2) < 2)
+  }
+  await guest.setViewportSize({ width: 390, height: 844 })
   await guest.keyboard.press('Escape')
   await detail.waitFor({ state: 'hidden' })
   assert.equal(await openRegion.evaluate(element => document.activeElement === element), true)
