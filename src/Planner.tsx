@@ -167,8 +167,8 @@ function TripWorkspace({ trip, isOwner, uid, editMode, canEdit, onDirty }: { tri
     change({ places: shown.places.map(place => {
       if (place.id !== next.id) return place
       const changedIdentity = place.name.trim() !== next.name.trim() || place.address.trim() !== next.address.trim()
-      return changedIdentity && (place.guideStatus === 'confirmed' || place.researchSourceUrl)
-        ? { ...next, guideStatus: 'review', researchSourceUrl: '' } : next
+      return changedIdentity && (place.guideStatus === 'confirmed' || place.researchSourceUrl || place.guideEvidence)
+        ? { ...next, guideStatus: 'review', researchSourceUrl: '', guideEvidence: '' } : next
     }) })
   }
   function placeUses(id: string) {

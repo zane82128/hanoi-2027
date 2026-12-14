@@ -56,9 +56,10 @@ export async function researchPlace(name: string, address: string, findPhoto: bo
   return response.json() as Promise<{ description: string; websiteUrl: string; imageUrl?: string; photoSource?: string; photoCreditUrl?: string }>
 }
 
-export interface GuideCandidate { name: string; address: string; findPhoto: boolean; destination?: string; findDescription?: boolean; kind?: 'region' | 'scheduled' | 'recommendation'; category?: 'restaurant' | 'attraction' }
+export interface GuideCandidate { name: string; address: string; findPhoto: boolean; destination?: string; findDescription?: boolean; excludeNames?: string[]; kind?: 'region' | 'scheduled' | 'recommendation'; category?: 'restaurant' | 'attraction' }
 export interface GuideMatch {
-  index: number; name: string; status?: 'pending' | 'confirmed' | 'review' | 'missing' | 'failed'; category: 'restaurant' | 'attraction'
+  index: number; name: string; status?: 'pending' | 'verifying' | 'confirmed' | 'review' | 'missing' | 'failed'; category: 'restaurant' | 'attraction' | 'other'
+  evidenceToken?: string
   description?: string; websiteUrl?: string; imageUrl?: string; photoCreditUrl?: string; photoSource?: string; address?: string
   suggestions?: { name: string; category: 'restaurant' | 'attraction'; description: string; websiteUrl: string; address: string }[]
 }
@@ -78,7 +79,23 @@ export async function researchTripPlaces(candidates: GuideCandidate[], tavilyAll
   const count = Number(response.headers.get('X-Tavily-Search-Count'))
   const tavilySearches = Number.isInteger(count) && count >= 0 && count <= candidates.length ? count : 0
   const notices = (response.headers.get('X-Guide-Notices') ?? '').split(',').filter(Boolean)
-  return { places, tavilySearches, notices }
+  return { places, tavilySearches, notices, retryAfter: retrySeconds(response) }
+}
+
+export async function verifyGuideSources(tokens: string[], signal: AbortSignal) {
+  const response = await requestAI(endpoint && new URL('./verify-guide-sources', endpoint).href, JSON.stringify({ tokens }), signal)
+  const { places, unavailable } = await response.json() as { places: GuideMatch[]; unavailable: number[] }
+  return { places, unavailable, retryAfter: retrySeconds(response),
+    notices: (response.headers.get('X-Guide-Notices') ?? '').split(',').filter(Boolean) }
+}
+
+function retrySeconds(response: Response) {
+  const seconds = Number(response.headers.get('Retry-After'))
+  return Number.isFinite(seconds) && seconds > 0 ? Math.min(120, Math.ceil(seconds)) : 60
+}
+
+export class AiRateLimitError extends Error {
+  constructor(code: string, readonly retryAfter: number) { super(code) }
 }
 
 async function requestAI(url: string | undefined, text: string, signal: AbortSignal, onQuota?: (quota: TokenQuota) => void) {
@@ -109,7 +126,7 @@ async function requestAI(url: string | undefined, text: string, signal: AbortSig
   if (response.status === 401) throw new Error('LOGIN_REQUIRED')
   if (response.status === 429) {
     const body = await response.json().catch(() => null)
-    throw new Error(body?.error === 'SITE_RATE_LIMITED' ? 'SITE_RATE_LIMITED' : 'PROVIDER_RATE_LIMITED')
+    throw new AiRateLimitError(body?.error === 'SITE_RATE_LIMITED' ? 'SITE_RATE_LIMITED' : 'PROVIDER_RATE_LIMITED', retrySeconds(response))
   }
   if (response.status === 400) throw new Error('INVALID_INPUT')
   if (response.status === 422) {

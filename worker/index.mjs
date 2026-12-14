@@ -1,8 +1,9 @@
 import { guidePhoto, guideResults } from './guideSources.mjs'
 import { requestGroq } from './groq.mjs'
+import { guideRetryDelay } from './guideEvidence.mjs'
 import {
   batchGuideInput, batchGuideInstructions, candidatePhoto, guideInput, guideInstructions, inventoryInput,
-  inventoryInstructions, parseModelJSON, sourcedGuide, supplementBatch,
+  inventoryInstructions, parseModelJSON, resumeGuideEvidence, sourcedGuide, supplementBatch,
 } from './guideResearch.mjs'
 import { firebaseUser } from './firebaseAuth.mjs'
 import { splitScheduleNotes } from '../src/splitSchedule.ts'
@@ -91,7 +92,7 @@ function validTrip(data) {
         && bounded(stop.time, 60) && bounded(stop.location, 160) && bounded(stop.note, 600)))
 }
 
-async function parseNotes(request) {
+async function parseNotes(request, limit = maxText) {
   const reader = request.body?.getReader()
   if (!reader) return ''
   const output = new TextDecoder()
@@ -102,14 +103,14 @@ async function parseNotes(request) {
       const { value, done } = await reader.read()
       if (done) break
       received += value.byteLength
-      if (received > maxText * 4 + 1024) {
+      if (received > limit * 4 + 1024) {
         await reader.cancel()
         return ''
       }
       json += output.decode(value, { stream: true })
     }
     const { text } = JSON.parse(json + output.decode())
-    return typeof text === 'string' && text.length <= maxText ? text.trim() : ''
+    return typeof text === 'string' && text.length <= limit ? text.trim() : ''
   } catch {
     return ''
   }
@@ -123,7 +124,7 @@ export default {
       'Access-Control-Allow-Origin': origin,
       'Access-Control-Allow-Methods': 'POST, OPTIONS',
       'Access-Control-Allow-Headers': 'Authorization, Content-Type',
-      'Access-Control-Expose-Headers': 'X-AI-Token-Limit, X-AI-Token-Remaining, X-Tavily-Search-Count, X-Guide-Notices',
+      'Access-Control-Expose-Headers': 'X-AI-Token-Limit, X-AI-Token-Remaining, X-Tavily-Search-Count, X-Guide-Notices, Retry-After',
     } : {}
     const headers = new Headers({ ...cors, 'Cache-Control': 'no-store', Vary: 'Origin' })
     const reply = (status, body) => Response.json(body, { status, headers })
@@ -131,7 +132,8 @@ export default {
     const researching = url.pathname === '/research-place'
     const inventorying = url.pathname === '/inventory-guide'
     const batchResearch = url.pathname === '/research-trip-places'
-    if (!arranging && !researching && !batchResearch && !inventorying && url.pathname !== '/import') return reply(404, { error: 'NOT_FOUND' })
+    const resuming = url.pathname === '/verify-guide-sources'
+    if (!arranging && !researching && !batchResearch && !inventorying && !resuming && url.pathname !== '/import') return reply(404, { error: 'NOT_FOUND' })
     if (!origin || origin !== env.SITE_ORIGIN) return reply(403, { error: 'ORIGIN' })
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers })
     if (request.method !== 'POST') return reply(405, { error: 'METHOD' })
@@ -141,7 +143,7 @@ export default {
     try {
       const uid = await firebaseUser(request, env.FIREBASE_PROJECT)
       if (!uid) return reply(401, { error: 'LOGIN_REQUIRED' })
-      const text = await parseNotes(request)
+      const text = await parseNotes(request, resuming ? 39000 : maxText)
       const inventory = inventorying ? inventoryInput(text) : null
       if (inventorying && !inventory) return reply(400, { error: 'INVALID_INPUT' })
       const input = arranging ? placementInput(text) : null
@@ -154,7 +156,17 @@ export default {
       const limit = await env.IMPORT_RATE.limit({ key: uid })
       if (!limit.success) {
         if (batchResearch || inventorying) console.warn('guide request limited', JSON.stringify({ cause: 'SITE_RATE_LIMITED' }))
+        headers.set('Retry-After', '60')
         return reply(429, { error: 'SITE_RATE_LIMITED' })
+      }
+
+      if (resuming) {
+        const payload = parseModelJSON(text)
+        if (!Array.isArray(payload?.tokens) || !payload.tokens.length || payload.tokens.length > 3
+          || payload.tokens.some(token => typeof token !== 'string' || token.length > 12500)) return reply(400, { error: 'INVALID_INPUT' })
+        stage = 'groq'
+        headers.set('X-Tavily-Search-Count', '0')
+        return reply(200, await resumeGuideEvidence(payload.tokens, env, headers, uid))
       }
 
       if (inventory) {
@@ -162,6 +174,7 @@ export default {
         const response = await requestGroq(env.GROQ_API_KEY, inventoryInstructions, JSON.stringify(inventory), 1800, true)
         if (response.status === 429) {
           if (batchResearch || inventorying) console.warn('guide request limited', JSON.stringify({ cause: 'GROQ_RATE_LIMITED' }))
+          headers.set('Retry-After', String(guideRetryDelay(response)))
           return reply(429, { error: 'PROVIDER_RATE_LIMITED' })
         }
         if (!response.ok) return reply(502, { error: 'AI_UNAVAILABLE' })
@@ -188,7 +201,7 @@ export default {
       stage = 'groq'
       const response = await requestGroq(env.GROQ_API_KEY,
         batch ? batchGuideInstructions : guide ? guideInstructions : input ? placementInstructions : instructions,
-        content, batch ? 1600 : guide ? 450 : input ? 700 : 3200, Boolean(input || guide || batch))
+        content, batch ? Math.min(1600, 260 * batch.length + 220) : guide ? 450 : input ? 700 : 3200, Boolean(input || guide || batch))
       const tokenLimit = response.headers.get('x-ratelimit-limit-tokens')
       const tokenRemaining = response.headers.get('x-ratelimit-remaining-tokens')
       if (tokenLimit && tokenRemaining && /^\d+$/.test(tokenLimit) && /^\d+$/.test(tokenRemaining)) {
@@ -197,6 +210,7 @@ export default {
       }
       if (response.status === 429) {
           if (batchResearch || inventorying) console.warn('guide request limited', JSON.stringify({ cause: 'GROQ_RATE_LIMITED' }))
+          headers.set('Retry-After', String(guideRetryDelay(response)))
           return reply(429, { error: 'PROVIDER_RATE_LIMITED' })
         }
       if (!response.ok) {
@@ -213,7 +227,7 @@ export default {
       let plan
       try { plan = JSON.parse(result.message.content) } catch { return reply(422, { error: 'INCOMPLETE_RESULT' }) }
       if (batchResults) {
-        if (!Array.isArray(plan?.places) || plan.places.length > batchResults.length) return reply(422, { error: 'INCOMPLETE_RESULT' })
+        if (!Array.isArray(plan?.places) || plan.places.length > batchResults.length * 2) return reply(422, { error: 'INCOMPLETE_RESULT' })
         const seen = new Set()
         const places = await Promise.all(plan.places.flatMap(entry => {
           const candidate = Number.isInteger(entry?.index) ? batchResults[entry.index] : null
@@ -243,7 +257,7 @@ export default {
           })()]
         }))
         places.push(...extra)
-        return reply(200, { places: await supplementBatch(places, batchResults, env, batchRequest.allowance, headers).catch(() => places) })
+        return reply(200, { places: await supplementBatch(places, batchResults, env, batchRequest.allowance, headers, uid).catch(() => places) })
       }
       if (guide) {
         const source = Number.isInteger(plan?.source) ? results[plan.source] : null

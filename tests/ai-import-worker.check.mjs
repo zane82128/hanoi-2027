@@ -114,7 +114,8 @@ test('itinerary import authenticates Google accounts, validates Groq output and 
           if (forceVerificationLimit) return new Response(null, { status: 429 })
           result = content[0].kind === 'recommendation'
             ? { places: [{ index: content[0].index, suggestions: [{ name: 'Egg Coffee Cafe', source: 0,
-              category: 'restaurant', address: 'Old Quarter', description: 'A cafe serving egg coffee.' }] }] }
+              category: 'restaurant', address: 'Old Quarter', description: 'A cafe serving egg coffee.' },
+              { name: 'Phở 10 Lý Quốc Sư', source: 0, category: 'restaurant', address: 'Hanoi', description: 'Already planned.' }] }] }
             : { places: [{ index: 1, source: 0, description: 'An independent restaurant in Hanoi.' }] }
         } else {
           assert.equal(content.length, 2)
@@ -238,7 +239,7 @@ test('itinerary import authenticates Google accounts, validates Groq output and 
   assert.equal((await inventory.json()).topics.length, 2)
   assert.equal(tavilyCalls, 1)
 
-  const food = { name: 'Egg coffee', address: '', destination: 'Hanoi', kind: 'recommendation' }
+  const food = { name: 'Egg coffee', address: '', destination: 'Hanoi', kind: 'recommendation', excludeNames: ['Phở 10 Lý Quốc Sư 牛肉河粉'] }
   const batchMixed = allowance => send(signed, JSON.stringify({
     candidates: [items[0], food], tavilyAllowance: allowance,
   }), origin, 'research-trip-places')
@@ -259,6 +260,21 @@ test('itinerary import authenticates Google accounts, validates Groq output and 
   assert.equal(partial.headers.get('X-Guide-Notices'), 'GROQ_RATE_LIMITED')
   const partialPlaces = (await partial.json()).places
   assert.equal(partialPlaces[0].websiteUrl, 'https://en.wikipedia.org/?curid=42')
-  assert.equal(partialPlaces[1].status, 'failed')
+  assert.equal(partialPlaces[1].status, 'verifying')
+  const evidence = partialPlaces[1].evidenceToken
+  assert.ok(evidence)
+  assert.ok(!evidence.includes('cafe.example'))
+  const attempted = tavilyCalls
+  forceVerificationLimit = false
+  const verify = value => send(signed, JSON.stringify({ tokens: [value] }), origin, 'verify-guide-sources')
+  const verified = await verify(evidence)
+  assert.equal(verified.status, 200)
+  assert.equal(verified.headers.get('X-Tavily-Search-Count'), '0')
+  assert.equal((await verified.json()).places[0].suggestions[0].websiteUrl, 'https://cafe.example/menu')
+  assert.equal(tavilyCalls, attempted)
+  assert.deepEqual((await (await verify('corrupted')).json()).unavailable, [0])
+  const anotherUser = await send(await token({ sub: 'another-user' }), JSON.stringify({ tokens: [evidence] }), origin, 'verify-guide-sources')
+  assert.deepEqual((await anotherUser.json()).unavailable, [0])
+  assert.equal(tavilyCalls, attempted)
 
 })

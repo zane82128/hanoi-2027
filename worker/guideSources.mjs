@@ -86,8 +86,10 @@ export async function commonsGuidePhoto(name) {
 }
 
 export async function tavilyResults(candidate, apiKey) {
-  const query = [candidate.name, candidate.address || candidate.destination,
-    candidate.kind === 'recommendation' ? 'recommendations local venues' : ''].filter(Boolean).join(' ')
+  const romanized = candidate.name.replace(/[\p{Script=Han}]+/gu, ' ').replace(/\s+/g, ' ').trim()
+  const name = /\p{Script=Latin}{3}/u.test(romanized) ? romanized : candidate.name
+  const query = [...new Set([name, candidate.address, candidate.destination,
+    candidate.kind === 'recommendation' ? 'recommendations local venues' : ''].filter(Boolean))].join(' ')
   const response = await fetch('https://api.tavily.com/search', {
     method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(6500),
     headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },

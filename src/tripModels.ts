@@ -21,7 +21,7 @@ export const placeCategories = {
   restaurant: '餐廳', attraction: '景點', lodging: '住宿', other: '其他',
 } as const
 export const guideStatuses = {
-  pending: '??', confirmed: '?????', review: '???', missing: '???????', failed: '????',
+  pending: '待查', verifying: '待核對來源', confirmed: '已找到來源', review: '待確認', missing: '找不到可靠來源', failed: '搜尋失敗',
 } as const
 export type GuideStatus = keyof typeof guideStatuses
 export type GuideKind = 'region' | 'scheduled' | 'recommendation'
@@ -30,6 +30,7 @@ export interface TripPlace {
   address: string; mapUrl: string; imageUrl: string; photoSource: string
   description?: string; websiteUrl?: string; photoCreditUrl?: string; researchSourceUrl?: string
   guideKind?: GuideKind; guideStatus?: GuideStatus; guidePhotoStatus?: GuideStatus; guideKey?: string; guideDayIds?: string[]; guideArea?: string
+  guideEvidence?: string
   guideTarget?: string; guidePendingSuggestion?: boolean
 }
 export const maxTripPlaces = 100
