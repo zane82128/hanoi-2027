@@ -56,6 +56,18 @@ export async function researchPlace(name: string, address: string, findPhoto: bo
   return response.json() as Promise<{ description: string; websiteUrl: string; imageUrl?: string; photoSource?: string; photoCreditUrl?: string }>
 }
 
+export interface GuideCandidate { name: string; address: string; findPhoto: boolean }
+export interface GuideMatch {
+  index: number; name: string; category: 'restaurant' | 'attraction'
+  description?: string; websiteUrl?: string; imageUrl?: string; photoCreditUrl?: string; photoSource?: string
+}
+
+export async function researchTripPlaces(candidates: GuideCandidate[], signal: AbortSignal) {
+  const response = await requestAI(endpoint && new URL('./research-trip-places', endpoint).href, JSON.stringify(candidates), signal)
+  const { places } = await response.json() as { places: GuideMatch[] }
+  return places
+}
+
 async function requestAI(url: string | undefined, text: string, signal: AbortSignal, onQuota?: (quota: TokenQuota) => void) {
   const client = await connection
   const user = client?.auth.currentUser

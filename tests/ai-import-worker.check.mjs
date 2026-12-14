@@ -67,7 +67,7 @@ test('itinerary import authenticates Google accounts, validates Groq output and 
       }] }] } })
     }
     if (new URL(url).hostname.endsWith('.wikipedia.org')) {
-      assert.equal(url.searchParams.get('gsrsearch'), 'Hoan Kiem Lake')
+      if (url.searchParams.get('gsrsearch') !== 'Hoan Kiem Lake') return Response.json({})
       assert.equal(init.redirect, 'error')
       return Response.json({ query: { pages: [{ pageid: 42, title: 'Hoan Kiem Lake', extract: 'A lake in Hanoi.', pageimage: 'Lake.jpg' }] } })
     }
@@ -85,7 +85,9 @@ test('itinerary import authenticates Google accounts, validates Groq output and 
     if (payload.response_format.type === 'json_object') {
       assert.equal(payload.reasoning_effort, 'none')
       const content = JSON.parse(payload.messages[1].content)
-      if (content.results) {
+      if (Array.isArray(content)) {
+        assert.equal(content.length, 2)
+      } else if (content.results) {
         assert.equal(content.results[0].title, 'Hoan Kiem Lake')
       } else {
         assert.equal(content.place.title, '16 Bánh Cuốn Bà Xuân')
@@ -158,4 +160,14 @@ test('itinerary import authenticates Google accounts, validates Groq output and 
   })
   result = { source: -1, description: '' }
   assert.equal((await (await research()).json()).error, 'NO_PLACE_SOURCE')
+  const batchResearch = items => send(signed, JSON.stringify(items), origin, 'research-trip-places')
+  const items = [{ name: 'Hoan Kiem Lake', address: 'Hanoi' }, { name: 'Airport', address: 'Hanoi' }]
+  result = { places: [{ index: 0, name: 'Hoan Kiem Lake', category: 'attraction', source: 0, description: 'A lake in Hanoi.' },
+    { index: 1, name: 'Airport', category: 'transport', source: -1 }] }
+  assert.deepEqual(await (await batchResearch(items)).json(), { places: [{
+    index: 0, name: 'Hoan Kiem Lake', category: 'attraction', description: 'A lake in Hanoi.',
+    websiteUrl: 'https://en.wikipedia.org/?curid=42',
+  }] })
+  assert.equal((await batchResearch(Array(9).fill(items[0]))).status, 400)
+
 })

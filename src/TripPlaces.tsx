@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowUpRight, Plus, Sparkles, Trash2 } from 'lucide-react'
 import { aiImportEnabled, researchPlace } from './aiImport'
 import { MapLink } from './components'
+import TripGuideResearch from './TripGuideResearch'
 import { httpsLink, mapsLink, maxTripPlaces, placeCategories, type TripDay, type TripPlace } from './trips'
 
 export function PlacePhoto({ place }: { place: TripPlace }) {
@@ -24,12 +25,14 @@ function Photo({ src, place }: { src: string; place: TripPlace }) {
 export function PlacesPanel({ places, selected, select, days, showStop, editing }: {
   places: TripPlace[]; selected: string; select: (id: string) => void
   days: TripDay[]; showStop: (dayId: string, stopId: string) => void
-  editing?: { add: () => void; change: (place: TripPlace) => void; remove: (place: TripPlace) => void; count: (id: string) => number }
+  editing?: { add: () => void; change: (place: TripPlace) => void; remove: (place: TripPlace) => void; count: (id: string) => number
+    applyGuide: (days: TripDay[], places: TripPlace[]) => void }
 }) {
   const place = places.find(entry => entry.id === selected)
   return <section className="panel trip-places" aria-labelledby="trip-guide-heading">
     <div className="actions trip-places-heading">
       <h2 id="trip-guide-heading">旅程背景資料</h2>
+      {editing && aiImportEnabled && <TripGuideResearch days={days} places={places} apply={editing.applyGuide} />}
       {editing && <button type="button" className="button" onClick={editing.add} disabled={places.length >= maxTripPlaces}><Plus size={17} />新增地點</button>}
     </div>
     {!places.length && <p>{editing ? '新增景點或餐廳，或從每日行程連結已有的項目。' : '這趟旅程還沒有景點或餐廳介紹。'}</p>}
