@@ -107,6 +107,18 @@ a { color:inherit; }
 .ai-place-result { margin-top:1rem; padding:.8rem 1rem; border:1px solid var(--line); border-radius:.5rem; }
 .ai-place-result p { margin:0 0 .35rem; }
 .trip-places { scroll-margin-top:6rem; }
+.trip-section-nav { display:flex; flex-wrap:wrap; gap:.45rem; margin:1rem 0; }
+.trip-section-nav button[aria-pressed="true"] { background:var(--green); color:#fff; }
+.trip-guide-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr)); gap:1rem; margin-top:1rem; }
+.trip-guide-card { border:1px solid var(--line); border-radius:.65rem; overflow:hidden; min-width:0; scroll-margin-top:5rem; }
+.trip-guide-card .trip-place-photo img { aspect-ratio:16/9; border-radius:0; }
+.trip-guide-card .trip-place-photo figcaption { padding-inline:.9rem; }
+.trip-guide-card > .trip-place-photo-missing { display:block; padding:.7rem .9rem 0; }
+.trip-guide-copy { padding:.9rem; overflow-wrap:anywhere; }
+.trip-guide-category { color:var(--green); font-size:.8rem; font-weight:700; }
+.trip-guide-description { white-space:pre-wrap; }
+.trip-guide-schedule:not(:empty) { border-top:1px solid var(--line); padding-top:.5rem; margin-top:.5rem; }
+@media print { .trip-section-nav { display:none; } }
 .trip-places-heading { justify-content:space-between; }
 .trip-places-heading h2 { margin:.25rem 0; }
 .trip-places-list { display:flex; flex-wrap:wrap; gap:.4rem; list-style:none; padding:0; }

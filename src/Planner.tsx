@@ -235,7 +235,20 @@ function TripWorkspace({ trip, isOwner, uid, editMode, canEdit, onDirty }: { tri
   function changeDay(next: TripDay) { change({ days: shown.days.map(item => item.id === day.id ? next : item) }) }
   function openPlaces(id = shown.places[0]?.id ?? '') {
     setPlaceView(id)
-    window.requestAnimationFrame(() => document.querySelector('.trip-places')?.scrollIntoView({ block: 'start' }))
+    if (id) window.requestAnimationFrame(() => {
+      const card = document.getElementById(`trip-guide-place-${id}`)
+      card?.focus({ preventScroll: true })
+      card?.scrollIntoView({ block: 'nearest' })
+    })
+  }
+  function showGuideStop(dayId: string, stopId: string) {
+    setSelected(dayId)
+    setPlaceView(null)
+    window.requestAnimationFrame(() => {
+      const stop = document.getElementById(`trip-view-stop-${stopId}`)
+      stop?.focus({ preventScroll: true })
+      stop?.scrollIntoView({ block: 'center' })
+    })
   }
   function changePlace(next: TripPlace) {
     change({ places: shown.places.map(place => place.id === next.id ? next : place) })
@@ -330,8 +343,9 @@ function TripWorkspace({ trip, isOwner, uid, editMode, canEdit, onDirty }: { tri
       return
     }
     if (activeDraft.places.some(place => !place.name.trim() || (place.mapUrl.trim() && !mapsLink(place.mapUrl.trim()))
-      || (place.imageUrl.trim() && !httpsLink(place.imageUrl.trim())))) {
-      setNotice('請填寫地點名稱，並確認地圖連結來自 Google Maps、圖片網址以 HTTPS 開頭。')
+      || (place.imageUrl.trim() && !httpsLink(place.imageUrl.trim()))
+      || (place.websiteUrl?.trim() && !httpsLink(place.websiteUrl.trim())))) {
+      setNotice('請填寫地點名稱，並確認地圖連結來自 Google Maps、圖片與相關網址以 HTTPS 開頭。')
       return
     }
     setSaving(true)
@@ -340,6 +354,7 @@ function TripWorkspace({ trip, isOwner, uid, editMode, canEdit, onDirty }: { tri
       const places = activeDraft.places.map(place => ({
         ...place, name: place.name.trim(), address: place.address.trim(), mapUrl: place.mapUrl.trim(),
         imageUrl: place.imageUrl.trim(), photoSource: place.photoSource.trim(),
+        description: place.description?.trim() ?? '', websiteUrl: place.websiteUrl?.trim() ?? '',
       }))
       const saved = await updateTrip({ ...activeDraft, places })
       setCommitted(saved)
@@ -409,13 +424,16 @@ function TripWorkspace({ trip, isOwner, uid, editMode, canEdit, onDirty }: { tri
           <button type="button" onClick={event => runExport(event.currentTarget, () => window.print())}><Printer size={17} />列印或另存 PDF</button>
         </div>
       </details>
-      {(isEditing || shown.places.length > 0) && <button className="map planner-secondary" type="button" onClick={() => openPlaces()}>地點資料</button>}
       {!isEditing && !isOwner && uid && current.sharing !== 'private' && <FavoriteTripButton uid={uid} id={current.id} />}
       {current.sharing !== 'private' && <button className="map planner-secondary" type="button" onClick={() => void copyLink()}><Share2 size={16} />複製分享連結</button>}
     </div>
+    <nav className="trip-section-nav" aria-label="旅程內容">
+      <button type="button" className="map planner-secondary" aria-pressed={placeView === null} onClick={() => setPlaceView(null)}>每日行程</button>
+      <button type="button" className="map planner-secondary" aria-pressed={placeView !== null} onClick={() => setPlaceView(shown.places[0]?.id ?? '')}>旅程背景資料</button>
+    </nav>
     {shareLink && <label className="planner-field">分享連結<input readOnly value={shareLink} onFocus={event => event.target.select()} /></label>}
     {isEditing && <fieldset disabled={saving} className="planner-edit">
-      {placeView !== null ? <PlacesPanel places={shown.places} selected={placeView} back={() => setPlaceView(null)} select={setPlaceView}
+      {placeView !== null ? <PlacesPanel places={shown.places} selected={placeView} days={shown.days} showStop={showGuideStop} select={setPlaceView}
         editing={{ add: () => addPlace(), change: changePlace, remove: removePlace, count: placeUses }} /> : <>
       {aiImportEnabled && <AiPlaceSchedule trip={shown} saving={saving} add={addSuggestedPlace}
         result={placedStop && lastPlacement && placedDay ? {
@@ -456,7 +474,7 @@ function TripWorkspace({ trip, isOwner, uid, editMode, canEdit, onDirty }: { tri
     </fieldset>}
     {!isEditing && <>
       {current.sharing === 'edit' && !canEdit && <p>使用 Google 登入即可共編。</p>}
-      {placeView !== null ? <PlacesPanel places={shown.places} selected={placeView} back={() => setPlaceView(null)} select={setPlaceView} /> : <>
+      {placeView !== null ? <PlacesPanel places={shown.places} selected={placeView} days={shown.days} showStop={showGuideStop} select={setPlaceView} /> : <>
         <DayNavigation shown={shown} selected={day.id} choose={setSelected} />
         <div className="panel planner-day"><DayDetails day={day} index={dayIndex} startDate={shown.startDate} places={shown.places} openPlace={openPlaces} /></div>
       </>}
@@ -547,14 +565,14 @@ function DayDetails({ day, index, startDate, places, openPlace }: {
     {day.stops.length ? <ol className="planner-timeline">{day.stops.map(stop => {
       const place = places.find(entry => entry.id === stop.placeId)
       const { address, mapUrl, query } = placeLocation(stop, place)
-      return <li key={stop.id}>
+      return <li key={stop.id} id={openPlace ? `trip-view-stop-${stop.id}` : undefined} tabIndex={openPlace ? -1 : undefined}>
         {stop.time && <span className="planner-stop-time">{stop.time}</span>}
         <div className="planner-stop-content">
           <div className="trip-stop-summary">
             <div><strong>{stop.title}</strong>
               {address && <p>{address}</p>}{stop.note && <p>{stop.note}</p>}
               <div className="actions">
-                {place && openPlace && <button className="map" type="button" onClick={() => openPlace(place.id)}>查看地點資料</button>}
+                {place && openPlace && <button className="map" type="button" onClick={() => openPlace(place.id)}>看介紹</button>}
                 {(query || mapUrl) && <MapLink query={query} url={mapUrl} />}
               </div>
             </div>

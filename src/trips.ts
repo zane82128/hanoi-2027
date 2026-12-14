@@ -25,6 +25,7 @@ export const placeCategories = {
 export interface TripPlace {
   id: string; name: string; category: keyof typeof placeCategories
   address: string; mapUrl: string; imageUrl: string; photoSource: string
+  description?: string; websiteUrl?: string
 }
 export const maxTripPlaces = 100
 export function emptyPlace(): TripPlace {
@@ -88,7 +89,11 @@ function parseTrip(id: string, data: unknown): Trip {
   const places = Array.isArray(trip.places) ? trip.places.slice(0, maxTripPlaces).filter(place =>
     place && [place.id, place.name, place.address, place.mapUrl, place.imageUrl, place.photoSource].every(value => typeof value === 'string')
     && Object.hasOwn(placeCategories, place.category)) : []
-  return { ...trip, places, id }
+  return { ...trip, places: places.map(place => ({
+    ...place,
+    description: typeof place.description === 'string' ? place.description.slice(0, 1200) : '',
+    websiteUrl: typeof place.websiteUrl === 'string' ? place.websiteUrl.slice(0, 2048) : '',
+  })), id }
 }
 
 export function watchTrip(id: string, loaded: (trip: Trip | null) => void, failed: () => void) {
