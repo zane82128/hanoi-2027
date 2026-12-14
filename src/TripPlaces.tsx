@@ -22,8 +22,8 @@ function Photo({ src, place }: { src: string; place: TripPlace }) {
   </figure>
 }
 
-export function PlacesPanel({ places, selected, select, days, showStop, editing }: {
-  places: TripPlace[]; selected: string; select: (id: string) => void
+export function PlacesPanel({ places, selected, select, days, showStop, editing, destination = '' }: {
+  places: TripPlace[]; selected: string; select: (id: string) => void; destination?: string
   days: TripDay[]; showStop: (dayId: string, stopId: string) => void
   editing?: { add: () => void; change: (place: TripPlace) => void; remove: (place: TripPlace) => void; count: (id: string) => number
     applyGuide: (days: TripDay[], places: TripPlace[]) => void }
@@ -32,9 +32,9 @@ export function PlacesPanel({ places, selected, select, days, showStop, editing 
   return <section className="panel trip-places" aria-labelledby="trip-guide-heading">
     <div className="actions trip-places-heading">
       <h2 id="trip-guide-heading">旅程背景資料</h2>
-      {editing && aiImportEnabled && <TripGuideResearch days={days} places={places} apply={editing.applyGuide} />}
       {editing && <button type="button" className="button" onClick={editing.add} disabled={places.length >= maxTripPlaces}><Plus size={17} />新增地點</button>}
     </div>
+    {editing && <TripGuideResearch days={days} places={places} destination={destination} apply={editing.applyGuide} />}
     {!places.length && <p>{editing ? '新增景點或餐廳，或從每日行程連結已有的項目。' : '這趟旅程還沒有景點或餐廳介紹。'}</p>}
     {!editing && places.length > 0 && <div className="trip-guide-grid">
       {places.map(entry => <GuideCard key={entry.id} place={entry} days={days} showStop={showStop} />)}

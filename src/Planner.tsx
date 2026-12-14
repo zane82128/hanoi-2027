@@ -433,7 +433,7 @@ function TripWorkspace({ trip, isOwner, uid, editMode, canEdit, onDirty }: { tri
     </nav>
     {shareLink && <label className="planner-field">分享連結<input readOnly value={shareLink} onFocus={event => event.target.select()} /></label>}
     {isEditing && <fieldset disabled={saving} className="planner-edit">
-      {placeView !== null ? <PlacesPanel places={shown.places} selected={placeView} days={shown.days} showStop={showGuideStop} select={setPlaceView}
+      {placeView !== null ? <PlacesPanel places={shown.places} selected={placeView} days={shown.days} showStop={showGuideStop} select={setPlaceView} destination={shown.destination}
         editing={{ add: () => addPlace(), change: changePlace, remove: removePlace, count: placeUses,
           applyGuide: (days, places) => {
             change({ days, places })

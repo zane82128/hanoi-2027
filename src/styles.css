@@ -109,6 +109,10 @@ a { color:inherit; }
 .trip-places { scroll-margin-top:6rem; }
 .trip-section-nav { display:flex; flex-wrap:wrap; gap:.45rem; margin:1rem 0; }
 .trip-section-nav button[aria-pressed="true"] { background:var(--green); color:#fff; }
+.trip-guide-external { margin-block:.6rem 1rem; }
+.trip-guide-external summary { cursor:pointer; }
+.trip-guide-external .planner-field { margin-block:.65rem; }
+.trip-guide-external textarea { width:100%; resize:vertical; }
 .trip-guide-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr)); gap:1rem; margin-top:1rem; }
 .trip-guide-card { border:1px solid var(--line); border-radius:.65rem; overflow:hidden; min-width:0; scroll-margin-top:5rem; }
 .trip-guide-card .trip-place-photo img { aspect-ratio:16/9; border-radius:0; }

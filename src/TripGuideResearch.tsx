@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Sparkles } from 'lucide-react'
-import { researchTripPlaces, type GuideCandidate, type GuideMatch } from './aiImport'
+import { aiImportEnabled, researchTripPlaces, type GuideCandidate, type GuideMatch } from './aiImport'
+import ExternalGuideImport from './ExternalGuideImport'
 import { emptyPlace, httpsLink, mapsLink, maxTripPlaces, placeLocation, type TripDay, type TripPlace } from './trips'
 
 interface Candidate extends GuideCandidate {
@@ -16,7 +17,7 @@ function collect(days: TripDay[], places: TripPlace[], done: Set<string>) {
     for (const stop of day.stops) {
       if (done.has(stop.id)) continue
       const place = places.find(entry => entry.id === stop.placeId)
-      if (place?.category === 'lodging' || (place?.description && place.websiteUrl && place.imageUrl)) continue
+      if (place?.category === 'lodging' || (place?.description && (place.researchSourceUrl || place.websiteUrl))) continue
       const name = (place?.name || stop.title).trim()
         .replace(/^(?:早餐|午餐|晚餐|下午茶|宵夜|點心|參觀|造訪|遊覽)[：:\s·・-]+/u, '').slice(0, 120)
       if (!name || (!place && logistics.test(name))) continue
@@ -29,7 +30,7 @@ function collect(days: TripDay[], places: TripPlace[], done: Set<string>) {
       if (group) group.stopIds.push(stop.id)
       else grouped.set(key, {
         name, address: address.trim().slice(0, 160), mapUrl, placeId: existing?.id,
-        findPhoto: !existing?.imageUrl, stopIds: [stop.id],
+        findPhoto: !existing?.imageUrl, findDescription: !existing?.description, stopIds: [stop.id],
       })
     }
   }
@@ -54,6 +55,7 @@ function merge(matches: { candidate: Candidate; match: GuideMatch }[], days: Tri
       ? { imageUrl, photoSource: match.photoSource, photoCreditUrl: credit } : {}
     const next: TripPlace = {
       ...place, ...photo, category: place.category === 'other' ? match.category : place.category,
+      address: place.address || match.address || '',
       description: place.description || match.description || '',
       websiteUrl: place.websiteUrl || website,
       researchSourceUrl: place.description ? place.researchSourceUrl ?? '' : website,
@@ -73,8 +75,8 @@ function merge(matches: { candidate: Candidate; match: GuideMatch }[], days: Tri
   }
 }
 
-export default function TripGuideResearch({ days, places, apply }: {
-  days: TripDay[]; places: TripPlace[]; apply: (days: TripDay[], places: TripPlace[]) => void
+export default function TripGuideResearch({ days, places, destination, apply }: {
+  days: TripDay[]; places: TripPlace[]; destination: string; apply: (days: TripDay[], places: TripPlace[]) => void
 }) {
   const request = useRef<AbortController | null>(null)
   const completed = useRef(new Set<string>())
@@ -101,7 +103,7 @@ export default function TripGuideResearch({ days, places, apply }: {
       for (let offset = 0; offset < candidates.length; offset += 8) {
         setMessage(`已檢查 ${offset} / ${candidates.length} 個項目…`)
         const batch = candidates.slice(offset, offset + 8)
-        const found = await researchTripPlaces(batch.map(({ name, address, findPhoto }) => ({ name, address, findPhoto })), controller.signal)
+        const found = await researchTripPlaces(batch.map(({ name, address, findPhoto, findDescription }) => ({ name, address, findPhoto, findDescription, destination })), controller.signal)
         if (controller.signal.aborted) return
         for (const match of found) {
           const candidate = batch[match.index]
@@ -132,9 +134,30 @@ export default function TripGuideResearch({ days, places, apply }: {
     ].filter(Boolean).join(' '))
   }
 
+  const importCandidates = collect(days, places, new Set())
+  for (const place of places) {
+    if (!['restaurant', 'attraction'].includes(place.category) || (place.description && (place.researchSourceUrl || place.websiteUrl))
+      || importCandidates.some(candidate => candidate.placeId === place.id) || !place.name.trim()) continue
+    importCandidates.push({
+      name: place.name, address: place.address, mapUrl: place.mapUrl, placeId: place.id, findPhoto: false, stopIds: [],
+    })
+  }
+  const targets = importCandidates.map(candidate => ({
+    id: candidate.placeId ?? candidate.stopIds[0], name: candidate.name, address: candidate.address,
+  }))
+
   return <div>
-    <button type="button" className="map planner-secondary" disabled={busy || !days.some(day => day.stops.length)}
-      onClick={() => void run()}><Sparkles size={17} />{busy ? 'AI 正在整理…' : 'AI 一鍵整理餐廳與景點'}</button>
+    {aiImportEnabled && <button type="button" className="map planner-secondary" disabled={busy || !days.some(day => day.stops.length)}
+      onClick={() => void run()}><Sparkles size={17} />{busy ? 'AI 正在整理…' : 'AI 一鍵整理餐廳與景點'}</button>}
+    <ExternalGuideImport targets={targets} destination={destination} disabled={busy} apply={entries => {
+      const matches = entries.flatMap(entry => {
+        const candidate = importCandidates.find(item => (item.placeId ?? item.stopIds[0]) === entry.id)
+        return candidate ? [{ candidate, match: { ...entry, name: candidate.name, index: 0 } }] : []
+      })
+      const result = merge(matches, days, places)
+      if (result.count) apply(result.days, result.places)
+      return result
+    }} />
     {message && <p role="status">{message}</p>}
   </div>
 }

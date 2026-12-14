@@ -51,6 +51,7 @@ test('itinerary import authenticates Google accounts, validates Groq output and 
   let result = plan
   let calls = 0
   let mapsCalls = 0
+  let tavilyCalls = 0
   const wikiQueries = new Set()
   let mapsLocation = 'https://www.google.com/maps/place/16+B%C3%A1nh+Cu%E1%BB%91n+B%C3%A0+Xu%C3%A2n,+D%E1%BB%91c+P.+Ho%C3%A8+Nhai,+Ba+%C4%90%C3%ACnh,+H%C3%A0+N%E1%BB%99i/data=!4m2'
   const mapsLink = 'https://maps.app.goo.gl/BJu4nAuTSCz4XfBf7'
@@ -60,6 +61,18 @@ test('itinerary import authenticates Google accounts, validates Groq output and 
   ] }
   context.mock.method(globalThis, 'fetch', async (url, init) => {
     if (new URL(url).hostname === 'www.googleapis.com') return Response.json({ keys: [key] })
+    if (new URL(url).hostname === 'api.tavily.com') {
+      tavilyCalls++
+      assert.equal(init.headers.Authorization, 'Bearer test-search')
+      assert.equal(init.redirect, 'error')
+      assert.deepEqual(JSON.parse(init.body), {
+        query: 'Example Restaurant Hanoi', search_depth: 'basic', max_results: 3, chunks_per_source: 1, auto_parameters: false,
+      })
+      return Response.json({ results: [
+        { title: 'Example Restaurant website', content: 'An independent restaurant in Hanoi.', url: 'https://restaurant.example/menu' },
+        { title: 'Unsafe', content: 'Skip', url: 'javascript:alert(1)' },
+      ] })
+    }
     if (new URL(url).hostname === 'commons.wikimedia.org') {
       assert.equal(url.searchParams.get('titles'), 'File:Lake.jpg')
       return Response.json({ query: { pages: [{ imageinfo: [{
@@ -91,7 +104,13 @@ test('itinerary import authenticates Google accounts, validates Groq output and 
       assert.equal(payload.reasoning_effort, 'none')
       const content = JSON.parse(payload.messages[1].content)
       if (Array.isArray(content)) {
-        assert.equal(content.length, 2)
+        if (content[0]?.index !== undefined) {
+          assert.equal(content.length, 1)
+          assert.equal(content[0].results.length, 1)
+          result = { places: [{ index: 1, source: 0, description: 'An independent restaurant in Hanoi.' }] }
+        } else {
+          assert.equal(content.length, 2)
+        }
       } else if (content.results) {
         assert.equal(content.results[0].title, 'Hoan Kiem Lake')
       } else {
@@ -179,5 +198,14 @@ test('itinerary import authenticates Google accounts, validates Groq output and 
   assert.equal(cathedralResult.places[0].websiteUrl, 'https://en.wikipedia.org/?curid=43')
   assert.ok(wikiQueries.has('Old Quarter Hanoi'))
   assert.equal((await batchResearch(Array(9).fill(items[0]))).status, 400)
+  env.TAVILY_API_KEY = 'test-search'
+  result = { places: [
+    { index: 0, name: 'Hoan Kiem Lake', category: 'attraction', source: 0, description: 'A lake in Hanoi.' },
+    { index: 1, name: 'Example Restaurant', category: 'restaurant', source: -1, description: '' },
+  ] }
+  const supplemented = await (await batchResearch([items[0], { name: 'Example Restaurant', address: '', destination: 'Hanoi' }])).json()
+  assert.equal(tavilyCalls, 1)
+  assert.equal(supplemented.places[0].websiteUrl, 'https://en.wikipedia.org/?curid=42')
+  assert.equal(supplemented.places[1].websiteUrl, 'https://restaurant.example/menu')
 
 })

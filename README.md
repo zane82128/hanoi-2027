@@ -60,7 +60,7 @@ Playwright 以 production build 模擬 `/hanoi-2027/` 路徑，測試四種視�
 
 1. 在 Groq Console 的免費專案建立 API Key。
 2. 登入 Cloudflare Workers 後，執行 `npx wrangler deploy --config worker/wrangler.toml`。
-3. 執行 `npx wrangler secret put GROQ_API_KEY --config worker/wrangler.toml`，在提示時貼入金鑰。
+3. 執行 `npx wrangler secret put GROQ_API_KEY --config worker/wrangler.toml`，在提示時貼入金鑰。若要啟用旅程背景資料的網頁補搜，另外執行 `npx wrangler secret put TAVILY_API_KEY --config worker/wrangler.toml`。Tavily 未設定時仍可使用維基百科與 ChatGPT／Gemini 批次匯入。
 4. 在 GitHub Actions 新增前端變數 `VITE_AI_IMPORT_URL`，填入 Worker URL 加上 `/import`，再重新部署 Pages。未設定時，網站不顯示 AI 入口。
 
 Worker 驗證 Firebase Google 登入、限制每個帳號每分鐘 5 次轉換，以及檢查 Groq 回傳格式。網站顯示 Groq 上次回應的共用每分鐘 Token 餘額。可執行 `node --test tests/ai-import-worker.check.mjs` 驗證這些行為。
