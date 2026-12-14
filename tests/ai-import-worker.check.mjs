@@ -51,6 +51,7 @@ test('itinerary import authenticates Google accounts, validates Groq output and 
   let result = plan
   let calls = 0
   let mapsCalls = 0
+  const wikiQueries = new Set()
   let mapsLocation = 'https://www.google.com/maps/place/16+B%C3%A1nh+Cu%E1%BB%91n+B%C3%A0+Xu%C3%A2n,+D%E1%BB%91c+P.+Ho%C3%A8+Nhai,+Ba+%C4%90%C3%ACnh,+H%C3%A0+N%E1%BB%99i/data=!4m2'
   const mapsLink = 'https://maps.app.goo.gl/BJu4nAuTSCz4XfBf7'
   const schedule = { link: mapsLink, destination: 'Hanoi', days: [
@@ -67,6 +68,10 @@ test('itinerary import authenticates Google accounts, validates Groq output and 
       }] }] } })
     }
     if (new URL(url).hostname.endsWith('.wikipedia.org')) {
+      wikiQueries.add(url.searchParams.get('gsrsearch'))
+      if (url.searchParams.get('gsrsearch') === 'St Joseph Cathedral Hanoi') {
+        return Response.json({ query: { pages: [{ pageid: 43, title: "St. Joseph's Cathedral, Hanoi", extract: 'A cathedral in Hanoi.' }] } })
+      }
       if (url.searchParams.get('gsrsearch') !== 'Hoan Kiem Lake') return Response.json({})
       assert.equal(init.redirect, 'error')
       return Response.json({ query: { pages: [{ pageid: 42, title: 'Hoan Kiem Lake', extract: 'A lake in Hanoi.', pageimage: 'Lake.jpg' }] } })
@@ -162,12 +167,17 @@ test('itinerary import authenticates Google accounts, validates Groq output and 
   assert.equal((await (await research()).json()).error, 'NO_PLACE_SOURCE')
   const batchResearch = items => send(signed, JSON.stringify(items), origin, 'research-trip-places')
   const items = [{ name: 'Hoan Kiem Lake', address: 'Hanoi' }, { name: 'Airport', address: 'Hanoi' }]
+  const cathedral = { name: '河內大教堂 St. Joseph’ s Cathedral', address: 'Hanoi' }
   result = { places: [{ index: 0, name: 'Hoan Kiem Lake', category: 'attraction', source: 0, description: 'A lake in Hanoi.' },
     { index: 1, name: 'Airport', category: 'transport', source: -1 }] }
   assert.deepEqual(await (await batchResearch(items)).json(), { places: [{
     index: 0, name: 'Hoan Kiem Lake', category: 'attraction', description: 'A lake in Hanoi.',
     websiteUrl: 'https://en.wikipedia.org/?curid=42',
   }] })
+  result = { places: [{ index: 0, name: '河內大教堂', category: 'attraction', source: 0, description: 'A cathedral in Hanoi.' }] }
+  const cathedralResult = await (await batchResearch([cathedral, { name: '漫遊三十六古街', address: 'Hanoi' }])).json()
+  assert.equal(cathedralResult.places[0].websiteUrl, 'https://en.wikipedia.org/?curid=43')
+  assert.ok(wikiQueries.has('Old Quarter Hanoi'))
   assert.equal((await batchResearch(Array(9).fill(items[0]))).status, 400)
 
 })

@@ -81,12 +81,29 @@ const batchGuideInstructions = [
 
 const wikiAgent = 'HanoiTripGuide/1.0 (https://github.com/zane82128/hanoi-2027)'
 
+function guideQueries(name) {
+  const cleaned = name.normalize('NFKC')
+    .replace(/^(?:漫遊|散步於|參觀|造訪|遊覽|前往|逛逛)\s*/u, '')
+    .replace(/[’‘']/g, ' ').replace(/\s+/g, ' ').trim()
+  if (/(?:河[內内]大教堂|聖若瑟主教座堂)/u.test(cleaned) || /st\.? joseph\s+s?\s*cathedral.*hanoi/i.test(cleaned)) {
+    return [['en', 'St Joseph Cathedral Hanoi'], ['vi', 'Nhà thờ Lớn Hà Nội']]
+  }
+  if (/^(?:河[內内])?(?:三十六古街|三十六行街|三十六街|老城區)$/u.test(cleaned)) {
+    return [['en', 'Old Quarter Hanoi'], ['vi', 'Phố cổ Hà Nội']]
+  }
+  const hasHan = /[\u3400-\u9fff]/u.test(cleaned)
+  const localName = cleaned.replace(/[^\p{Script=Han}\s]/gu, ' ').replace(/\s+/g, ' ').trim()
+  const latinName = cleaned.replace(/[\p{Script=Han}]+/gu, ' ').replace(/\s+/g, ' ').trim()
+  if (hasHan) return [['zh', localName], ['en', /\p{Script=Latin}{3}/u.test(latinName) ? latinName : localName]]
+  return [['en', cleaned], ['vi', cleaned]]
+}
+
 async function guideResults({ name }, limit = 4) {
-  const languages = /[\u3400-\u9fff]/u.test(name) ? ['zh', 'en'] : ['en', 'vi']
-  const results = await Promise.allSettled(languages.map(async language => {
+  const queries = guideQueries(name).filter(([, query]) => query)
+  const results = await Promise.allSettled(queries.map(async ([language, query]) => {
     const url = new URL(`https://${language}.wikipedia.org/w/api.php`)
     url.search = new URLSearchParams({
-      action: 'query', format: 'json', formatversion: '2', generator: 'search', gsrsearch: name,
+      action: 'query', format: 'json', formatversion: '2', generator: 'search', gsrsearch: query,
       gsrnamespace: '0', gsrlimit: String(limit), prop: 'extracts|pageimages', exintro: '1', explaintext: '1', exlimit: 'max', piprop: 'name', pilicense: 'free',
     }).toString()
     const response = await fetch(url, {
