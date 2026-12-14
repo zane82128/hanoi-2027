@@ -25,7 +25,7 @@ export const placeCategories = {
 export interface TripPlace {
   id: string; name: string; category: keyof typeof placeCategories
   address: string; mapUrl: string; imageUrl: string; photoSource: string
-  description?: string; websiteUrl?: string
+  description?: string; websiteUrl?: string; photoCreditUrl?: string; researchSourceUrl?: string
 }
 export const maxTripPlaces = 100
 export function emptyPlace(): TripPlace {
@@ -93,6 +93,8 @@ function parseTrip(id: string, data: unknown): Trip {
     ...place,
     description: typeof place.description === 'string' ? place.description.slice(0, 1200) : '',
     websiteUrl: typeof place.websiteUrl === 'string' ? place.websiteUrl.slice(0, 2048) : '',
+    photoCreditUrl: httpsLink(place.photoCreditUrl),
+    researchSourceUrl: httpsLink(place.researchSourceUrl),
   })), id }
 }
 

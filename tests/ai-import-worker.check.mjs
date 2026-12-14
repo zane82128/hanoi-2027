@@ -59,6 +59,18 @@ test('itinerary import authenticates Google accounts, validates Groq output and 
   ] }
   context.mock.method(globalThis, 'fetch', async (url, init) => {
     if (new URL(url).hostname === 'www.googleapis.com') return Response.json({ keys: [key] })
+    if (new URL(url).hostname === 'commons.wikimedia.org') {
+      assert.equal(url.searchParams.get('titles'), 'File:Lake.jpg')
+      return Response.json({ query: { pages: [{ imageinfo: [{
+        thumburl: 'https://upload.wikimedia.org/lake.jpg', descriptionurl: 'https://commons.wikimedia.org/wiki/File:Lake.jpg',
+        extmetadata: { Artist: { value: '<a>Example Photographer</a>' }, LicenseShortName: { value: 'CC BY-SA 4.0' } },
+      }] }] } })
+    }
+    if (new URL(url).hostname.endsWith('.wikipedia.org')) {
+      assert.equal(url.searchParams.get('gsrsearch'), 'Hoan Kiem Lake')
+      assert.equal(init.redirect, 'error')
+      return Response.json({ query: { pages: [{ pageid: 42, title: 'Hoan Kiem Lake', extract: 'A lake in Hanoi.', pageimage: 'Lake.jpg' }] } })
+    }
     if (new URL(url).hostname === 'maps.app.goo.gl') {
       mapsCalls++
       assert.equal(url.href, mapsLink)
@@ -73,8 +85,12 @@ test('itinerary import authenticates Google accounts, validates Groq output and 
     if (payload.response_format.type === 'json_object') {
       assert.equal(payload.reasoning_effort, 'none')
       const content = JSON.parse(payload.messages[1].content)
-      assert.equal(content.place.title, '16 Bánh Cuốn Bà Xuân')
-      assert.deepEqual(content.days, schedule.days)
+      if (content.results) {
+        assert.equal(content.results[0].title, 'Hoan Kiem Lake')
+      } else {
+        assert.equal(content.place.title, '16 Bánh Cuốn Bà Xuân')
+        assert.deepEqual(content.days, schedule.days)
+      }
     } else {
       assert.equal(payload.response_format.json_schema.strict, true)
       assert.equal(payload.messages[1].content, '3/1 下午淺草，住上野')
@@ -133,4 +149,13 @@ test('itinerary import authenticates Google accounts, validates Groq output and 
   assert.equal(calls, before)
   assert.equal((await arrange({ ...schedule, link: 'https://maps.app.goo.gl.unrelated.example/location' })).status, 400)
   assert.equal(mapsCalls, 3)
+  const research = () => send(signed, JSON.stringify({ name: 'Hoan Kiem Lake', address: 'Hanoi', findPhoto: true }), origin, 'research-place')
+  result = { source: 0, description: 'A lake in Hanoi.' }
+  assert.deepEqual(await (await research()).json(), {
+    description: 'A lake in Hanoi.', websiteUrl: 'https://en.wikipedia.org/?curid=42',
+    imageUrl: 'https://upload.wikimedia.org/lake.jpg', photoCreditUrl: 'https://commons.wikimedia.org/wiki/File:Lake.jpg',
+    photoSource: 'Example Photographer \u00b7 CC BY-SA 4.0',
+  })
+  result = { source: -1, description: '' }
+  assert.equal((await (await research()).json()).error, 'NO_PLACE_SOURCE')
 })

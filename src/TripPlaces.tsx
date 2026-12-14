@@ -1,5 +1,6 @@
-import { useState } from 'react'
-import { ArrowUpRight, Plus, Trash2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { ArrowUpRight, Plus, Sparkles, Trash2 } from 'lucide-react'
+import { aiImportEnabled, researchPlace } from './aiImport'
 import { MapLink } from './components'
 import { httpsLink, mapsLink, maxTripPlaces, placeCategories, type TripDay, type TripPlace } from './trips'
 
@@ -14,7 +15,9 @@ function Photo({ src, place }: { src: string; place: TripPlace }) {
   return <figure className="trip-place-photo">
     <img src={src} alt={place.name || '地點照片'} loading="lazy" decoding="async" referrerPolicy="no-referrer"
       onError={() => setFailed(true)} />
-    {place.photoSource && <figcaption>{place.photoSource}</figcaption>}
+    {place.photoSource && <figcaption>{httpsLink(place.photoCreditUrl)
+      ? <a href={httpsLink(place.photoCreditUrl)} target="_blank" rel="noreferrer">{place.photoSource}</a>
+      : place.photoSource}</figcaption>}
   </figure>
 }
 
@@ -46,13 +49,14 @@ export function PlacesPanel({ places, selected, select, days, showStop, editing 
         <label>類別<select value={place.category} onChange={e => editing.change({ ...place, category: e.target.value as TripPlace['category'] })}>
           {Object.entries(placeCategories).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select></label>
+        {aiImportEnabled && <PlaceResearch key={place.id} place={place} change={editing.change} />}
         <label className="wide">簡短介紹<textarea maxLength={1200} value={place.description ?? ''}
           onChange={e => editing.change({ ...place, description: e.target.value })} /></label>
         <label className="wide">相關網址<input type="url" maxLength={2048} value={place.websiteUrl ?? ''}
           onChange={e => editing.change({ ...place, websiteUrl: e.target.value })} /></label>
         <label className="wide">地址<input maxLength={160} value={place.address} onChange={e => editing.change({ ...place, address: e.target.value })} /></label>
         <label className="wide">Google Maps 連結<input type="url" maxLength={2048} value={place.mapUrl} onChange={e => editing.change({ ...place, mapUrl: e.target.value })} /></label>
-        <label className="wide">圖片網址<input type="url" maxLength={2048} value={place.imageUrl} onChange={e => editing.change({ ...place, imageUrl: e.target.value })} /></label>
+        <label className="wide">圖片網址<input type="url" maxLength={2048} value={place.imageUrl} onChange={e => editing.change({ ...place, imageUrl: e.target.value, photoCreditUrl: '', photoSource: place.photoCreditUrl ? '' : place.photoSource })} /></label>
         <label className="wide">照片來源<input maxLength={160} value={place.photoSource} onChange={e => editing.change({ ...place, photoSource: e.target.value })} /></label>
         <div className="wide actions">
           {(place.name.trim() || mapsLink(place.mapUrl)) && <MapLink query={[place.name, place.address].filter(Boolean).join(' ')} url={place.mapUrl} />}
@@ -66,6 +70,7 @@ export function PlacesPanel({ places, selected, select, days, showStop, editing 
 
 function GuideCard({ place, days, showStop }: { place: TripPlace; days: TripDay[]; showStop: (dayId: string, stopId: string) => void }) {
   const website = httpsLink(place.websiteUrl)
+  const researchSource = httpsLink(place.researchSourceUrl)
   return <article id={`trip-guide-place-${place.id}`} className="trip-guide-card" tabIndex={-1}>
     <PlacePhoto place={place} />
     <div className="trip-guide-copy">
@@ -75,6 +80,7 @@ function GuideCard({ place, days, showStop }: { place: TripPlace; days: TripDay[
       {place.address && <p>{place.address}</p>}
       <div className="actions">
         <MapLink query={[place.name, place.address].filter(Boolean).join(' ')} url={place.mapUrl} />
+        {researchSource && researchSource !== website && <a className="map" href={researchSource} target="_blank" rel="noreferrer">介紹來源 ↗</a>}
         {website && <a className="map" href={website} target="_blank" rel="noreferrer">相關網站 <ArrowUpRight size={15} /></a>}
       </div>
       <div className="actions trip-guide-schedule">{days.flatMap((day, index) => day.stops.filter(stop => stop.placeId === place.id).map(stop =>
@@ -84,4 +90,62 @@ function GuideCard({ place, days, showStop }: { place: TripPlace; days: TripDay[
         </button>))}</div>
     </div>
   </article>
+}
+
+const researchErrors: Record<string, string> = {
+  NO_PLACE_SOURCE: '維基百科找不到能確認是同一個地點的資料，你可以手動補上。',
+  SEARCH_UNAVAILABLE: '維基百科搜尋暫時無法使用，請稍後再試。',
+  SITE_RATE_LIMITED: '已達網站每分鐘使用上限，請稍後再試。',
+  PROVIDER_RATE_LIMITED: 'Groq 目前達到用量上限，請稍後再試。',
+  LOGIN_REQUIRED: '請重新登入 Google 後再試。',
+}
+
+function PlaceResearch({ place, change }: { place: TripPlace; change: (place: TripPlace) => void }) {
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  const [source, setSource] = useState('')
+  const request = useRef<AbortController | null>(null)
+  useEffect(() => () => request.current?.abort(), [place])
+
+  async function fill() {
+    if (request.current || !place.name.trim()) return
+    const controller = new AbortController()
+    request.current = controller
+    setBusy(true)
+    setMessage('')
+    setSource('')
+    try {
+      const findPhoto = !place.imageUrl.trim()
+      const result = await researchPlace(place.name.trim(), place.address.trim(), findPhoto, controller.signal)
+      if (controller.signal.aborted) return
+      const sourceUrl = httpsLink(result.websiteUrl)
+      if (!sourceUrl || typeof result.description !== 'string' || !result.description.trim()) throw new Error('INCOMPLETE_RESULT')
+      const imageUrl = httpsLink(result.imageUrl)
+      const photoCreditUrl = httpsLink(result.photoCreditUrl)
+      const photo = findPhoto && imageUrl && photoCreditUrl && result.photoSource
+        ? { imageUrl, photoCreditUrl, photoSource: result.photoSource } : {}
+      change({ ...place, ...photo, description: place.description?.trim() ? place.description : result.description,
+        websiteUrl: place.websiteUrl?.trim() ? place.websiteUrl : sourceUrl,
+        researchSourceUrl: place.description?.trim() ? place.researchSourceUrl ?? '' : sourceUrl })
+      setSource(sourceUrl)
+      setMessage(findPhoto && !photo.imageUrl
+        ? '已搜尋介紹與網址。這次沒有找到可使用的照片。請確認資料後儲存。'
+        : '已補上空白欄位。確認來源後，按「儲存旅程」。')
+    } catch (error) {
+      setMessage(controller.signal.aborted ? '地點資料已更新，請重新搜尋。'
+        : researchErrors[error instanceof Error ? error.message : ''] ?? 'AI 暫時無法補資料，請稍後再試。')
+    } finally {
+      request.current = null
+      setBusy(false)
+    }
+  }
+
+  const filled = Boolean(place.description?.trim() && place.websiteUrl?.trim() && place.imageUrl.trim())
+  return <div className="wide">
+    <button type="button" className="map planner-secondary" disabled={busy || !place.name.trim() || filled} onClick={() => void fill()}>
+      <Sparkles size={16} />{busy ? '正在搜尋…' : 'AI 搜尋並補資料'}
+    </button>
+    {message && <p role="status">{message} {source && <a className="map" href={source} target="_blank" rel="noreferrer">查看維基百科來源 ↗</a>}</p>}
+    {!message && <p>{filled ? '介紹、網址和照片已填寫。' : '查找維基百科資料，補上空白的介紹、網址和可使用的照片。'}</p>}
+  </div>
 }

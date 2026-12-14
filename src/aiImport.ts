@@ -51,6 +51,11 @@ export async function schedulePlace(link: string, trip: Trip, signal: AbortSigna
   return { ...suggestion, mapLink: mapsLink(suggestion.mapLink) || mapsLink(link) }
 }
 
+export async function researchPlace(name: string, address: string, findPhoto: boolean, signal: AbortSignal) {
+  const response = await requestAI(endpoint && new URL('./research-place', endpoint).href, JSON.stringify({ name, address, findPhoto }), signal)
+  return response.json() as Promise<{ description: string; websiteUrl: string; imageUrl?: string; photoSource?: string; photoCreditUrl?: string }>
+}
+
 async function requestAI(url: string | undefined, text: string, signal: AbortSignal, onQuota?: (quota: TokenQuota) => void) {
   const client = await connection
   const user = client?.auth.currentUser
@@ -84,11 +89,12 @@ async function requestAI(url: string | undefined, text: string, signal: AbortSig
   if (response.status === 400) throw new Error('INVALID_INPUT')
   if (response.status === 422) {
     const body = await response.json().catch(() => null)
-    throw new Error(body?.error === 'PLACE_UNRESOLVED' ? 'PLACE_UNRESOLVED' : 'INCOMPLETE_RESULT')
+    const known = ['PLACE_UNRESOLVED', 'NO_PLACE_SOURCE']
+    throw new Error(known.includes(body?.error) ? body.error : 'INCOMPLETE_RESULT')
   }
   if (!response.ok) {
     const body = await response.json().catch(() => null)
-    const known = ['AI_UNAVAILABLE', 'AI_TIMEOUT', 'AUTH_UNAVAILABLE']
+    const known = ['AI_UNAVAILABLE', 'AI_TIMEOUT', 'AUTH_UNAVAILABLE', 'SEARCH_UNAVAILABLE']
     throw new Error(known.includes(body?.error) ? body.error : 'UNAVAILABLE')
   }
   return response
