@@ -1,6 +1,6 @@
 /* Blue-gray planner chrome and responsive compact controls. */
 html:has(.planner-main) { scroll-padding-top:3.25rem; }
-body:has(.planner-main) { background:#e5ebf2; }
+body:has(.planner-main) { background:#dce7f2; }
 .planner-header.site-header { background:#233b57; border-bottom:1px solid #192f49; color:#fff; }
 .planner-header .header-inner { min-height:3.25rem; gap:.65rem; }
 .planner-header .brand { color:#fff; font-family:inherit; font-size:1.08rem; letter-spacing:0; }
@@ -13,7 +13,7 @@ body:has(.trip-workspace) .planner-header { display:none; }
 html:has(.trip-workspace) { scroll-padding-top:6rem; }
 .planner-main:has(.trip-workspace) { padding-top:0; }
 .trip-workspace {
-  --navy:#18344f; --blue:#315e86; --mist:#d7e3ef; --ice:#f5f8fc;
+  --navy:#18344f; --blue:#315e86; --mist:#ccdeee; --ice:#edf5fc; --trip-canvas:#dce7f2;
   --green:var(--blue); --paper:#fff; --line:#d7e3ef; --muted:#536e87;
   color:var(--navy);
 }
@@ -44,7 +44,7 @@ html:has(.trip-workspace) { scroll-padding-top:6rem; }
   display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.25rem; width:100%; min-height:52px;
   border:0; border-radius:.65rem; background:transparent; font:inherit; font-size:.75rem; color:#536e87; text-decoration:none; box-shadow:none;
 }
-.trip-workspace .trip-toolbar .trip-section-nav > button[aria-pressed="true"] { background:#d7e3ef; color:var(--navy); font-weight:700; }
+.trip-workspace .trip-toolbar .trip-section-nav > button[aria-pressed="true"] { background:#c3d9ed; color:var(--navy); font-weight:700; }
 .trip-workspace .planner-dates { display:grid; grid-template-columns:44px minmax(0,1fr) 44px; align-items:center; gap:.6rem; padding:.25rem .2rem; margin:.6rem 0; background:transparent; border-radius:.75rem; overflow:visible; }
 .trip-workspace .planner-dates > button { display:flex; justify-content:center; align-items:center; gap:.45rem; min-height:44px; border:0; border-radius:.65rem; color:var(--navy); background:transparent; padding:.4rem; font-weight:680; }
 .trip-workspace .planner-dates > button:disabled { opacity:.35; cursor:default; }
