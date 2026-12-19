@@ -104,9 +104,9 @@ test('itinerary import authenticates Google accounts, validates Groq output and 
     calls++
     assert.equal(new URL(url).hostname, 'api.groq.com')
     const payload = JSON.parse(init.body)
-    assert.equal(payload.model, 'qwen/qwen3.8-27b')
+    assert.equal(payload.model, 'openai/gpt-oss-120b')
+    assert.equal(payload.reasoning_effort, 'low')
     if (payload.response_format.type === 'json_object') {
-      assert.equal(payload.reasoning_effort, 'none')
       const content = JSON.parse(payload.messages[1].content)
       if (Array.isArray(content)) {
         if (content[0]?.index !== undefined) {

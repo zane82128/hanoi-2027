@@ -1,5 +1,5 @@
 import { venueNameKey } from '../src/guideNames.ts'
-import { requestGroq } from './groq.mjs'
+import { groqModel, requestGroq } from './groq.mjs'
 import { guideRetryDelay, openEvidence, sealEvidence } from './guideEvidence.mjs'
 import { commonsGuidePhoto, guideArticleImage, guidePhoto, tavilyResults } from './guideSources.mjs'
 
@@ -98,7 +98,7 @@ async function verifySources(pending, env, headers, uid, searchErrors = [], quer
         ...(candidate.kind !== 'scheduled' ? { kind: candidate.kind } : {}),
         ...(candidate.excludeNames?.length ? { excludeNames: candidate.excludeNames } : {}),
         results: results.map(({ title, excerpt }) => ({ title, excerpt: excerpt.slice(0, 240) })),
-      }))), Math.min(2700, 200 * found.length + 300), true, env.GUIDE_MODEL)
+      }))), Math.min(2700, 200 * found.length + 300), true)
       if (response.ok) {
         const payload = await response.json()
         usage = payload.usage?.total_tokens
@@ -143,7 +143,7 @@ async function verifySources(pending, env, headers, uid, searchErrors = [], quer
   if (queryCount || found.length) console.info('guide supplemental research', JSON.stringify({
     queries: queryCount, candidatesWithResults: found.length,
     confirmed: researched.filter((place, index) => pending[index].results && (place.description || place.suggestions?.length)).length,
-    notices, model: env.GUIDE_MODEL || 'qwen/qwen3.8-27b', tokens: usage,
+    notices, model: groqModel, tokens: usage,
   }))
   return researched
 }

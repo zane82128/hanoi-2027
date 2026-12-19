@@ -1,3 +1,4 @@
+export const groqModel = 'openai/gpt-oss-120b'
 const groqUrl = 'https://api.groq.com/openai/v1/chat/completions'
 const string = { type: 'string' }
 const list = items => ({ type: 'array', items })
@@ -9,14 +10,15 @@ const schema = object({
     stops: list(object({ title: string, time: string, location: string, note: string })),
   })),
 })
-export function requestGroq(apiKey, system, content, maxTokens, jsonObject, model = 'qwen/qwen3.8-27b') {
+export function requestGroq(apiKey, system, content, maxTokens, jsonObject) {
   return fetch(groqUrl, {
     method: 'POST', signal: AbortSignal.timeout(35000),
     headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      model,
+      model: groqModel,
+      reasoning_effort: 'low',
       messages: [{ role: 'system', content: system }, { role: 'user', content }],
-      ...(jsonObject ? { reasoning_effort: model.startsWith('openai/gpt-oss-') ? 'low' : 'none', response_format: { type: 'json_object' } }
+      ...(jsonObject ? { response_format: { type: 'json_object' } }
         : { response_format: { type: 'json_schema', json_schema: { name: 'travel_itinerary', strict: true, schema } } }),
       max_completion_tokens: maxTokens,
     }),
