@@ -120,3 +120,20 @@ test('truncated invites show a recovery link', async ({ page }) => {
   await expect(page.getByRole('heading', { name: '邀請連結不完整' })).toBeVisible()
   await expect(page.getByRole('link', { name: '回我的旅程' })).toBeVisible()
 })
+
+test('PWA installs within the project scope and loads its shell offline', async ({ page, context }) => {
+  await page.goto('./')
+  const manifest = await page.evaluate(async () => {
+    const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]')!
+    return (await fetch(link.href)).json()
+  })
+  expect(manifest.display).toBe('standalone')
+  expect(manifest.scope).toBe('./')
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller)
+  const scope = await page.evaluate(async () => (await navigator.serviceWorker.ready).scope)
+  expect(scope).toBe('http://127.0.0.1:4178/hanoi-2027/')
+  await context.setOffline(true)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'HANOI 2027' })).toBeVisible()
+  await context.setOffline(false)
+})

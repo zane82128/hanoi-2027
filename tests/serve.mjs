@@ -4,7 +4,7 @@ import { extname, resolve, sep } from 'node:path'
 
 const root = resolve('dist')
 const prefix = '/hanoi-2027/'
-const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp' }
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.webmanifest': 'application/manifest+json' }
 createServer(async (request, response) => {
   const { pathname } = new URL(request.url, 'http://localhost')
   const file = resolve(root, pathname.slice(prefix.length) || 'index.html')
