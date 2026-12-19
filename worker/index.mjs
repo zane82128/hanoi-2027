@@ -19,6 +19,7 @@ const placementInstructions = [
   'Choose the best day based on nearby activities and free time. Do not move or replace existing activities.',
   'Return only a JSON object with these fields: {"decision": "accept|outside|unverified", "day": 0, "before": 0, "time": "", "reason": "", "source": ""}. For accept, source must be a real HTTPS search result URL confirming the exact location. For rejection, use day -1, before -1, time empty.',
   'Use integer day (zero-based) and integer before (zero-based index of the existing stop to insert before, or the number of stops to append). Write a short reason in Traditional Chinese.',
+  'For outside or unverified, write the reason as a user-facing Traditional Chinese sentence naming the place, its verified city or country if known, and why it cannot be added to this trip. Do not invent a location.',
   'Use 24-hour HH:MM only when a plausible gap is apparent. Otherwise leave time empty.',
   'Use verified opening hours when available; do not invent hours or exact distances or travel time. Avoid overlaps and explain assumptions briefly.',
 ].join(' ')
@@ -49,7 +50,13 @@ async function resolvePlace(url) {
     if (!label || label.length > 400) return null
     const [title, ...rest] = label.split(',')
     const address = rest.join(',').trim()
-    return title.trim() ? { title: title.trim().slice(0, 120), address: address.slice(0, 160) } : null
+    // The !3d/!4d pair identifies the place pin rather than the map viewport.
+    const pin = url.pathname.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/)
+    const latitude = Number(pin?.[1])
+    const longitude = Number(pin?.[2])
+    const regionHint = latitude >= 24.95 && latitude <= 25.21 && longitude >= 121.44 && longitude <= 121.67
+      ? '台北地區（台灣）' : ''
+    return title.trim() ? { title: title.trim().slice(0, 120), address: address.slice(0, 160), regionHint } : null
   } catch { return null }
 }
 
@@ -89,11 +96,23 @@ const countryMarkers = [
 
 function clearlyOutside(place, input, day) {
   const matches = value => countryMarkers.flatMap((marker, index) => marker.test(value) ? [index] : [])
-  const actual = matches(place.address)
+  const actual = matches([place.address, place.regionHint].filter(Boolean).join(' '))
   const destination = matches(input.destination)
   if (actual.length !== 1 || destination.length !== 1 || actual[0] === destination[0]) return false
   // Multi-country trips can have an explicitly scheduled visit outside the main destination.
   return !matches(day?.title || '').includes(actual[0])
+}
+
+function placementFailure(error, place, destination, reason) {
+  const location = place.address || place.regionHint
+  const name = `「${place.title}」`
+  const target = destination.trim() ? `「${destination.trim().slice(0, 100)}」` : '本次旅程'
+  const message = error === 'PLACE_OUTSIDE_TRIP'
+    ? `${name}${location ? `位於${location}，` : '的地理位置'}與${target}的行程範圍不符，無法加入。`
+    : error === 'PLACE_UNVERIFIED'
+      ? `目前無法確認${name}${location ? `（${location}）` : ''}是否適合${target}，請檢查地點資訊。`
+      : `已讀取${name}，但 AI 未產生有效的日期或時段，請再試一次。`
+  return { error, message: typeof reason === 'string' && reason.trim() && reason.length <= 400 ? reason.trim() : message }
 }
 
 function validSearchSource(value) {
@@ -224,7 +243,7 @@ export default {
       if (input && !place) return reply(422, { error: 'PLACE_UNRESOLVED' })
       let placeResearch = ''
       if (input && place) {
-        if (input.days.every(day => clearlyOutside(place, input, day))) return reply(422, { error: 'PLACE_OUTSIDE_TRIP' })
+        if (input.days.every(day => clearlyOutside(place, input, day))) return reply(422, placementFailure('PLACE_OUTSIDE_TRIP', place, input.destination))
         stage = 'groq'
         const researched = await requestGroq(env.GROQ_API_KEY, placeSearchInstructions, JSON.stringify(place), 1200, false, true)
         if (researched.status === 429) {
@@ -234,7 +253,7 @@ export default {
         if (!researched.ok) return reply(502, { error: 'SEARCH_UNAVAILABLE' })
         const research = (await researched.json()).choices?.[0]
         if (research?.finish_reason !== 'stop' || typeof research.message?.content !== 'string' || !research.message.content.trim()) {
-          return reply(422, { error: 'PLACE_UNVERIFIED' })
+          return reply(422, placementFailure('PLACE_UNVERIFIED', place, input.destination))
         }
         placeResearch = research.message.content.slice(0, 5000)
       }
@@ -275,9 +294,9 @@ export default {
         return reply(502, { error: 'AI_UNAVAILABLE' })
       }
       const result = (await response.json()).choices?.[0]
-      if (!result || result.finish_reason !== 'stop') return reply(422, { error: 'INCOMPLETE_RESULT' })
+      if (!result || result.finish_reason !== 'stop') return reply(422, input && place ? placementFailure('INCOMPLETE_RESULT', place, input.destination) : { error: 'INCOMPLETE_RESULT' })
       let plan
-      try { plan = JSON.parse(arranging ? result.message.content.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, '$1') : result.message.content) } catch { return reply(422, { error: 'INCOMPLETE_RESULT' }) }
+      try { plan = JSON.parse(arranging ? result.message.content.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, '$1') : result.message.content) } catch { return reply(422, input && place ? placementFailure('INCOMPLETE_RESULT', place, input.destination) : { error: 'INCOMPLETE_RESULT' }) }
       if (batchResults) {
         if (!Array.isArray(plan?.places) || plan.places.length > batchResults.length * 2) return reply(422, { error: 'INCOMPLETE_RESULT' })
         const seen = new Set()
@@ -320,16 +339,17 @@ export default {
         return reply(200, { description: plan.description.trim(), websiteUrl: source.url, ...photo })
       }
       if (input && place) {
-        if (plan?.decision === 'outside') return reply(422, { error: 'PLACE_OUTSIDE_TRIP' })
-        if (plan?.decision !== 'accept' || !validSearchSource(plan.source) || !placeResearch.includes(plan.source)) return reply(422, { error: 'PLACE_UNVERIFIED' })
-        if (clearlyOutside(place, input, input.days[plan.day])) return reply(422, { error: 'PLACE_OUTSIDE_TRIP' })
+        if (plan?.decision === 'outside') return reply(422, placementFailure('PLACE_OUTSIDE_TRIP', place, input.destination, plan.reason))
+        if (plan?.decision === 'unverified') return reply(422, placementFailure('PLACE_UNVERIFIED', place, input.destination, plan.reason))
+        if (plan?.decision !== 'accept' || !validSearchSource(plan.source) || !placeResearch.includes(plan.source)) return reply(422, placementFailure('PLACE_UNVERIFIED', place, input.destination))
+        if (clearlyOutside(place, input, input.days[plan.day])) return reply(422, placementFailure('PLACE_OUTSIDE_TRIP', place, input.destination))
         const stops = Number.isInteger(plan?.day) ? input.days[plan.day]?.stops : null
         if (!stops || stops.length >= 40 || !Number.isInteger(plan.before) || plan.before < 0 || plan.before > stops.length
           || typeof plan.time !== 'string' || (plan.time !== '' && !/^([01]\d|2[0-3]):[0-5]\d$/.test(plan.time))
           || typeof plan.reason !== 'string' || !plan.reason.trim() || plan.reason.length > 400) {
-          return reply(422, { error: 'INCOMPLETE_RESULT' })
+          return reply(422, placementFailure('INCOMPLETE_RESULT', place, input.destination))
         }
-        return reply(200, { day: plan.day, before: plan.before, time: plan.time, reason: plan.reason, ...place,
+        return reply(200, { day: plan.day, before: plan.before, time: plan.time, reason: plan.reason, title: place.title, address: place.address,
           mapLink: input.url.hostname === 'maps.app.goo.gl' ? input.url.href : '' })
       }
       if (!validTrip(plan) || !plan.days.length) return reply(422, { error: 'INCOMPLETE_RESULT' })

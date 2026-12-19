@@ -98,6 +98,10 @@ export class AiRateLimitError extends Error {
   constructor(code: string, readonly retryAfter: number) { super(code) }
 }
 
+export class AiResponseError extends Error {
+  constructor(code: string, readonly detail: string) { super(code) }
+}
+
 async function requestAI(url: string | undefined, text: string, signal: AbortSignal, onQuota?: (quota: TokenQuota) => void) {
   const client = await connection
   const user = client?.auth.currentUser
@@ -132,7 +136,9 @@ async function requestAI(url: string | undefined, text: string, signal: AbortSig
   if (response.status === 422) {
     const body = await response.json().catch(() => null)
     const known = ['PLACE_UNRESOLVED', 'PLACE_OUTSIDE_TRIP', 'PLACE_UNVERIFIED', 'NO_PLACE_SOURCE']
-    throw new Error(known.includes(body?.error) ? body.error : 'INCOMPLETE_RESULT')
+    const code = known.includes(body?.error) ? body.error : 'INCOMPLETE_RESULT'
+    const detail = typeof body?.message === 'string' && body.message.length <= 400 ? body.message.trim() : ''
+    throw new AiResponseError(code, detail)
   }
   if (!response.ok) {
     const body = await response.json().catch(() => null)

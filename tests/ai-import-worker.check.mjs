@@ -198,8 +198,10 @@ test('itinerary import authenticates Google accounts, validates Groq output and 
     address: 'Dốc P. Hoè Nhai, Ba Đình, Hà Nội', mapLink: mapsLink })
   result = { ...result, before: 4 }
   assert.equal((await arrange()).status, 422)
-  result = { ...result, decision: 'outside' }
-  assert.equal((await (await arrange()).json()).error, 'PLACE_OUTSIDE_TRIP')
+  result = { ...result, decision: 'outside', reason: '餐廳在台北，與越南行程不符。' }
+  assert.deepEqual(await (await arrange()).json(), { error: 'PLACE_OUTSIDE_TRIP', message: result.reason })
+  result = { ...result, decision: 'unverified', reason: '無法確認這家餐廳的所在地。' }
+  assert.deepEqual(await (await arrange()).json(), { error: 'PLACE_UNVERIFIED', message: result.reason })
   result = { ...result, decision: 'accept', before: 0, source: '' }
   assert.equal((await (await arrange()).json()).error, 'PLACE_UNVERIFIED')
   const beforeMismatch = calls
@@ -207,12 +209,17 @@ test('itinerary import authenticates Google accounts, validates Groq output and 
   result = { ...result, source: 'https://example.com/taipei' }
   assert.equal((await (await arrange()).json()).error, 'PLACE_OUTSIDE_TRIP')
   assert.equal(calls, beforeMismatch)
+  mapsLocation = 'https://www.google.com/maps/place/' + encodeURIComponent('蘇活義大利麵坊') + '/@25.0201304,121.5335261,17z/data=!3d25.0201304!4d121.5335261'
+  const coordinateMismatch = await (await arrange()).json()
+  assert.equal(coordinateMismatch.error, 'PLACE_OUTSIDE_TRIP')
+  assert.match(coordinateMismatch.message, /蘇活義大利麵坊.*台北.*Hanoi/)
+  assert.equal(calls, beforeMismatch)
   const before = calls
   mapsLocation = 'https://unrelated.example/maps/place/Restaurant'
   assert.equal((await (await arrange()).json()).error, 'PLACE_UNRESOLVED')
   assert.equal(calls, before)
   assert.equal((await arrange({ ...schedule, link: 'https://maps.app.goo.gl.unrelated.example/location' })).status, 400)
-  assert.equal(mapsCalls, 6)
+  assert.equal(mapsCalls, 8)
   const research = () => send(signed, JSON.stringify({ name: 'Hoan Kiem Lake', address: 'Hanoi', findPhoto: true }), origin, 'research-place')
   result = { source: 0, description: 'A lake in Hanoi.' }
   assert.deepEqual(await (await research()).json(), {

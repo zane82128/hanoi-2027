@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Sparkles } from 'lucide-react'
-import { schedulePlace, type PlaceSuggestion } from './aiImport'
+import { AiResponseError, schedulePlace, type PlaceSuggestion } from './aiImport'
 import type { Trip } from './trips'
 
 const errors: Record<string, string> = {
@@ -46,6 +46,7 @@ export default function AiPlaceSchedule({ trip, saving, add, result }: {
       setLink('')
     } catch (cause) {
       if (controller.signal.aborted) setError('行程已更新，請用最新的行程重新安排。')
+      else if (cause instanceof AiResponseError && cause.detail) setError(cause.detail)
       else setError(errors[cause instanceof Error ? cause.message : ''] ?? 'AI 暫時無法安排，請稍後再試。')
     } finally {
       request.current = null
