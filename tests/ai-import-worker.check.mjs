@@ -106,7 +106,15 @@ test('itinerary import authenticates Google accounts, validates Groq output and 
     const payload = JSON.parse(init.body)
     assert.equal(payload.model, 'openai/gpt-oss-120b')
     assert.equal(payload.reasoning_effort, 'low')
-    if (payload.response_format.type === 'json_object') {
+    if (payload.tools) {
+      assert.deepEqual(payload.tools, [{ type: 'browser_search' }])
+      assert.equal(payload.tool_choice, 'auto')
+      assert.equal(payload.response_format, undefined)
+      const content = JSON.parse(payload.messages[1].content)
+      assert.ok(content.title)
+      assert.equal(content.days, undefined)
+      return Response.json({ choices: [{ finish_reason: 'stop', message: { content: 'Location research https://example.com/restaurant https://example.com/taipei' } }] })
+    } else if (payload.response_format.type === 'json_object') {
       const content = JSON.parse(payload.messages[1].content)
       if (Array.isArray(content)) {
         if (content[0]?.index !== undefined) {
@@ -126,6 +134,10 @@ test('itinerary import authenticates Google accounts, validates Groq output and 
         } else {
           assert.equal(content.length, 2)
         }
+      } else if (content.place) {
+        assert.equal(content.destination, 'Hanoi')
+        assert.deepEqual(content.days, schedule.days)
+        assert.ok(content.research.includes('https://example.com/'))
       } else if (content.days) {
         assert.equal(content.destination, 'Hanoi')
       } else if (content.results) {
@@ -179,19 +191,28 @@ test('itinerary import authenticates Google accounts, validates Groq output and 
   result = { ...plan, startDate: '2027-02-30' }
   assert.equal((await send(signed)).status, 422)
   const arrange = (input = schedule) => send(signed, JSON.stringify(input), origin, 'schedule-place')
-  result = { day: 1, before: 0, time: '08:30', reason: 'Near the morning itinerary.' }
+  result = { decision: 'accept', source: 'https://example.com/restaurant', day: 1, before: 0, time: '08:30', reason: 'Near the morning itinerary.' }
   const placed = await arrange()
   assert.equal(placed.status, 200)
-  assert.deepEqual(await placed.json(), { ...result, title: '16 Bánh Cuốn Bà Xuân',
+  assert.deepEqual(await placed.json(), { day: result.day, before: result.before, time: result.time, reason: result.reason, title: '16 Bánh Cuốn Bà Xuân',
     address: 'Dốc P. Hoè Nhai, Ba Đình, Hà Nội', mapLink: mapsLink })
   result = { ...result, before: 4 }
   assert.equal((await arrange()).status, 422)
+  result = { ...result, decision: 'outside' }
+  assert.equal((await (await arrange()).json()).error, 'PLACE_OUTSIDE_TRIP')
+  result = { ...result, decision: 'accept', before: 0, source: '' }
+  assert.equal((await (await arrange()).json()).error, 'PLACE_UNVERIFIED')
+  const beforeMismatch = calls
+  mapsLocation = 'https://www.google.com/maps/place/Taipei+Restaurant,+Taipei,+Taiwan'
+  result = { ...result, source: 'https://example.com/taipei' }
+  assert.equal((await (await arrange()).json()).error, 'PLACE_OUTSIDE_TRIP')
+  assert.equal(calls, beforeMismatch)
   const before = calls
   mapsLocation = 'https://unrelated.example/maps/place/Restaurant'
   assert.equal((await (await arrange()).json()).error, 'PLACE_UNRESOLVED')
   assert.equal(calls, before)
   assert.equal((await arrange({ ...schedule, link: 'https://maps.app.goo.gl.unrelated.example/location' })).status, 400)
-  assert.equal(mapsCalls, 3)
+  assert.equal(mapsCalls, 6)
   const research = () => send(signed, JSON.stringify({ name: 'Hoan Kiem Lake', address: 'Hanoi', findPhoto: true }), origin, 'research-place')
   result = { source: 0, description: 'A lake in Hanoi.' }
   assert.deepEqual(await (await research()).json(), {

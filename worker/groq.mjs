@@ -10,15 +10,15 @@ const schema = object({
     stops: list(object({ title: string, time: string, location: string, note: string })),
   })),
 })
-export function requestGroq(apiKey, system, content, maxTokens, jsonObject) {
+export function requestGroq(apiKey, system, content, maxTokens, jsonObject, browse = false) {
   return fetch(groqUrl, {
-    method: 'POST', signal: AbortSignal.timeout(35000),
+    method: 'POST', signal: AbortSignal.timeout(browse ? 60000 : 35000),
     headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       model: groqModel,
       reasoning_effort: 'low',
       messages: [{ role: 'system', content: system }, { role: 'user', content }],
-      ...(jsonObject ? { response_format: { type: 'json_object' } }
+      ...(browse ? { tools: [{ type: 'browser_search' }], tool_choice: 'auto' } : jsonObject ? { response_format: { type: 'json_object' } }
         : { response_format: { type: 'json_schema', json_schema: { name: 'travel_itinerary', strict: true, schema } } }),
       max_completion_tokens: maxTokens,
     }),

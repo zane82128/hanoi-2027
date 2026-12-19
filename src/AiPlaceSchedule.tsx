@@ -6,8 +6,11 @@ import type { Trip } from './trips'
 const errors: Record<string, string> = {
   INVALID_INPUT: '請貼上 Google Maps 的地點分享連結。',
   PLACE_UNRESOLVED: '無法從連結讀取地點。請從 Google Maps 的地點頁重新複製分享連結。',
+  PLACE_OUTSIDE_TRIP: '這個地點與本次旅程的目的地或每日行程距離不合理，請檢查是否貼錯連結。',
+  PLACE_UNVERIFIED: 'AI 無法從網路確認地點與行程的地理位置相符，請檢查連結或補充旅程目的地。',
   NETWORK_ERROR: '連不上行程安排服務，請確認網路後再試。',
   AUTH_UNAVAILABLE: '暫時無法驗證 Google 登入，請稍後再試。',
+  SEARCH_UNAVAILABLE: '網路搜尋服務暫時無法使用，請稍後再試。',
   AI_UNAVAILABLE: 'Groq 暫時無法處理安排請求，請稍後再試。',
   AI_TIMEOUT: 'AI 回應逾時，請再試一次。',
   LOGIN_REQUIRED: '請重新使用 Google 登入後再試。',
@@ -53,7 +56,7 @@ export default function AiPlaceSchedule({ trip, saving, add, result }: {
   return <details className="panel ai-place-schedule">
     <summary className="map planner-secondary"><Sparkles size={17} />AI 安排地點</summary>
     <form className="planner-create" onSubmit={arrange}>
-      <p>AI 會讀取目前的行程項目與有時間的備註，並把推薦的地點加進草稿。請先移除其中的私人資料。</p>
+      <p>AI 會先上網核對地點與旅程區域，確認適合的日期與時間後加入草稿。請先移除其中的私人資料。</p>
       <label>Google Maps 地點連結
         <input type="url" inputMode="url" maxLength={2048} required value={link} disabled={busy}
           onChange={event => setLink(event.target.value)} placeholder="https://maps.app.goo.gl/…" />

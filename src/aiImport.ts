@@ -131,7 +131,7 @@ async function requestAI(url: string | undefined, text: string, signal: AbortSig
   if (response.status === 400) throw new Error('INVALID_INPUT')
   if (response.status === 422) {
     const body = await response.json().catch(() => null)
-    const known = ['PLACE_UNRESOLVED', 'NO_PLACE_SOURCE']
+    const known = ['PLACE_UNRESOLVED', 'PLACE_OUTSIDE_TRIP', 'PLACE_UNVERIFIED', 'NO_PLACE_SOURCE']
     throw new Error(known.includes(body?.error) ? body.error : 'INCOMPLETE_RESULT')
   }
   if (!response.ok) {
