@@ -212,8 +212,12 @@ function TripWorkspace({ trip, isOwner, uid, editMode, canEdit, accountControl, 
     if (shown.places.length >= maxTripPlaces) return
     const original = stop && placeLocation(stop)
     const place = { ...emptyPlace(), name: stop?.title.trim() ?? '', address: original?.address ?? '', mapUrl: original?.mapUrl ?? '' }
-    const days = stop ? shown.days.map(entry => entry.id === day.id
-      ? { ...entry, stops: entry.stops.map(item => item.id === stop.id ? { ...item, placeId: place.id } : item) } : entry) : shown.days
+    if (stop && !day.stops.some(item => item.id === stop.id) && day.stops.length >= 40) return
+    const linkedStop = stop && { ...stop, placeId: place.id }
+    const days = linkedStop ? shown.days.map(entry => entry.id !== day.id ? entry : {
+      ...entry, stops: entry.stops.some(item => item.id === linkedStop.id)
+        ? entry.stops.map(item => item.id === linkedStop.id ? linkedStop : item) : [...entry.stops, linkedStop],
+    }) : shown.days
     change({ places: [...shown.places, place], days })
     openPlaces(place.id)
   }
@@ -413,17 +417,16 @@ function TripWorkspace({ trip, isOwner, uid, editMode, canEdit, accountControl, 
         {shown.sharing !== current.sharing && <p className="wide">儲存後會套用新的分享權限。</p>}
       </div></details>}
       </div>
-      <DayNavigation shown={shown} selected={day.id} choose={setSelected} />
       <section className="panel planner-day">
-        <DayCover day={day} index={dayIndex} startDate={shown.startDate} places={shown.places} />
-        <div className="actions planner-day-actions">
+        <DayCover day={day} index={dayIndex} startDate={shown.startDate} places={shown.places} total={shown.days.length} />
+        <DayNavigation shown={shown} selected={day.id} choose={setSelected} />
+        <DayEditor key={day.id} day={day} change={changeDay} places={shown.places} addPlace={addPlace} openPlace={openPlaces} dayActions={<div className="actions planner-day-actions">
           <button className="map planner-secondary" type="button" disabled={shown.days.length >= 60} onClick={() => addDay(shown.days.length)}><Plus size={16} />新增一天</button>
           <button className="map planner-secondary" type="button" disabled={shown.days.length >= 60} onClick={() => addDay(dayIndex + 1)}>在這天後插入</button>
           <button className="icon-button" type="button" aria-label="將這天往前移" disabled={dayIndex === 0} onClick={() => moveDay(-1)}><ArrowUp size={17} /></button>
           <button className="icon-button" type="button" aria-label="將這天往後移" disabled={dayIndex === shown.days.length - 1} onClick={() => moveDay(1)}><ArrowDown size={17} /></button>
           <button className="icon-button" type="button" aria-label="刪除這天" disabled={shown.days.length <= 1} onClick={removeDay}><Trash2 size={17} /></button>
-        </div>
-        <DayEditor day={day} change={changeDay} places={shown.places} addPlace={addPlace} openPlace={openPlaces} />
+        </div>} />
       </section>
       </>}
       <div className="planner-save-dock">

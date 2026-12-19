@@ -65,8 +65,6 @@ html:has(.trip-workspace) { scroll-padding-top:6rem; }
 .trip-workspace .planner-day-actions .planner-secondary { padding:.25rem .5rem; }
 .trip-workspace .planner-day-actions .icon-button { border:1px solid #c7d4e5; border-radius:.4rem; background:#fff; }
 .trip-workspace .planner-day-actions .icon-button:last-child { color:#a34147; }
-.trip-workspace .edit-stops { margin:.5rem 0; gap:.5rem; }
-.trip-workspace .edit-stops > li { padding:.65rem; }
 .trip-workspace .form-grid { gap:.5rem; margin-top:.45rem; }
 .trip-workspace .form-grid label { gap:.2rem; font-size:.82rem; }
 .trip-workspace .form-grid :is(input,select,textarea) { background:#f8faff; border-color:#cbd8e7; border-radius:.4rem; }

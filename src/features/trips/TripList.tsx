@@ -60,7 +60,7 @@ export default function TripList({ account }: { account: Editor | null }) {
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
     {uid && aiImportEnabled && <div id="import-trip-panel" hidden={panel !== 'import'}>
-      <AiTripImport uid={uid} renderDay={(day, change) => <DayEditor day={day} change={change} />} />
+      <AiTripImport uid={uid} renderDay={(day, change) => <DayEditor key={day.id} day={day} change={change} />} />
     </div>}
     <div className="planner-list">
       <HanoiCard account={account} deleting={deleting} remove={remove} />
