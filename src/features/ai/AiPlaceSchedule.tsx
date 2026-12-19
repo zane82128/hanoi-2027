@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Sparkles } from 'lucide-react'
+import { ChevronDown, Sparkles } from 'lucide-react'
 import { AiResponseError, schedulePlace, type PlaceSuggestion } from '../../services/aiImport'
 import type { Trip } from '../trips/trips'
 
@@ -55,7 +55,7 @@ export default function AiPlaceSchedule({ trip, saving, add, result }: {
   }
 
   return <details className="panel ai-place-schedule">
-    <summary className="map planner-secondary"><Sparkles size={17} />AI 安排地點</summary>
+    <summary className="map planner-secondary"><Sparkles size={17} />AI 安排地點<ChevronDown size={15} aria-hidden="true" /></summary>
     <form className="planner-create" onSubmit={arrange}>
       <p>AI 會先上網核對地點與旅程區域，確認適合的日期與時間後加入草稿。請先移除其中的私人資料。</p>
       <label>Google Maps 地點連結

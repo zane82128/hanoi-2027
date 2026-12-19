@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowDown, ArrowUp, BedDouble, CalendarDays, Coffee, Landmark, ListChecks, MapPin, Plus, ShoppingBag, StickyNote, Sunset, TrainFront, Trash2, Utensils, Plane } from 'lucide-react'
+import { ArrowDown, ArrowUp, BedDouble, CalendarDays, Coffee, FileText, Landmark, ListChecks, MapPin, Plus, ShoppingBag, StickyNote, Sunset, TrainFront, Trash2, Utensils, Plane } from 'lucide-react'
 import { MapLink } from '../../shared/components'
 import { guidePhotoExample, PlacePhoto } from '../guide/TripPlaces'
 import { splitScheduleNotes } from '../../shared/splitSchedule'
@@ -162,19 +162,20 @@ export function DayDetails({ day, index, startDate, places, openPlace }: {
       const { address, mapUrl, query } = placeLocation(stop, place)
       const category = stopCategory(stop, place)
       return <li key={stop.id} id={openPlace ? `trip-view-stop-${stop.id}` : undefined} tabIndex={openPlace ? -1 : undefined} data-category={category}>
-        <span className="planner-stop-time">{stop.time || '未定'}</span>
-        <span className="stop-category-icon timeline-marker"><CategoryIcon category={category} title={stop.title} /></span>
         <div className="planner-stop-content">
           <div className="trip-stop-summary">
-            <div><CategoryBadge category={category} /><strong className="trip-stop-title">{stop.title}</strong>
-              {address && <p>{address}</p>}{stop.note && <p>{stop.note}</p>}
-              <div className="actions">
-                {place && openPlace && <button className="map" type="button" onClick={() => openPlace(place.id)}>看介紹</button>}
-                {(query || mapUrl) && <MapLink query={query} url={mapUrl} />}
-              </div>
+            <span className="stop-category-icon timeline-marker"><CategoryIcon category={category} title={stop.title} /></span>
+            <div className="trip-stop-copy">
+              <div className="trip-stop-meta"><CategoryBadge category={category} /><span className="planner-stop-time">{stop.time || '未定'}</span></div>
+              <strong className="trip-stop-title">{stop.title}</strong>
+              {address && <p className="trip-stop-address">{address}</p>}{stop.note && <p className="trip-stop-note">{stop.note}</p>}
             </div>
             <StopThumbnail stop={stop} place={place} />
           </div>
+          {((place && openPlace) || query || mapUrl) && <div className="actions trip-stop-actions">
+            {(query || mapUrl) && <MapLink query={query} url={mapUrl} compact />}
+            {place && openPlace && <button className="map" type="button" onClick={() => openPlace(place.id)}><FileText size={16} aria-hidden="true" />看介紹</button>}
+          </div>}
         </div>
       </li>
     })}</ol> : <p>尚未安排活動。</p>}

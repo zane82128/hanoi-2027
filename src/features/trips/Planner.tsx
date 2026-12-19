@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ArrowDown, ArrowUp, ChevronDown, Download, Lock, Pencil, Plus, Printer, Save, Share2, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, CalendarDays, ChevronDown, Download, Eye, FileText, Lock, Pencil, Plus, Printer, Save, Settings2, Share2, Trash2 } from 'lucide-react'
 import { sharedEnabled, signInEditor, signOutEditor, subscribeEditor, type Editor } from '../../services/sharedItinerary'
 import {
   detachPlace, emptyDay, emptyPlace, emptyStop, hanoiTripId, httpsLink, mapsLink, maxTripPlaces,
@@ -13,6 +13,7 @@ import AiPlaceSchedule from '../ai/AiPlaceSchedule'
 import { FavoriteTripButton } from './TripFavorites'
 import { PlacesPanel } from '../guide/TripPlaces'
 import { DayCover, DayDetails, DayEditor, DayNavigation } from './TripDays'
+import './plannerLayout.css'
 
 export default function Planner({ tripId, editMode }: { tripId: string | null; editMode: boolean }) {
   const [account, setAccount] = useState<Editor | null>(null)
@@ -45,7 +46,7 @@ export default function Planner({ tripId, editMode }: { tripId: string | null; e
     <header className="site-header planner-header"><div className="shell header-inner">
       <a className="brand" href="#trips">我的旅程</a>
       <div className="actions">
-        {account && <span className="planner-email">{account.email}</span>}
+        {account && <span className="planner-email" title={account.email}>{account.email}</span>}
         {sharedEnabled && <button className="map" type="button" disabled={authBusy} onClick={() => void changeAccount()}>{account ? '登出' : '使用 Google 登入'}</button>}
       </div>
     </div></header>
@@ -344,21 +345,30 @@ function TripWorkspace({ trip, isOwner, uid, editMode, canEdit, onDirty }: { tri
       else if (dirty) { clearGuideDraft(); setDraft(null) }
     }}>回我的旅程</a>
     <div className="trip-heading">
+      <div className="trip-heading-info">
       <div className="trip-heading-title"><h1>{shown.title || current.title}</h1>
         <span className="trip-mode">{isEditing ? '編輯模式' : '查看模式'}</span>
       </div>
       <div className="actions trip-heading-meta">
         {shown.destination && <p>{shown.destination}</p>}
         {isOwner ? isEditing
-          ? <button type="button" className="planner-sharing" title="前往分享權限" onClick={() => document.getElementById('trip-sharing')?.focus()}>{sharingLabel}<ChevronDown size={13} /></button>
+          ? <button type="button" className="planner-sharing" title="前往分享權限" onClick={() => {
+            setPlaceView(null)
+            window.requestAnimationFrame(() => {
+              const sharing = document.getElementById('trip-sharing')
+              const settings = sharing?.closest('details')
+              if (settings) settings.open = true
+              sharing?.focus()
+            })
+          }}>{sharingLabel}<ChevronDown size={13} /></button>
           : <a className="planner-sharing" href={tripLink(current.id, true)} title="編輯分享權限">{sharingLabel}<ChevronDown size={13} /></a>
           : <span className="planner-sharing">{sharingLabel}</span>}
       </div>
-    </div>
-    {current.id === hanoiTripId && <a className="map" href="#trip-info">河內旅遊資料</a>}
+      {current.id === hanoiTripId && <a className="map" href="#trip-info">河內旅遊資料</a>}
+      </div>
     <div className="actions trip-export">
       {canEdit && !isEditing && <a className="button" href={tripLink(current.id, true)}><Pencil size={16} />編輯旅程</a>}
-      {isEditing && <a className="map planner-secondary" href={tripLink(current.id)}>查看旅程</a>}
+      {isEditing && <a className="map planner-secondary" href={tripLink(current.id)}><Eye size={16} />查看旅程</a>}
       <details className="trip-export-menu" onKeyDown={event => {
         if (event.key !== 'Escape' || !event.currentTarget.open) return
         event.currentTarget.open = false
@@ -373,9 +383,10 @@ function TripWorkspace({ trip, isOwner, uid, editMode, canEdit, onDirty }: { tri
       {!isEditing && !isOwner && uid && current.sharing !== 'private' && <FavoriteTripButton uid={uid} id={current.id} />}
       {current.sharing !== 'private' && <button className="map planner-secondary" type="button" onClick={() => void copyLink()}><Share2 size={16} />複製分享連結</button>}
     </div>
+    </div>
     <nav className="trip-section-nav" aria-label="旅程內容">
-      <button type="button" className="map planner-secondary" aria-pressed={placeView === null} onClick={() => setPlaceView(null)}>每日行程</button>
-      <button type="button" className="map planner-secondary" aria-pressed={placeView !== null} onClick={() => setPlaceView(shown.places[0]?.id ?? '')}>旅程背景資料</button>
+      <button type="button" className="map planner-secondary" aria-pressed={placeView === null} onClick={() => setPlaceView(null)}><CalendarDays size={17} aria-hidden="true" />每日行程</button>
+      <button type="button" className="map planner-secondary" aria-pressed={placeView !== null} onClick={() => setPlaceView(shown.places[0]?.id ?? '')}><FileText size={17} aria-hidden="true" />旅程背景資料</button>
     </nav>
     {shareLink && <label className="planner-field">分享連結<input readOnly value={shareLink} onFocus={event => event.target.select()} /></label>}
     {isEditing && <fieldset disabled={saving} className="planner-edit">
@@ -389,18 +400,20 @@ function TripWorkspace({ trip, isOwner, uid, editMode, canEdit, onDirty }: { tri
             if (placeView === '') setPlaceView(places[0]?.id ?? '')
           } }} /></div>
       {placeView === null && <>
+      <div className="trip-editor-tools">
       {aiImportEnabled && <AiPlaceSchedule trip={shown} saving={saving} add={addSuggestedPlace}
         result={placedStop && lastPlacement && placedDay ? {
           title: placedStop.title, time: placedStop.time, day: shown.days.indexOf(placedDay) + 1,
           reason: lastPlacement.reason, show: showPlacement, undo: undoPlacement,
         } : undefined} />}
-      {isOwner && <div className="panel form-grid">
+      {isOwner && <details className="panel trip-settings"><summary className="map planner-secondary"><Settings2 size={17} />旅程設定<ChevronDown size={15} /></summary><div className="form-grid">
         <label>旅程名稱<input maxLength={100} value={shown.title} onChange={event => change({ title: event.target.value })} /></label>
         <label>目的地<input maxLength={100} value={shown.destination} onChange={event => change({ destination: event.target.value })} /></label>
         <label>出發日期<input type="date" value={shown.startDate} onChange={event => change({ startDate: event.target.value })} /></label>
         <label>分享權限<select id="trip-sharing" value={shown.sharing} onChange={event => change({ sharing: event.target.value as Sharing })}>{Object.entries(sharingLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
         {shown.sharing !== current.sharing && <p className="wide">儲存後會套用新的分享權限。</p>}
-      </div>}
+      </div></details>}
+      </div>
       <DayNavigation shown={shown} selected={day.id} choose={setSelected} />
       <section className="panel planner-day">
         <DayCover day={day} index={dayIndex} startDate={shown.startDate} places={shown.places} />
