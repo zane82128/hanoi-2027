@@ -355,12 +355,15 @@ function TripWorkspace({ trip, isOwner, uid, editMode, canEdit, accountControl, 
         <div className="trip-toolbar-actions">
           {canEdit && !isEditing && <a className="trip-tool-icon" href={tripLink(current.id, true)} aria-label="編輯旅程" title="編輯旅程"><Pencil size={20} aria-hidden="true" /></a>}
           {isEditing && <a className="trip-tool-icon" href={tripLink(current.id)} aria-label="查看旅程" title="查看旅程"><Eye size={20} aria-hidden="true" /></a>}
-          {current.sharing !== 'private' && <button className="trip-tool-icon" type="button" aria-label="複製分享連結" title="複製分享連結" onClick={() => void copyLink()}><Share2 size={20} aria-hidden="true" /></button>}
-          <TripToolbarMenu label="匯出" icon={<Download size={20} aria-hidden="true" />}>
+        </div>
+      </div>
+      <nav className="trip-section-nav" aria-label="旅程內容">
+        <button type="button" className="map planner-secondary" aria-label="每日行程" aria-pressed={placeView === null} onClick={() => setPlaceView(null)}><CalendarDays size={19} aria-hidden="true" />行程</button>
+        <button type="button" className="map planner-secondary" aria-label="旅程背景資料" aria-pressed={placeView !== null} onClick={() => setPlaceView(shown.places[0]?.id ?? '')}><FileText size={19} aria-hidden="true" />資料</button>
+        <TripToolbarMenu label="更多旅程操作" icon={<><Ellipsis size={23} aria-hidden="true" /><span>更多</span></>}>
+            {current.sharing !== 'private' && <button type="button" onClick={event => runExport(event.currentTarget, () => void copyLink())}><Share2 size={17} />複製分享連結</button>}
             <button type="button" onClick={event => runExport(event.currentTarget, () => downloadTrip(shown))}><Download size={17} />下載純文字</button>
             <button type="button" onClick={event => runExport(event.currentTarget, () => window.print())}><Printer size={17} />列印或另存 PDF</button>
-          </TripToolbarMenu>
-          <TripToolbarMenu label="更多旅程操作" icon={<Ellipsis size={23} aria-hidden="true" />}>
             {shown.destination && <p className="trip-menu-meta">{shown.destination}</p>}
             <p className="trip-menu-meta">{current.sharing === 'private' ? <Lock size={15} /> : <Share2 size={15} />}{sharingLabels[current.sharing]}</p>
             {isOwner && (isEditing
@@ -380,12 +383,7 @@ function TripWorkspace({ trip, isOwner, uid, editMode, canEdit, accountControl, 
             {sharedEnabled && <button type="button" disabled={accountControl.busy} onClick={() => void accountControl.change()}>
               {accountControl.account ? <><LogOut size={17} />登出</> : <><LogIn size={17} />使用 Google 登入</>}
             </button>}
-          </TripToolbarMenu>
-        </div>
-      </div>
-      <nav className="trip-section-nav" aria-label="旅程內容">
-        <button type="button" className="map planner-secondary" aria-label="每日行程" aria-pressed={placeView === null} onClick={() => setPlaceView(null)}><CalendarDays size={17} aria-hidden="true" />行程</button>
-        <button type="button" className="map planner-secondary" aria-label="旅程背景資料" aria-pressed={placeView !== null} onClick={() => setPlaceView(shown.places[0]?.id ?? '')}><FileText size={17} aria-hidden="true" />資料</button>
+        </TripToolbarMenu>
       </nav>
     </header>
     {!isEditing && notice && <p role="status" className="trip-toolbar-notice">{notice}</p>}
@@ -443,8 +441,7 @@ function TripWorkspace({ trip, isOwner, uid, editMode, canEdit, accountControl, 
     {!isEditing && <>
 
       {placeView !== null ? <PlacesPanel places={shown.places} selected={placeView} days={shown.days} showStop={showGuideStop} select={setPlaceView} /> : <>
-        <DayNavigation shown={shown} selected={day.id} choose={setSelected} />
-        <div className="panel planner-day"><DayDetails day={day} index={dayIndex} startDate={shown.startDate} places={shown.places} openPlace={openPlaces} /></div>
+        <div className="panel planner-day"><DayDetails day={day} index={dayIndex} startDate={shown.startDate} places={shown.places} total={shown.days.length} openPlace={openPlaces} navigation={<DayNavigation shown={shown} selected={day.id} choose={setSelected} />} /></div>
       </>}
     </>}
     <div className="trip-print"><h1>{shown.title}</h1><p>{shown.destination}</p>

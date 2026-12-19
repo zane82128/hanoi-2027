@@ -1,16 +1,19 @@
-/* Compact itinerary cards with the time and category in the card header. */
-/* A compact destination strip with a quiet, continuous itinerary list. */
+/* Destination photography and distinct itinerary surfaces. */
 .trip-day-cover {
-  display:flex; align-items:center; gap:.7rem; min-height:4rem; padding:.4rem .6rem;
-  background:#e1ebf6; color:#193653; border-radius:.55rem;
+  position:relative; isolation:isolate; display:flex; align-items:flex-end;
+  min-height:9rem; padding:1.25rem; overflow:hidden; border-radius:1rem;
+  background:#d7e3ef; color:#18344f;
 }
-.trip-day-cover > img { width:5.6rem; height:3.4rem; object-fit:cover; border-radius:.4rem; flex:none; }
-.trip-day-cover-content { flex:1; min-width:0; }
-.trip-day-cover .trip-day-date { display:flex; align-items:center; gap:.5rem; font-size:.76rem; font-weight:700; color:#365b80; }
-.trip-day-date time { font-variant-numeric:tabular-nums; }
-.planner-main .trip-day-cover h2 { font-size:clamp(1.05rem,2.2vw,1.45rem); color:#193653; font-weight:750; line-height:1.25; margin:.15rem 0 0; overflow-wrap:anywhere; }
-.trip-day-credit { display:grid; place-items:center; width:44px; height:44px; flex:none; border-radius:.35rem; color:#365b80; }
-.trip-day-credit:hover { background:white; }
+.trip-day-cover[data-photo="true"] { min-height:clamp(10rem,26vw,16rem); color:#fff; background:#18344f; }
+.trip-day-cover > img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:-2; }
+.trip-day-cover[data-photo="true"]::before { content:""; position:absolute; inset:0; background:linear-gradient(0deg,#0b294ac7,transparent 85%); z-index:-1; }
+.trip-day-cover-content { flex:1; min-width:0; display:flex; flex-direction:column-reverse; align-items:flex-start; gap:.4rem; }
+.trip-day-cover .trip-day-date { font-size:.8rem; font-weight:650; color:inherit; background:#ffffff50; border-radius:.4rem; padding:.2rem .5rem; }
+.trip-print-date { display:none; }
+.trip-day-cover[data-photo="true"] .trip-day-date { background:#18344fc9; }
+.planner-main .trip-day-cover h2 { font-size:clamp(1.5rem,3.5vw,2.2rem); color:inherit; font-weight:730; line-height:1.2; margin:0; overflow-wrap:anywhere; }
+.trip-day-credit { display:grid; place-items:center; width:44px; height:44px; flex:none; border-radius:50%; color:inherit; }
+.trip-day-credit:hover { background:#ffffff30; }
 
 [data-category="transport"] { --stop-color: #245d91; --stop-soft: #e6f1fb; }
 [data-category="restaurant"] { --stop-color: #a64e17; --stop-soft: #fff0df; }
@@ -32,38 +35,40 @@
   background:var(--stop-soft,#edf0ed);
 }
 .planner-day-details .planner-timeline {
-  margin:.5rem 0 .7rem; padding:0 .55rem; position:relative; display:block;
-  border:1px solid #d8e2ee; border-radius:.65rem; background:#fff; list-style:none;
+  margin:.45rem 0 1rem; padding:0; display:grid; gap:.75rem; list-style:none;
 }
-.planner-day-details .planner-timeline::before { content:""; position:absolute; top:1.4rem; bottom:1.4rem; left:1.58rem; width:1px; background:#d6e2ee; }
-.planner-day-details .planner-timeline li { position:relative; display:block; border:0; padding:0; scroll-margin-top:5.5rem; }
-.planner-day-details .planner-stop-content { min-width:0; padding:.5rem 0; }
-.planner-day-details .planner-timeline li + li .planner-stop-content { border-top:1px solid #e1e8f2; }
+.planner-day-details .planner-timeline li { min-width:0; border:0; padding:0; scroll-margin-top:5.5rem; }
+.planner-day-details .planner-stop-content {
+  min-width:0; padding:1rem .9rem; border-radius:1rem; background:#fff;
+  box-shadow:0 2px 8px #18344f0d;
+}
 .planner-day-details .planner-stop-content .trip-stop-summary {
-  display:grid; grid-template-columns:2rem minmax(0,1fr) auto; align-items:center; gap:.4rem;
+  position:relative; display:grid; grid-template-columns:2.5rem minmax(0,1fr) auto; align-items:center; gap:.65rem; min-height:3.4rem;
 }
 .planner-day-details .planner-stop-content .trip-stop-summary:has(.trip-place-photo) {
-  grid-template-columns:2rem minmax(0,1fr) clamp(3.25rem,12vw,5rem) auto;
+  grid-template-columns:2.5rem minmax(0,1fr) clamp(3.5rem,18vw,6rem) auto;
 }
 .trip-stop-summary .timeline-marker {
-  width:2rem; height:2rem; border-radius:50%; color:var(--stop-color); background:var(--stop-soft);
-  box-shadow:0 0 0 .2rem #fff; position:relative; z-index:0;
+  width:2.5rem; height:2.5rem; border-radius:.8rem; color:var(--stop-color); background:var(--stop-soft);
 }
 .trip-stop-copy { min-width:0; }
-.planner-day-details .planner-stop-time { display:block; font-size:.9rem; font-weight:800; color:#263c57; font-variant-numeric:tabular-nums; line-height:1.3; padding:0; margin:0; overflow-wrap:anywhere; }
-.planner-stop-content .trip-stop-title { display:block; font-size:clamp(.94rem,1.7vw,1.07rem); font-weight:650; color:#192e49; margin:.1rem 0; line-height:1.35; overflow-wrap:anywhere; }
-.planner-day-details .trip-stop-summary .trip-place-photo { width:100%; margin:0; border-radius:.35rem; }
-.planner-day-details .trip-stop-summary .trip-place-photo img { width:100%; aspect-ratio:1; object-fit:cover; border-radius:.35rem; }
+.planner-day-details .planner-stop-time { display:block; font-size:.83rem; font-weight:650; color:#536e87; font-variant-numeric:tabular-nums; line-height:1.3; padding:0; margin:0 0 .3rem; overflow-wrap:anywhere; }
+.planner-stop-content .trip-stop-title { display:block; font-size:clamp(.95rem,1.7vw,1.1rem); font-weight:680; color:#18344f; margin:0; line-height:1.45; overflow-wrap:anywhere; }
+.planner-day-details .trip-stop-summary .trip-place-photo { width:100%; margin:0; border-radius:.65rem; }
+.planner-day-details .trip-stop-summary .trip-place-photo img { width:100%; aspect-ratio:1; object-fit:cover; border-radius:.65rem; }
 .planner-day-details .trip-stop-summary figcaption { display:none; }
 .planner-day-details .trip-stop-summary .trip-place-photo-missing { display:none; }
-.planner-day-details .trip-stop-actions { display:flex; flex-wrap:nowrap; gap:0; margin:0; border:0; padding:0; }
-.planner-day-details .trip-stop-actions .map { display:inline-grid; place-items:center; width:44px; min-width:44px; height:44px; padding:0; border-radius:.45rem; text-decoration:none; color:#365b80; }
+.planner-day-details .trip-stop-actions { display:flex; gap:0; margin:0; border:0; padding:0; }
+.planner-day-details .trip-stop-actions .map { display:grid; place-items:center; width:44px; min-width:44px; height:44px; padding:0; border-radius:.6rem; text-decoration:none; color:#315e86; }
+.planner-day-details .trip-stop-actions button::before { content:""; position:absolute; inset:0; border-radius:.75rem; }
+.planner-day-details .trip-stop-actions button:focus-visible::before { outline:2px solid #315e86; outline-offset:4px; }
 .planner-day-details .trip-stop-actions .map:hover,.planner-day-details .trip-stop-actions .map[aria-expanded="true"] { background:#e5eef8; }
-.trip-stop-detail { margin:.35rem 0 0 2.4rem; padding:.55rem .65rem; border-radius:.4rem; background:#f1f5fa; color:#405770; }
-.trip-stop-detail p { font-size:.82rem; line-height:1.5; overflow-wrap:anywhere; white-space:pre-wrap; }
+.planner-day-details .trip-stop-actions .map[aria-expanded="true"] svg { transform:rotate(90deg); }
+.trip-stop-detail { margin:.75rem 0 0; padding:.9rem 1rem; border-radius:.65rem; background:#f1f6fc; color:#405770; }
+.trip-stop-detail p { font-size:.875rem; line-height:1.6; overflow-wrap:anywhere; white-space:pre-wrap; }
 .trip-stop-detail p > svg { display:inline-block; vertical-align:middle; }
-.trip-stop-detail .map { font-size:.8rem; margin-right:.5rem; }
-.trip-stop-detail .trip-stop-photo-credit { font-size:.7rem; }
+.trip-stop-detail .map { font-size:.875rem; margin-right:.5rem; }
+.trip-stop-detail .trip-stop-photo-credit { font-size:.75rem; }
 .trip-day-extra { padding:.65rem .75rem; margin-top:.55rem; border-radius:.55rem; background:#eaf0f8; border:1px solid #cfdaea; }
 .planner-main .trip-day-extra h3 { margin:0 0 .25rem; display:flex; align-items:center; gap:.4rem; font-family:inherit; font-weight:700; font-size:.92rem; color:var(--green); }
 .planner-main .trip-day-extra p { font-size:.86rem; line-height:1.5; }
@@ -73,26 +78,25 @@
 .edit-stop-header { flex-wrap:wrap; }
 
 @media (min-width:40rem) {
-  .planner-day-details .planner-timeline { padding-inline:.85rem; }
-  .planner-day-details .planner-timeline::before { left:1.85rem; }
-  .planner-day-details .planner-stop-content { padding:.65rem 0; }
-  .planner-day-details .planner-stop-content .trip-stop-summary { gap:.7rem; }
+  .planner-day-details .planner-stop-content { padding:1.15rem 1.4rem; }
+  .planner-day-details .planner-stop-content .trip-stop-summary { gap:1rem; }
 }
 @media (max-width:39.999rem) {
-  .trip-day-cover { padding:.3rem .45rem; }
-  .trip-day-cover > img { width:4.5rem; height:3rem; }
-  .trip-day-credit { width:44px; }
-  .planner-day-details .planner-timeline { padding-inline:.35rem; }
-  .planner-day-details .planner-timeline::before { left:1.35rem; }
-  .planner-day-details .planner-stop-content { padding:.4rem 0; }
-  .planner-day-details .planner-stop-content .trip-stop-summary { gap:.3rem; }
-  .timeline-marker svg { width:17px; height:17px; }
-  .trip-stop-detail { margin-left:2.3rem; }
+  .trip-day-cover { padding:1rem; }
+  .planner-day-details .planner-stop-content { padding:.9rem .65rem; }
+  .planner-day-details .planner-stop-content .trip-stop-summary { gap:.45rem; }
+  .planner-day-details .planner-stop-content .trip-stop-summary:has(.trip-place-photo) {
+    grid-template-columns:2.15rem minmax(0,1fr) clamp(3.25rem,16vw,4.5rem) 44px;
+  }
+  .trip-stop-summary .timeline-marker { width:2.15rem; height:2.15rem; }
 }
 @media print {
   .trip-day-cover,.trip-day-cover[data-photo="true"] { min-height:0; background:none; color:black; }
   .trip-day-cover > img,.trip-day-credit { display:none; }
   .trip-day-cover-content { padding:.3rem 0; }
+  .trip-day-cover[data-photo="true"]::before { display:none; }
+  .trip-day-cover .trip-day-date { background:none; }
+  .trip-print-date { display:inline; }
   .planner-main .trip-day-cover h2,.trip-day-date time { color:black; }
   .planner-day-details .planner-stop-content { box-shadow:none; }
   .stop-category-icon { color:var(--stop-color); background:white; }

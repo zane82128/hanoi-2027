@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { ArrowDown, ArrowUp, BedDouble, Coffee, FileText, Info, Landmark, MapPin, Plus, ShoppingBag, StickyNote, Sunset, TrainFront, Trash2, Utensils, Plane } from 'lucide-react'
+import { useRef, useState, type ReactNode } from 'react'
+import { ArrowDown, ArrowUp, BedDouble, Check, ChevronDown, ChevronLeft, ChevronRight, X, Coffee, Info, Landmark, MapPin, Plus, ShoppingBag, StickyNote, Sunset, TrainFront, Trash2, Utensils, Plane } from 'lucide-react'
 import { MapLink } from '../../shared/components'
 import { guidePhotoExample, PlacePhoto } from '../guide/TripPlaces'
 import { splitScheduleNotes } from '../../shared/splitSchedule'
@@ -40,7 +40,7 @@ function dayCover(day: TripDay, places: TripPlace[]) {
   return null
 }
 
-export function DayCover({ day, index, startDate, places }: { day: TripDay; index: number; startDate: string; places: TripPlace[] }) {
+export function DayCover({ day, index, startDate, places, total }: { day: TripDay; index: number; startDate: string; places: TripPlace[]; total?: number }) {
   const cover = dayCover(day, places)
   const [failedSrc, setFailedSrc] = useState('')
   const date = tripDate(startDate, index)
@@ -48,7 +48,7 @@ export function DayCover({ day, index, startDate, places }: { day: TripDay; inde
   return <header className="trip-day-cover" data-photo={hasPhoto}>
     {hasPhoto && <img src={cover.src} alt={cover.subject} decoding="async" referrerPolicy="no-referrer" onError={() => setFailedSrc(cover.src)} />}
     <div className="trip-day-cover-content">
-      <div className="trip-day-date">Day {index + 1}{date && <time dateTime={date}>{date.slice(5).replace('-', '/')}</time>}</div>
+      <div className="trip-day-date">Day {index + 1}{total && ` / ${total}`}{date && <time className="trip-print-date" dateTime={date}> {date}</time>}</div>
       <h2>{day.title.replace(/^\d{1,2}\/\d{1,2}\s*[（(][^）)]*[）)]\s*/u, '') || '當日行程'}</h2>
     </div>
     {hasPhoto && cover.credit && <a className="trip-day-credit" href={cover.credit} target="_blank" rel="noreferrer"
@@ -67,16 +67,31 @@ function StopThumbnail({ stop, place }: { stop: TripStop; place?: TripPlace }) {
 }
 
 export function DayNavigation({ shown, selected, choose }: { shown: Trip; selected: string; choose: (id: string) => void }) {
-  const selectedId = shown.days.find(day => day.id === selected)?.id ?? shown.days[0].id
-  return <div className="planner-dates" data-compact={shown.days.length <= 6} role="group" aria-label="選擇旅程天數">
-    {shown.days.map((day, index) => <button key={day.id} type="button" aria-pressed={selectedId === day.id} onClick={() => {
-      choose(day.id)
-      if (window.matchMedia('(max-width: 39.999rem)').matches) {
-        window.requestAnimationFrame(() => document.querySelector('.planner-day')?.scrollIntoView({ block: 'start' }))
-      }
+  const index = Math.max(0, shown.days.findIndex(day => day.id === selected))
+  const dialog = useRef<HTMLDialogElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  function label(dayIndex: number) {
+    const date = tripDate(shown.startDate, dayIndex)
+    return date ? new Intl.DateTimeFormat('zh-TW', { month: 'long', day: 'numeric', weekday: 'short', timeZone: 'UTC' }).format(new Date(date)) : `Day ${dayIndex + 1}`
+  }
+  function select(dayIndex: number) {
+    choose(shown.days[dayIndex].id)
+    if (dialog.current?.open) dialog.current.close()
+  }
+  return <div className="planner-dates" role="group" aria-label="選擇旅程天數">
+    <button type="button" aria-label="上一天" disabled={index === 0} onClick={() => select(index - 1)}><ChevronLeft size={22} /></button>
+    <button ref={trigger} className="trip-date-trigger" type="button" aria-haspopup="dialog" aria-label={`選擇日期：${label(index)}`} onClick={() => dialog.current?.showModal()}>{label(index)} <ChevronDown size={17} /></button>
+    <button type="button" aria-label="下一天" disabled={index === shown.days.length - 1} onClick={() => select(index + 1)}><ChevronRight size={22} /></button>
+    <dialog ref={dialog} className="trip-date-dialog" aria-label="選擇日期" onClose={() => trigger.current?.focus({ preventScroll: true })} onClick={event => {
+      if (event.target === event.currentTarget) event.currentTarget.close()
     }}>
-      Day {index + 1}<small>{tripDate(shown.startDate, index).slice(5).replace('-', '/')}</small>
-    </button>)}
+      <div className="trip-date-sheet">
+        <header><h2>選擇日期</h2><button type="button" aria-label="關閉日期選擇" onClick={() => dialog.current?.close()}><X size={21} /></button></header>
+        <div className="trip-date-options">{shown.days.map((day, dayIndex) => <button key={day.id} type="button" aria-pressed={index === dayIndex} onClick={() => select(dayIndex)}>
+          <span>{label(dayIndex)}</span><small>{day.title.replace(/^\d{1,2}\/\d{1,2}\s*[（(][^）)]*[）)]\s*/u, '') || `Day ${dayIndex + 1}`}</small>{index === dayIndex && <Check size={19} aria-hidden="true" />}
+        </button>)}</div>
+      </div>
+    </dialog>
   </div>
 }
 
@@ -152,11 +167,12 @@ export function DayEditor({ day, change, places, addPlace, openPlace }: {
   </>
 }
 
-export function DayDetails({ day, index, startDate, places, openPlace }: {
-  day: TripDay; index: number; startDate: string; places: TripPlace[]; openPlace?: (id: string) => void
+export function DayDetails({ day, index, startDate, places, openPlace, navigation, total }: {
+  day: TripDay; index: number; startDate: string; places: TripPlace[]; openPlace?: (id: string) => void; navigation?: ReactNode; total?: number
 }) {
   return <section className="planner-day-details">
-    <DayCover day={day} index={index} startDate={startDate} places={places} />
+    <DayCover day={day} index={index} startDate={startDate} places={places} total={total} />
+    {navigation}
     {day.stops.length ? <ol className="planner-timeline">{day.stops.map(stop =>
       <TimelineStop key={stop.id} stop={stop} place={places.find(entry => entry.id === stop.placeId)} openPlace={openPlace} />
     )}</ol> : <p>尚未安排活動。</p>}
@@ -186,14 +202,14 @@ function TimelineStop({ stop, place, openPlace }: {
         </div>
         <StopThumbnail stop={stop} place={place} />
         {openPlace && <div className="actions trip-stop-actions">
-          {(query || mapUrl) && <MapLink query={query} url={mapUrl} iconOnly />}
           <button className="map" type="button" aria-expanded={expanded} aria-controls={detailId}
             aria-label={`查看詳細資料：${stop.title}`} title="詳細資料" onClick={() => setExpanded(value => !value)}>
-            <FileText size={20} aria-hidden="true" />
+            <ChevronRight size={20} aria-hidden="true" />
           </button>
         </div>}
       </div>
       <div className="trip-stop-detail" id={openPlace ? detailId : undefined} hidden={!!openPlace && !expanded}>
+        {(query || mapUrl) && <MapLink query={query} url={mapUrl} />}
         {address && <p><MapPin size={14} aria-hidden="true" /> {address}</p>}
         {stop.note && <p className="trip-stop-note">{stop.note}</p>}
         {place?.description && <p>{place.description}</p>}
