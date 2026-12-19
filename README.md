@@ -45,7 +45,8 @@ joural_page/
 | 旅程背景卡片、詳細資料彈窗 | [src/features/guide/TripPlaces.tsx](src/features/guide/TripPlaces.tsx) |
 | 背景資料的搜尋與照片來源 | [worker/guide/guideSources.mjs](worker/guide/guideSources.mjs) |
 | 背景資料整理與批次核對 | [src/features/guide/TripGuideResearch.tsx](src/features/guide/TripGuideResearch.tsx)、[worker/guide/guideResearch.mjs](worker/guide/guideResearch.mjs) |
-| 每日行程編輯和查看 | [src/features/trips/TripDays.tsx](src/features/trips/TripDays.tsx) |
+| 每日行程編輯、封面、時間軸 | [src/features/trips/TripDays.tsx](src/features/trips/TripDays.tsx)、[src/features/trips/tripDays.css](src/features/trips/tripDays.css) |
+| 行程類別、自動辨識規則 | [src/shared/stopCategories.ts](src/shared/stopCategories.ts) |
 | 旅程保存、分享、刪除 | [src/features/trips/trips.ts](src/features/trips/trips.ts) |
 | 網站全域樣式 | [src/styles/styles.css](src/styles/styles.css) |
 

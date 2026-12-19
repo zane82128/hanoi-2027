@@ -1,3 +1,5 @@
+import type { StopCategory } from '../../shared/stopCategories'
+
 export const sharingLabels = {
   private: '私人',
   view: '持連結可查看',
@@ -15,7 +17,7 @@ export function tripShareLink(id: string) {
 export type Sharing = keyof typeof sharingLabels
 export interface TripStop {
   id: string; title: string; time: string; location: string; note: string
-  placeId?: string; mapUrl?: string
+  placeId?: string; mapUrl?: string; category?: StopCategory
 }
 export const placeCategories = {
   restaurant: '餐廳', attraction: '景點', lodging: '住宿', other: '其他',

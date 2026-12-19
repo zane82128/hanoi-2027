@@ -191,10 +191,10 @@ test('itinerary import authenticates Google accounts, validates Groq output and 
   result = { ...plan, startDate: '2027-02-30' }
   assert.equal((await send(signed)).status, 422)
   const arrange = (input = schedule) => send(signed, JSON.stringify(input), origin, 'schedule-place')
-  result = { decision: 'accept', source: 'https://example.com/restaurant', day: 1, before: 0, time: '08:30', reason: 'Near the morning itinerary.' }
+  result = { decision: 'accept', source: 'https://example.com/restaurant', day: 1, before: 0, time: '08:30', reason: 'Near the morning itinerary.', category: 'restaurant' }
   const placed = await arrange()
   assert.equal(placed.status, 200)
-  assert.deepEqual(await placed.json(), { day: result.day, before: result.before, time: result.time, reason: result.reason, title: '16 Bánh Cuốn Bà Xuân',
+  assert.deepEqual(await placed.json(), { day: result.day, before: result.before, time: result.time, reason: result.reason, category: 'restaurant', title: '16 Bánh Cuốn Bà Xuân',
     address: 'Dốc P. Hoè Nhai, Ba Đình, Hà Nội', mapLink: mapsLink })
   result = { ...result, before: 4 }
   assert.equal((await arrange()).status, 422)

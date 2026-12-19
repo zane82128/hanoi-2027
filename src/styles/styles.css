@@ -163,12 +163,9 @@ button.planner-sharing:hover, a.planner-sharing:hover { text-decoration:underlin
 .planner-save-status[data-dirty=true] { color:var(--green); font-weight:650; }
 .planner-day-details p { white-space:pre-wrap; }
 .planner-timeline { list-style:none; padding:0; margin:.8rem 0; }
-.planner-timeline li { display:grid; grid-template-columns:minmax(0,1fr); gap:.3rem .85rem; border-top:1px solid var(--line); padding:.75rem 0; }
-.planner-timeline li:has(.planner-stop-time) { grid-template-columns:minmax(4.5rem,7.5rem) minmax(0,1fr); }
 .planner-stop-time { font-weight:650; font-variant-numeric:tabular-nums; color:var(--green); font-size:.88rem; }
 .planner-stop-content p { color:var(--muted); font-size:.92rem; }
 @media (max-width: 39.999rem) {
-  .planner-timeline li:has(.planner-stop-time) { grid-template-columns:minmax(4.2rem,5.4rem) minmax(0,1fr); }
   .trip-workspace[data-editing=true] { padding-bottom:9rem; }
 }
 .trip-print { display:none; }

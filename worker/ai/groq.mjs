@@ -1,3 +1,4 @@
+import { stopCategories } from '../../src/shared/stopCategories.ts'
 export const groqModel = 'openai/gpt-oss-120b'
 const groqUrl = 'https://api.groq.com/openai/v1/chat/completions'
 const string = { type: 'string' }
@@ -7,7 +8,7 @@ const schema = object({
   title: string, destination: string, startDate: string, warnings: list(string),
   days: list(object({
     title: string, lodging: string, notes: string,
-    stops: list(object({ title: string, time: string, location: string, note: string })),
+    stops: list(object({ title: string, time: string, location: string, note: string, category: { type: 'string', enum: Object.keys(stopCategories) } })),
   })),
 })
 export function requestGroq(apiKey, system, content, maxTokens, jsonObject, browse = false) {

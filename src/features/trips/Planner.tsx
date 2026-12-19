@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, ChevronDown, Download, Lock, Pencil, Plus, Printer,
 import { sharedEnabled, signInEditor, signOutEditor, subscribeEditor, type Editor } from '../../services/sharedItinerary'
 import {
   detachPlace, emptyDay, emptyPlace, emptyStop, hanoiTripId, httpsLink, mapsLink, maxTripPlaces,
-  placeLocation, sharingLabels, tripDate, tripLink, tripShareLink, updateTrip, watchTrip,
+  placeLocation, sharingLabels, tripLink, tripShareLink, updateTrip, watchTrip,
   type Sharing, type Trip, type TripDay, type TripPlace, type TripStop,
 } from './trips'
 import { downloadTrip } from './tripExport'
@@ -12,7 +12,7 @@ import { aiImportEnabled, type PlaceSuggestion } from '../../services/aiImport'
 import AiPlaceSchedule from '../ai/AiPlaceSchedule'
 import { FavoriteTripButton } from './TripFavorites'
 import { PlacesPanel } from '../guide/TripPlaces'
-import { DayDetails, DayEditor, DayNavigation } from './TripDays'
+import { DayCover, DayDetails, DayEditor, DayNavigation } from './TripDays'
 
 export default function Planner({ tripId, editMode }: { tripId: string | null; editMode: boolean }) {
   const [account, setAccount] = useState<Editor | null>(null)
@@ -232,6 +232,7 @@ function TripWorkspace({ trip, isOwner, uid, editMode, canEdit, onDirty }: { tri
     const place = existing ?? createdPlace
     const stop: TripStop = {
       ...emptyStop(), title: suggestion.title, time: suggestion.time, location: suggestion.address,
+      ...(suggestion.category ? { category: suggestion.category } : {}),
       ...(place ? { placeId: place.id } : mapUrl ? { mapUrl } : {}),
     }
     const stops = [...target.stops]
@@ -402,7 +403,7 @@ function TripWorkspace({ trip, isOwner, uid, editMode, canEdit, onDirty }: { tri
       </div>}
       <DayNavigation shown={shown} selected={day.id} choose={setSelected} />
       <section className="panel planner-day">
-        <h2>Day {dayIndex + 1}{tripDate(shown.startDate, dayIndex) && ' · ' + tripDate(shown.startDate, dayIndex)}</h2>
+        <DayCover day={day} index={dayIndex} startDate={shown.startDate} places={shown.places} />
         <div className="actions planner-day-actions">
           <button className="map planner-secondary" type="button" disabled={shown.days.length >= 60} onClick={() => addDay(shown.days.length)}><Plus size={16} />新增一天</button>
           <button className="map planner-secondary" type="button" disabled={shown.days.length >= 60} onClick={() => addDay(dayIndex + 1)}>在這天後插入</button>

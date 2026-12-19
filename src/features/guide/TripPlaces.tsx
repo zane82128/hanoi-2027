@@ -24,13 +24,20 @@ const guidePhotoExamples: [RegExp, string, string][] = [
   [/^西湖(?:\s+Hồ Tây)?(?:、鎮國寺(?:\s+Trấn Quốc)?)?$/iu, 'west-lake', '河內西湖'],
 ]
 
+export function guidePhotoExample(name: string) {
+  const example = guidePhotoExamples.find(([pattern]) => pattern.test(name.trim()))
+  if (!example) return null
+  const [, slug, subject] = example
+  return { src: `${import.meta.env.BASE_URL}images/${slug}.webp`, subject }
+}
+
 function GuideCardPhoto({ place }: { place: TripPlace }) {
   if (httpsLink(place.imageUrl)) return <PlacePhoto place={place} />
-  const example = place.category !== 'restaurant' && guidePhotoExamples.find(([pattern]) => pattern.test(place.name.trim()))
+  const example = place.category !== 'restaurant' && guidePhotoExample(place.name)
   if (!example) return <div className="trip-guide-photo-placeholder" aria-hidden="true"><Image size={23} /></div>
-  const [, slug, subject] = example
+  const { src, subject } = example
   return <figure className="trip-place-photo">
-    <img src={`${import.meta.env.BASE_URL}images/${slug}.webp`} alt={subject} loading="lazy" decoding="async" />
+    <img src={src} alt={subject} loading="lazy" decoding="async" />
     <figcaption>{subject} · <a href={`${import.meta.env.BASE_URL}image-credits.html`} target="_blank" rel="noreferrer">攝影來源與授權</a></figcaption>
   </figure>
 }

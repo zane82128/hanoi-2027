@@ -49,6 +49,10 @@ try {
   }, {base, uid, snapshot})
 
   await page.goto(base + '#trip/' + id + '/edit')
+  const firstCategory=page.getByRole('combobox',{name:'行程類別'}).first()
+  await firstCategory.waitFor()
+  assert.match(await firstCategory.locator('option').first().textContent(), /交通通勤/)
+  await firstCategory.selectOption('leisure')
   await page.getByRole('button',{name:'旅程背景資料',exact:true}).click()
   let collectCalls = 0
   let verifyCalls = 0
@@ -104,6 +108,15 @@ try {
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390)
   const guest = (await actor()).page
   await guest.goto(base + '#trip/' + id)
+  const firstStop = guest.locator('.planner-timeline:visible li').first()
+  await firstStop.locator('.stop-category-badge').waitFor()
+  assert.equal(await firstStop.getAttribute('data-category'), 'leisure')
+  assert.equal(await firstStop.locator('.stop-category-badge').textContent(), '自由活動')
+  const cover = guest.locator('.trip-day-cover:visible').first()
+  await cover.locator('img').evaluate(image => image.decode())
+  const card = await firstStop.locator('.planner-stop-content').boundingBox()
+  const marker = await firstStop.locator('.timeline-marker').boundingBox()
+  assert.ok(card.x > marker.x + marker.width)
   await guest.getByRole('button',{name:'旅程背景資料',exact:true}).click()
   await guest.getByText(/河內大教堂.*測試介紹/).waitFor()
   assert.equal(await guest.getByRole('button',{name:'整理旅程資料',exact:true}).count(),0)

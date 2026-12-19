@@ -10,6 +10,7 @@ import {
   inventoryInstructions, parseModelJSON, resumeGuideEvidence, sourcedGuide, supplementBatch,
 } from './guide/guideResearch.mjs'
 import { firebaseUser } from './auth/firebaseAuth.mjs'
+import { isStopCategory } from '../src/shared/stopCategories.ts'
 import { splitScheduleNotes } from '../src/shared/splitSchedule.ts'
 
 const maxText = 6000
@@ -221,6 +222,7 @@ export default {
           return reply(422, placementFailure('INCOMPLETE_RESULT', place, input.destination))
         }
         return reply(200, { day: plan.day, before: plan.before, time: plan.time, reason: plan.reason, title: place.title, address: place.address,
+          ...(isStopCategory(plan.category) ? { category: plan.category } : {}),
           mapLink: input.url.hostname === 'maps.app.goo.gl' ? input.url.href : '' })
       }
       if (!validTrip(plan) || !plan.days.length) return reply(422, { error: 'INCOMPLETE_RESULT' })

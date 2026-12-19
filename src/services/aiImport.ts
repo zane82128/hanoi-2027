@@ -1,3 +1,4 @@
+import type { StopCategory } from '../shared/stopCategories'
 import { connection } from './sharedItinerary'
 import { splitScheduleNotes } from '../shared/splitSchedule'
 import { mapsLink, placeLocation, type Trip, type TripSeed, type TripDay, type TripStop } from '../features/trips/trips'
@@ -29,7 +30,7 @@ export async function importNotes(text: string, signal: AbortSignal, onQuota: (q
 }
 
 export interface PlaceSuggestion {
-  day: number; before: number; time: string; reason: string; title: string; address: string; mapLink: string
+  day: number; before: number; time: string; reason: string; title: string; address: string; mapLink: string; category?: StopCategory
 }
 
 export async function schedulePlace(link: string, trip: Trip, signal: AbortSignal): Promise<PlaceSuggestion> {

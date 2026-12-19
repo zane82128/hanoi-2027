@@ -1,8 +1,70 @@
-import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react'
+import { useState } from 'react'
+import { ArrowDown, ArrowUp, BedDouble, CalendarDays, Coffee, Landmark, ListChecks, MapPin, Plus, ShoppingBag, StickyNote, Sunset, TrainFront, Trash2, Utensils, Plane } from 'lucide-react'
 import { MapLink } from '../../shared/components'
-import { PlacePhoto } from '../guide/TripPlaces'
+import { guidePhotoExample, PlacePhoto } from '../guide/TripPlaces'
 import { splitScheduleNotes } from '../../shared/splitSchedule'
-import { detachPlace, emptyStop, maxTripPlaces, placeLocation, tripDate, type Trip, type TripDay, type TripPlace, type TripStop } from './trips'
+import { isStopCategory, stopCategories, stopCategory, type StopCategory } from '../../shared/stopCategories'
+import './tripDays.css'
+import { detachPlace, httpsLink, emptyStop, maxTripPlaces, placeLocation, tripDate, type Trip, type TripDay, type TripPlace, type TripStop } from './trips'
+
+const categoryIcons = {
+  transport: TrainFront, restaurant: Utensils, cafe: Coffee, attraction: Landmark,
+  lodging: BedDouble, shopping: ShoppingBag, leisure: Sunset, other: MapPin,
+}
+
+function CategoryIcon({ category, title = '', size = 19 }: { category: StopCategory; title?: string; size?: number }) {
+  const Icon = category === 'transport' && /搭機|機場|航班|飛機|\bflight\b|\bBR\d+/iu.test(title) ? Plane : categoryIcons[category]
+  return <Icon size={size} aria-hidden="true" />
+}
+
+function CategoryBadge({ category }: { category: StopCategory }) {
+  return <span className="stop-category-badge" data-category={category}>{stopCategories[category]}</span>
+}
+
+function dayCover(day: TripDay, places: TripPlace[]) {
+  const regional = [
+    { pattern: /下[龍龙][灣湾]|ha long|hạ long/iu, name: '下龍灣' },
+    { pattern: /寧平|ninh b[iì]nh/iu, name: '寧平' },
+    { pattern: /河[內内]|hanoi|hà nội/iu, name: '河內' },
+  ].find(region => region.pattern.test(day.title))
+  const bundled = regional && guidePhotoExample(regional.name)
+  if (bundled) return { ...bundled, credit: `${import.meta.env.BASE_URL}image-credits.html` }
+  for (const stop of day.stops) {
+    const place = places.find(entry => entry.id === stop.placeId)
+    if (stopCategory(stop, place) !== 'attraction') continue
+    const src = httpsLink(place?.imageUrl)
+    if (src && place) return { src, subject: place.name, credit: httpsLink(place.photoCreditUrl) }
+    const example = guidePhotoExample(place?.name || stop.title)
+    if (example) return { ...example, credit: `${import.meta.env.BASE_URL}image-credits.html` }
+  }
+  return null
+}
+
+export function DayCover({ day, index, startDate, places }: { day: TripDay; index: number; startDate: string; places: TripPlace[] }) {
+  const cover = dayCover(day, places)
+  const [failedSrc, setFailedSrc] = useState('')
+  const date = tripDate(startDate, index)
+  const hasPhoto = !!cover && cover.src !== failedSrc
+  return <header className="trip-day-cover" data-photo={hasPhoto}>
+    {hasPhoto && <img src={cover.src} alt={cover.subject} decoding="async" referrerPolicy="no-referrer" onError={() => setFailedSrc(cover.src)} />}
+    <div className="trip-day-cover-content">
+      <div className="trip-day-date"><CalendarDays size={18} aria-hidden="true" /> Day {index + 1}{date && <time dateTime={date}>{date.replaceAll('-', '/')}</time>}</div>
+      <h2>{day.title.replace(/^\d{1,2}\/\d{1,2}\s*[（(][^）)]*[）)]\s*/u, '') || '當日行程'}</h2>
+      <span className="trip-day-count"><ListChecks size={17} aria-hidden="true" /> {day.stops.length} 個行程項目</span>
+    </div>
+    {hasPhoto && <div className="trip-day-credit">{cover.subject}{cover.credit && <> · <a href={cover.credit} target="_blank" rel="noreferrer">照片來源</a></>}</div>}
+  </header>
+}
+
+function StopThumbnail({ stop, place }: { stop: TripStop; place?: TripPlace }) {
+  if (place && httpsLink(place.imageUrl)) return <PlacePhoto place={place} />
+  const example = stopCategory(stop, place) === 'attraction' && guidePhotoExample(place?.name || stop.title)
+  if (!example) return null
+  return <figure className="trip-place-photo">
+    <img src={example.src} alt={example.subject} loading="lazy" decoding="async" />
+    <figcaption><a href={`${import.meta.env.BASE_URL}image-credits.html`} target="_blank" rel="noreferrer">照片來源</a></figcaption>
+  </figure>
+}
 
 export function DayNavigation({ shown, selected, choose }: { shown: Trip; selected: string; choose: (id: string) => void }) {
   const selectedId = shown.days.find(day => day.id === selected)?.id ?? shown.days[0].id
@@ -44,8 +106,10 @@ export function DayEditor({ day, change, places, addPlace, openPlace }: {
       })}>將備註中的 {additions.length} 個時段轉成行程項目</button></div>}
     </div>
     <h3>行程項目</h3>
-    <ol className="edit-stops">{day.stops.map((stop, index) => <li key={stop.id} id={`trip-stop-${stop.id}`}>
-      <div className="edit-stop-header"><strong>第 {index + 1} 項</strong><div className="actions">
+    <ol className="edit-stops">{day.stops.map((stop, index) => {
+      const category = stopCategory(stop, places?.find(place => place.id === stop.placeId))
+      return <li key={stop.id} id={`trip-stop-${stop.id}`} data-category={category}>
+      <div className="edit-stop-header"><span className="edit-stop-label"><span className="stop-category-icon"><CategoryIcon category={category} title={stop.title} /></span><strong>{stop.title || `第 ${index + 1} 項`}</strong><CategoryBadge category={category} /></span><div className="actions">
         <button className="icon-button" type="button" aria-label={`上移項目 ${index + 1}`} disabled={index === 0} onClick={() => moveStop(index, -1)}><ArrowUp size={16} /></button>
         <button className="icon-button" type="button" aria-label={`下移項目 ${index + 1}`} disabled={index === day.stops.length - 1} onClick={() => moveStop(index, 1)}><ArrowDown size={16} /></button>
         <button className="icon-button" type="button" aria-label={`刪除項目 ${index + 1}`} onClick={() => change({ ...day, stops: day.stops.filter(item => item.id !== stop.id) })}><Trash2 size={16} /></button>
@@ -53,6 +117,19 @@ export function DayEditor({ day, change, places, addPlace, openPlace }: {
       <div className="form-grid">
         <label>項目名稱<input maxLength={120} value={stop.title} onChange={e => editStop(stop.id, { title: e.target.value })} /></label>
         <label>時間<input maxLength={60} value={stop.time} onChange={e => editStop(stop.id, { time: e.target.value })} /></label>
+        <label>行程類別<select value={isStopCategory(stop.category) ? stop.category : ''} onChange={e => {
+          const value = e.target.value
+          if (isStopCategory(value)) editStop(stop.id, { category: value })
+          else change({ ...day, stops: day.stops.map(item => {
+            if (item.id !== stop.id) return item
+            const next = { ...item }
+            delete next.category
+            return next
+          }) })
+        }}>
+          <option value="">自動辨識（{stopCategories[category]}）</option>
+          {Object.entries(stopCategories).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        </select></label>
         {places && <div className="wide actions">
           <label>地點資料<select value={places.some(place => place.id === stop.placeId) ? stop.placeId : ''} onChange={e => {
             const previous = places.find(place => place.id === stop.placeId)
@@ -70,7 +147,7 @@ export function DayEditor({ day, change, places, addPlace, openPlace }: {
         {!places?.some(place => place.id === stop.placeId) && <label className="wide">地點<input maxLength={160} value={stop.location} onChange={e => editStop(stop.id, { location: e.target.value })} /></label>}
         <label className="wide">項目備註<textarea maxLength={600} value={stop.note} onChange={e => editStop(stop.id, { note: e.target.value })} /></label>
       </div>
-    </li>)}</ol>
+    </li>})}</ol>
     <button className="map planner-secondary" type="button" disabled={day.stops.length >= 40} onClick={() => change({ ...day, stops: [...day.stops, emptyStop()] })}><Plus size={16} />新增行程項目</button>
   </>
 }
@@ -79,27 +156,29 @@ export function DayDetails({ day, index, startDate, places, openPlace }: {
   day: TripDay; index: number; startDate: string; places: TripPlace[]; openPlace?: (id: string) => void
 }) {
   return <section className="planner-day-details">
-    <h2>{[`Day ${index + 1}`, tripDate(startDate, index), day.title].filter(Boolean).join(' · ')}</h2>
+    <DayCover day={day} index={index} startDate={startDate} places={places} />
     {day.stops.length ? <ol className="planner-timeline">{day.stops.map(stop => {
       const place = places.find(entry => entry.id === stop.placeId)
       const { address, mapUrl, query } = placeLocation(stop, place)
-      return <li key={stop.id} id={openPlace ? `trip-view-stop-${stop.id}` : undefined} tabIndex={openPlace ? -1 : undefined}>
-        {stop.time && <span className="planner-stop-time">{stop.time}</span>}
+      const category = stopCategory(stop, place)
+      return <li key={stop.id} id={openPlace ? `trip-view-stop-${stop.id}` : undefined} tabIndex={openPlace ? -1 : undefined} data-category={category}>
+        <span className="planner-stop-time">{stop.time || '未定'}</span>
+        <span className="stop-category-icon timeline-marker"><CategoryIcon category={category} title={stop.title} /></span>
         <div className="planner-stop-content">
           <div className="trip-stop-summary">
-            <div><strong>{stop.title}</strong>
+            <div><CategoryBadge category={category} /><strong className="trip-stop-title">{stop.title}</strong>
               {address && <p>{address}</p>}{stop.note && <p>{stop.note}</p>}
               <div className="actions">
                 {place && openPlace && <button className="map" type="button" onClick={() => openPlace(place.id)}>看介紹</button>}
                 {(query || mapUrl) && <MapLink query={query} url={mapUrl} />}
               </div>
             </div>
-            {place && <PlacePhoto place={place} />}
+            <StopThumbnail stop={stop} place={place} />
           </div>
         </div>
       </li>
     })}</ol> : <p>尚未安排活動。</p>}
-    {day.lodging && <><h3>住宿</h3><p>{day.lodging}</p></>}
-    {day.notes && <><h3>備註</h3><p>{day.notes}</p></>}
+    {day.lodging && <aside className="trip-day-extra"><h3><BedDouble size={19} aria-hidden="true" />住宿</h3><p>{day.lodging}</p></aside>}
+    {day.notes && <aside className="trip-day-extra"><h3><StickyNote size={19} aria-hidden="true" />備註</h3><p>{day.notes}</p></aside>}
   </section>
 }
