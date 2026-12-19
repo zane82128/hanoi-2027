@@ -23,7 +23,9 @@ function dayCover(day: TripDay, places: TripPlace[]) {
     { pattern: /寧平|ninh b[iì]nh/iu, name: '寧平' },
     { pattern: /河[內内]|hanoi|hà nội/iu, name: '河內' },
   ].find(region => region.pattern.test(day.title))
-  const bundled = regional && guidePhotoExample(regional.name)
+  const bundled = regional?.name === '河內'
+    ? { src: `${import.meta.env.BASE_URL}images/hanoi-lake-cover.webp`, subject: '還劍湖與棲旭橋' }
+    : regional && guidePhotoExample(regional.name)
   if (bundled) return { ...bundled, credit: `${import.meta.env.BASE_URL}image-credits.html` }
   for (const stop of day.stops) {
     const place = places.find(entry => entry.id === stop.placeId)
@@ -52,12 +54,26 @@ export function DayCover({ day, index, startDate, places, total }: { day: TripDa
   </header>
 }
 
+function stopPhotoExample(stop: TripStop, place?: TripPlace) {
+  if (httpsLink(place?.imageUrl)) return null
+  const category = stopCategory(stop, place)
+  if (category === 'attraction') {
+    const example = guidePhotoExample(place?.name || stop.title)
+    return example ? { ...example, illustration: false } : null
+  }
+  if (category === 'restaurant' && /bánh cuốn|banh cuon|越南粉卷/iu.test(`${stop.title} ${place?.name || ''}`)) {
+    return { src: `${import.meta.env.BASE_URL}images/food-banh-cuon.webp`, subject: '越南粉卷（菜色示意）', illustration: true }
+  }
+  return null
+}
+
 function StopThumbnail({ stop, place }: { stop: TripStop; place?: TripPlace }) {
   if (place && httpsLink(place.imageUrl)) return <PlacePhoto place={place} />
-  const example = stopCategory(stop, place) === 'attraction' && guidePhotoExample(place?.name || stop.title)
+  const example = stopPhotoExample(stop, place)
   if (!example) return null
-  return <figure className="trip-place-photo">
+  return <figure className="trip-place-photo" data-illustration={example.illustration}>
     <img src={example.src} alt={example.subject} loading="lazy" decoding="async" />
+    {example.illustration && <span className="trip-photo-example-label">菜色示意</span>}
     <figcaption><a href={`${import.meta.env.BASE_URL}image-credits.html`} target="_blank" rel="noreferrer">照片來源</a></figcaption>
   </figure>
 }
@@ -111,9 +127,9 @@ function EditDialog({ title, close, children }: { title: string; close: () => vo
   </dialog>
 }
 
-export function DayEditor({ day, change, places, addPlace, openPlace, dayActions }: {
+export function DayEditor({ day, change, places, addPlace, openPlace, dayActions, navigation }: {
   day: TripDay; change: (day: TripDay) => void; places?: TripPlace[]
-  addPlace?: (stop: TripStop) => void; openPlace?: (id: string) => void; dayActions?: ReactNode
+  addPlace?: (stop: TripStop) => void; openPlace?: (id: string) => void; dayActions?: ReactNode; navigation?: ReactNode
 }) {
   const [selected, setSelected] = useState<TripStop | null>(null)
   const [editingDay, setEditingDay] = useState(false)
@@ -132,9 +148,10 @@ export function DayEditor({ day, change, places, addPlace, openPlace, dayActions
     setSelected(null)
   }
   return <section className="planner-day-details">
-    <div className="trip-day-edit-tools">
-      <button className="map planner-secondary" type="button" onClick={() => setEditingDay(true)}><Settings2 size={17} />當日設定</button>
-      <button className="button" type="button" disabled={day.stops.length >= 40} onClick={() => setSelected(emptyStop())}><Plus size={17} />新增行程項目</button>
+    <div className="trip-day-edit-tools" data-integrated={!!navigation}>
+      <button className="map planner-secondary" type="button" aria-label="當日設定" title="當日設定" onClick={() => setEditingDay(true)}><Settings2 size={20} /><span>當日設定</span></button>
+      {navigation}
+      <button className="button" type="button" aria-label="新增行程項目" title="新增行程項目" disabled={day.stops.length >= 40} onClick={() => setSelected(emptyStop())}><Plus size={22} /><span>新增行程項目</span></button>
     </div>
     {day.stops.length ? <ol className="planner-timeline">{day.stops.map(stop =>
       <TimelineStop key={stop.id} stop={stop} place={places?.find(entry => entry.id === stop.placeId)} edit={() => setSelected(stop)} />
@@ -258,12 +275,12 @@ function TimelineStop({ stop, place, openPlace, edit }: {
   const category = stopCategory(stop, place)
   const detailId = `trip-stop-detail-${stop.id}`
   const photoCredit = httpsLink(place?.photoCreditUrl)
-  const fallbackPhoto = category === 'attraction' && !httpsLink(place?.imageUrl) && guidePhotoExample(place?.name || stop.title)
+  const fallbackPhoto = stopPhotoExample(stop, place)
   return <li id={edit ? `trip-stop-${stop.id}` : openPlace ? `trip-view-stop-${stop.id}` : undefined} tabIndex={edit || openPlace ? -1 : undefined} data-category={category}>
     <div className="planner-stop-content">
       <div className="trip-stop-summary">
         <span className="stop-category-icon timeline-marker" title={stopCategories[category]}>
-          <span className="sr-only">{stopCategories[category]}</span><CategoryIcon category={category} title={stop.title} />
+          <span className="sr-only">{stopCategories[category]}</span><CategoryIcon category={category} title={stop.title} size={24} />
         </span>
         <div className="trip-stop-copy">
           <span className="planner-stop-time">{stop.time || '未定'}</span>
@@ -285,7 +302,7 @@ function TimelineStop({ stop, place, openPlace, edit }: {
         {place?.description && <p>{place.description}</p>}
         {!address && !stop.note && !place?.description && <p>尚未填寫詳細資料。</p>}
         {place && openPlace && <button className="map" type="button" onClick={() => openPlace(place.id)}>地點介紹與來源</button>}
-        {fallbackPhoto && <a className="map" href={`${import.meta.env.BASE_URL}image-credits.html`} target="_blank" rel="noreferrer">照片來源</a>}
+        {fallbackPhoto && <a className="map" href={`${import.meta.env.BASE_URL}image-credits.html`} target="_blank" rel="noreferrer">{fallbackPhoto.illustration ? '菜色示意與照片來源' : '照片來源'}</a>}
         {place?.photoSource && !fallbackPhoto && <p className="trip-stop-photo-credit">{photoCredit ? <a href={photoCredit} target="_blank" rel="noreferrer">{place.photoSource}</a> : place.photoSource}</p>}
       </div>
     </div>

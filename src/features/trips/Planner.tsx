@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ArrowDown, ArrowLeft, ArrowUp, CalendarDays, ChevronDown, Download, Ellipsis, Eye, FileText, Lock, LogIn, LogOut, Pencil, Plus, Printer, Save, Settings2, Share2, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowUp, CalendarDays, ChevronDown, Download, Ellipsis, Eye, FileText, Lock, LogIn, LogOut, Pencil, Plus, Printer, Save, Settings2, Share2, Sparkles, Trash2, X } from 'lucide-react'
 import { sharedEnabled, signInEditor, signOutEditor, subscribeEditor, type Editor } from '../../services/sharedItinerary'
 import {
   detachPlace, emptyDay, emptyPlace, emptyStop, hanoiTripId, httpsLink, mapsLink, maxTripPlaces,
@@ -129,6 +129,7 @@ function TripWorkspace({ trip, isOwner, uid, editMode, canEdit, accountControl, 
   const [notice, setNotice] = useState('')
   const [shareLink, setShareLink] = useState('')
   const [placeView, setPlaceView] = useState<string | null>(savedGuide ? savedGuide.places[0]?.id ?? '' : null)
+  const [editorTool, setEditorTool] = useState<'ai' | 'settings' | null>(null)
   const [lastPlacement, setLastPlacement] = useState<{ dayId: string; stopId: string; createdPlace?: TripPlace; reason: string } | null>(null)
   const current = committed && committed.revision > trip.revision ? committed : trip
   const isEditing = canEdit && editMode
@@ -259,6 +260,7 @@ function TripWorkspace({ trip, isOwner, uid, editMode, canEdit, accountControl, 
   function showPlacement() {
     if (!placedDay) return
     setSelected(placedDay.id)
+    setEditorTool(null)
     window.requestAnimationFrame(() => document.getElementById(`trip-stop-${lastPlacement?.stopId}`)?.scrollIntoView({ block: 'center' }))
   }
   function undoPlacement() {
@@ -337,6 +339,17 @@ function TripWorkspace({ trip, isOwner, uid, editMode, canEdit, accountControl, 
       setShareLink(link)
     }
   }
+  function showEditorTool(tool: 'ai' | 'settings', focusSharing = false) {
+    setPlaceView(null)
+    setEditorTool(tool)
+    window.requestAnimationFrame(() => {
+      const panel = document.getElementById(`trip-editor-${tool}`)
+      const details = panel?.querySelector('details')
+      if (details) details.open = true
+      panel?.scrollIntoView({ block: 'nearest' })
+      if (focusSharing) document.getElementById('trip-sharing')?.focus()
+    })
+  }
   function runExport(button: HTMLButtonElement, action: () => void) {
     const menu = button.closest('details')
     if (menu) {
@@ -358,7 +371,10 @@ function TripWorkspace({ trip, isOwner, uid, editMode, canEdit, accountControl, 
         <h1 title={shown.title || current.title}>{shown.title || current.title}</h1>
         <div className="trip-toolbar-actions">
           {canEdit && !isEditing && <a className="trip-tool-icon" href={tripLink(current.id, true)} aria-label="編輯旅程" title="編輯旅程"><Pencil size={20} aria-hidden="true" /></a>}
-          {isEditing && <a className="trip-tool-icon" href={tripLink(current.id)} aria-label="查看旅程" title="查看旅程"><Eye size={20} aria-hidden="true" /></a>}
+          {isEditing && <>{(aiImportEnabled || isOwner) && <TripToolbarMenu label="編輯工具" icon={<Settings2 size={20} aria-hidden="true" />}>
+            {aiImportEnabled && <button type="button" onClick={event => runExport(event.currentTarget, () => showEditorTool('ai'))}><Sparkles size={17} />AI 安排地點</button>}
+            {isOwner && <button type="button" onClick={event => runExport(event.currentTarget, () => showEditorTool('settings'))}><Settings2 size={17} />旅程設定</button>}
+          </TripToolbarMenu>}<a className="trip-tool-icon" href={tripLink(current.id)} aria-label="查看旅程" title="查看旅程"><Eye size={20} aria-hidden="true" /></a></>}
         </div>
       </div>
       <nav className="trip-section-nav" aria-label="旅程內容">
@@ -372,13 +388,7 @@ function TripWorkspace({ trip, isOwner, uid, editMode, canEdit, accountControl, 
             <p className="trip-menu-meta">{current.sharing === 'private' ? <Lock size={15} /> : <Share2 size={15} />}{sharingLabels[current.sharing]}</p>
             {isOwner && (isEditing
               ? <button type="button" onClick={event => runExport(event.currentTarget, () => {
-                setPlaceView(null)
-                window.requestAnimationFrame(() => {
-                  const sharing = document.getElementById('trip-sharing')
-                  const settings = sharing?.closest('details')
-                  if (settings) settings.open = true
-                  sharing?.focus()
-                })
+                showEditorTool('settings', true)
               })}><Settings2 size={17} />分享權限</button>
               : <a href={tripLink(current.id, true)}><Settings2 size={17} />編輯分享權限</a>)}
             {!isEditing && !isOwner && uid && current.sharing !== 'private' && <FavoriteTripButton uid={uid} id={current.id} />}
@@ -403,24 +413,24 @@ function TripWorkspace({ trip, isOwner, uid, editMode, canEdit, accountControl, 
             if (placeView === '') setPlaceView(places[0]?.id ?? '')
           } }} /></div>
       {placeView === null && <>
-      <div className="trip-editor-tools">
-      {aiImportEnabled && <AiPlaceSchedule trip={shown} saving={saving} add={addSuggestedPlace}
+      <div className="trip-editor-tools" hidden={editorTool === null}>
+      <button className="trip-tool-close icon-button" type="button" aria-label="關閉編輯工具" onClick={() => setEditorTool(null)}><X size={20} /></button>
+      {aiImportEnabled && <div id="trip-editor-ai" hidden={editorTool !== 'ai'}><AiPlaceSchedule trip={shown} saving={saving} add={addSuggestedPlace}
         result={placedStop && lastPlacement && placedDay ? {
           title: placedStop.title, time: placedStop.time, day: shown.days.indexOf(placedDay) + 1,
           reason: lastPlacement.reason, show: showPlacement, undo: undoPlacement,
-        } : undefined} />}
-      {isOwner && <details className="panel trip-settings"><summary className="map planner-secondary"><Settings2 size={17} />旅程設定<ChevronDown size={15} /></summary><div className="form-grid">
+        } : undefined} /></div>}
+      {isOwner && <div id="trip-editor-settings" hidden={editorTool !== 'settings'}><details className="panel trip-settings"><summary className="map planner-secondary"><Settings2 size={17} />旅程設定<ChevronDown size={15} /></summary><div className="form-grid">
         <label>旅程名稱<input maxLength={100} value={shown.title} onChange={event => change({ title: event.target.value })} /></label>
         <label>目的地<input maxLength={100} value={shown.destination} onChange={event => change({ destination: event.target.value })} /></label>
         <label>出發日期<input type="date" value={shown.startDate} onChange={event => change({ startDate: event.target.value })} /></label>
         <label>分享權限<select id="trip-sharing" value={shown.sharing} onChange={event => change({ sharing: event.target.value as Sharing })}>{Object.entries(sharingLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
         {shown.sharing !== current.sharing && <p className="wide">儲存後會套用新的分享權限。</p>}
-      </div></details>}
+      </div></details></div>}
       </div>
       <section className="panel planner-day">
         <DayCover day={day} index={dayIndex} startDate={shown.startDate} places={shown.places} total={shown.days.length} />
-        <DayNavigation shown={shown} selected={day.id} choose={setSelected} />
-        <DayEditor key={day.id} day={day} change={changeDay} places={shown.places} addPlace={addPlace} openPlace={openPlaces} dayActions={<div className="actions planner-day-actions">
+        <DayEditor key={day.id} navigation={<DayNavigation shown={shown} selected={day.id} choose={setSelected} />} day={day} change={changeDay} places={shown.places} addPlace={addPlace} openPlace={openPlaces} dayActions={<div className="actions planner-day-actions">
           <button className="map planner-secondary" type="button" disabled={shown.days.length >= 60} onClick={() => addDay(shown.days.length)}><Plus size={16} />新增一天</button>
           <button className="map planner-secondary" type="button" disabled={shown.days.length >= 60} onClick={() => addDay(dayIndex + 1)}>在這天後插入</button>
           <button className="icon-button" type="button" aria-label="將這天往前移" disabled={dayIndex === 0} onClick={() => moveDay(-1)}><ArrowUp size={17} /></button>
