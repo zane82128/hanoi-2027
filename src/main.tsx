@@ -1,8 +1,8 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import App from './App'
-import { tripLink } from './trips'
-import './styles.css'
+import App from './app/App'
+import { tripLink } from './features/trips/trips'
+import './styles/styles.css'
 
 const landingUrl = new URL(window.location.href)
 const inviteId = landingUrl.searchParams.get('trip')

@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { Download, Plus, Trash2, Upload } from 'lucide-react'
-import { expenseCategories } from './data/trip'
-import { Heading } from './components'
-import { useStored } from './storage'
+import { expenseCategories } from '../../data/trip'
+import { Heading } from '../../shared/components'
+import { useStored } from '../../shared/storage'
 
 type Currency = 'TWD' | 'VND'
 interface Expense { id: string; category: string; note: string; amount: number; currency: Currency; people: number }

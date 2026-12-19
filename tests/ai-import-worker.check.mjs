@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import worker from '../worker/index.mjs'
-import { splitScheduleNotes } from '../src/splitSchedule.ts'
+import { splitScheduleNotes } from '../src/shared/splitSchedule.ts'
 
 test('timed lines become separate stops while general notes remain', () => {
   const original = [

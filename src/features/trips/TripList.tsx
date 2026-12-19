@@ -1,10 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { CalendarDays, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react'
-import { sharedEnabled, type Editor } from './sharedItinerary'
+import { sharedEnabled, type Editor } from '../../services/sharedItinerary'
 import { createTrip, deleteTrip, hanoiTripId, sharingLabels, tripLink, watchOwnedTrips, watchTrip, type Trip } from './trips'
 import { FavoriteTrips } from './TripFavorites'
-import AiTripImport from './AiTripImport'
-import { aiImportEnabled } from './aiImport'
+import AiTripImport from '../ai/AiTripImport'
+import { aiImportEnabled } from '../../services/aiImport'
 import { DayEditor } from './TripDays'
 
 export default function TripList({ account }: { account: Editor | null }) {

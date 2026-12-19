@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react'
-import { MapLink } from './components'
-import { PlacePhoto } from './TripPlaces'
-import { splitScheduleNotes } from './splitSchedule'
+import { MapLink } from '../../shared/components'
+import { PlacePhoto } from '../guide/TripPlaces'
+import { splitScheduleNotes } from '../../shared/splitSchedule'
 import { detachPlace, emptyStop, maxTripPlaces, placeLocation, tripDate, type Trip, type TripDay, type TripPlace, type TripStop } from './trips'
 
 export function DayNavigation({ shown, selected, choose }: { shown: Trip; selected: string; choose: (id: string) => void }) {

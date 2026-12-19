@@ -1,8 +1,8 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Sparkles } from 'lucide-react'
-import { AiRateLimitError, aiImportEnabled, researchTripPlaces, verifyGuideSources, type GuideMatch } from './aiImport'
+import { AiRateLimitError, aiImportEnabled, researchTripPlaces, verifyGuideSources, type GuideMatch } from '../../services/aiImport'
 import ExternalGuideImport from './ExternalGuideImport'
-import { httpsLink, type TripDay, type TripPlace } from './trips'
+import { httpsLink, type TripDay, type TripPlace } from '../trips/trips'
 import { collectGuideCandidates, localGuideTopics, mergeGuideMatches, type Candidate } from './guideInventory'
 
 export default function TripGuideResearch({ days, places, destination, apply, running }: {

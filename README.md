@@ -2,6 +2,53 @@
 
 2027/01/02–01/07 越南北部旅行手冊。使用 React、TypeScript、Vite、Tailwind CSS 與 Lucide，網站可在 GitHub Pages 靜態託管。
 
+## 專案目錄
+
+前端由 GitHub Pages 提供，Firestore 儲存共編旅程，Cloudflare Worker 負責 AI API 與外部搜尋。
+
+```text
+joural_page/
+├── src/
+│   ├── main.tsx          # React 入口
+│   ├── app/              # 網站入口、導覽與首頁
+│   ├── features/
+│   │   ├── trips/        # 旅程列表、每日行程、共編、收藏、匯出
+│   │   ├── guide/        # 旅遊背景資料、卡片、詳細資料及來源整理
+│   │   ├── ai/           # AI 匯入、AI 安排地點介面
+│   │   ├── budget/       # 預算、匯率、備份
+│   │   └── hanoi/        # 原版河內行程編輯器
+│   ├── services/         # Firebase 與 Worker API 連線
+│   ├── shared/           # 共用元件、資料整理與瀏覽器儲存工具
+│   ├── styles/           # 全站樣式
+│   └── data/             # 河內旅遊資料與本機預覽用 JSON
+├── worker/
+│   ├── index.mjs         # API 路由、限流與錯誤回應
+│   ├── ai/               # GPT-OSS、行程匯入與安排地點的 Prompt／驗證
+│   ├── guide/            # Wikipedia、照片、背景資料搜尋與核對
+│   ├── auth/             # Firebase 登入憑證驗證
+│   └── wrangler.toml     # Cloudflare 部署設定
+├── public/               # 可直接讀取的圖片、攝影授權
+├── tests/                # 瀏覽器、Worker API、共編流程測試
+├── .github/workflows/    # GitHub Pages 自動部署
+├── firestore.rules       # Firestore 存取權限
+└── firebase.json         # Firebase 部署與模擬器設定
+```
+
+### 常見修改的位置
+
+| 想修改的功能 | 檔案 |
+| --- | --- |
+| AI 安排地點的按鈕、說明、錯誤提示 | [src/features/ai/AiPlaceSchedule.tsx](src/features/ai/AiPlaceSchedule.tsx) |
+| AI 安排地點的 Prompt 與地理檢查 | [worker/ai/placeSchedule.mjs](worker/ai/placeSchedule.mjs) |
+| GPT 模型與呼叫參數 | [worker/ai/groq.mjs](worker/ai/groq.mjs) |
+| AI 匯入旅程的 Prompt | [worker/ai/itineraryImport.mjs](worker/ai/itineraryImport.mjs) |
+| 旅程背景卡片、詳細資料彈窗 | [src/features/guide/TripPlaces.tsx](src/features/guide/TripPlaces.tsx) |
+| 背景資料的搜尋與照片來源 | [worker/guide/guideSources.mjs](worker/guide/guideSources.mjs) |
+| 背景資料整理與批次核對 | [src/features/guide/TripGuideResearch.tsx](src/features/guide/TripGuideResearch.tsx)、[worker/guide/guideResearch.mjs](worker/guide/guideResearch.mjs) |
+| 每日行程編輯和查看 | [src/features/trips/TripDays.tsx](src/features/trips/TripDays.tsx) |
+| 旅程保存、分享、刪除 | [src/features/trips/trips.ts](src/features/trips/trips.ts) |
+| 網站全域樣式 | [src/styles/styles.css](src/styles/styles.css) |
+
 ## 本機開發
 
 使用 Node.js 24。Windows PowerShell 若限制 npm.ps1，將下列 npm 換成 npm.cmd。
@@ -56,17 +103,19 @@ Playwright 以 production build 模擬 `/hanoi-2027/` 路徑，測試四種視�
 
 ## 啟用 AI 匯入
 
-「我的旅程」可讓 Google 登入者把旅遊筆記送給 Groq 的 Qwen 3.8 27B。每次最多 6,000 字元。日期與時間已排好的筆記可用「直接整理（免 AI）」，全程在瀏覽器處理。遇到 AI 限流時，符合格式的筆記也會自動改用本機整理。使用者可先預覽與修改，再匯入為新的私人旅程。
+「我的旅程」可讓 Google 登入者把旅遊筆記送給 Groq 的 GPT-OSS 120B。每次最多 6,000 字元。日期與時間已排好的筆記可用「直接整理（免 AI）」，全程在瀏覽器處理。遇到 AI 限流時，符合格式的筆記也會自動改用本機整理。使用者可先預覽與修改，再匯入為新的私人旅程。
 
 1. 在 Groq Console 的免費專案建立 API Key。
 2. 登入 Cloudflare Workers 後，執行 `npx wrangler deploy --config worker/wrangler.toml`。
 3. 執行 `npx wrangler secret put GROQ_API_KEY --config worker/wrangler.toml`，在提示時貼入金鑰。若要啟用旅程背景資料的網頁補搜，另外執行 `npx wrangler secret put TAVILY_API_KEY --config worker/wrangler.toml`。Tavily 未設定時仍可使用維基百科與 ChatGPT／Gemini 批次匯入。
 
-背景資料從每日標題、行程項目和備註中辨識出的公開旅遊詞彙盤點地區與推薦需求。盤點、分類、來源核對和摘要使用現有 Groq 模型。Worker 先找維基百科；只有還缺來源、能識別地點或需要推薦時才用 Tavily basic。每輪介面最多要求 10 次補搜，Worker 會回傳每批實際呼叫次數。只補照片時不呼叫 Tavily。 Groq 回報限流時，頁面會等待後自動續跑。已取得的 Tavily 候選在 24 小時內可由原查詢者沿用，核對不重扣 Tavily。
+AI 安排地點會由 Worker 解析 Maps 連結，使用 Groq 內建網路搜尋核對公開地點資訊，再以 GPT-OSS 120B 判斷是否適合目前旅程。明確的地理位置衝突會提早拒絕。
+
+背景資料從每日行程盤點地點和區域，先建立卡片，再查找維基百科與 Wikimedia Commons。需要核對的來源集中送給 GPT-OSS 120B，超出 token 預算時拆批。遇到限流會等待並續跑；未完成的草稿可在原分頁重新載入後接續整理。缺少來源的地點可透過 ChatGPT／Gemini 批次補查。舊的 Tavily 補搜 API 仍保留相容性。
 
 已儲存的查詢狀態保存在旅程地點資料中。舊旅程可照常開啟。只讀旅伴可查看資料，編輯者可重試未完成項目或把推薦加入行程草稿。
 
 整合驗證可先以 `demo-` 專案啟動 Firebase 模擬器和 Vite（port 4187，並設定 `VITE_AI_IMPORT_URL=http://127.0.0.1:4187/import`），再執行 `node tests/guide-flow.check.mjs`。測試會模擬 AI 回應與限流，不扣正式額度。
 4. 在 GitHub Actions 新增前端變數 `VITE_AI_IMPORT_URL`，填入 Worker URL 加上 `/import`，再重新部署 Pages。未設定時，網站不顯示 AI 入口。
 
-Worker 驗證 Firebase Google 登入、限制每個帳號每分鐘 5 次轉換，以及檢查 Groq 回傳格式。網站顯示 Groq 上次回應的共用每分鐘 Token 餘額。可執行 `node --test tests/ai-import-worker.check.mjs` 驗證這些行為。
+Worker 驗證 Firebase Google 登入、限制每個帳號每分鐘 5 次 AI 請求（背景來源搜尋另有每分鐘 12 次限制），以及檢查 Groq 回傳格式。網站顯示 Groq 上次回應的共用每分鐘 Token 餘額。可執行 `node --test tests/ai-import-worker.check.mjs` 驗證這些行為。

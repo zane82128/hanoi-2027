@@ -1,6 +1,6 @@
 import { connection } from './sharedItinerary'
-import { splitScheduleNotes } from './splitSchedule'
-import { mapsLink, placeLocation, type Trip, type TripSeed, type TripDay, type TripStop } from './trips'
+import { splitScheduleNotes } from '../shared/splitSchedule'
+import { mapsLink, placeLocation, type Trip, type TripSeed, type TripDay, type TripStop } from '../features/trips/trips'
 
 const endpoint = import.meta.env.VITE_AI_IMPORT_URL
 export const aiImportEnabled = Boolean(endpoint)

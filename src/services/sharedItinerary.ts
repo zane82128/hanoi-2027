@@ -1,4 +1,4 @@
-import type { Day } from './data/trip'
+import type { Day } from '../data/trip'
 
 const projectId = import.meta.env.VITE_FIREBASE_PROJECT_ID
 const apiKey = import.meta.env.VITE_FIREBASE_API_KEY

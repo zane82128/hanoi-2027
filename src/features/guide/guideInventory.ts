@@ -1,7 +1,7 @@
-import { venueNameKey } from './guideNames'
-import { splitScheduleNotes } from './splitSchedule'
-import type { GuideCandidate, GuideDayContext, GuideMatch, GuideTopic } from './aiImport'
-import { emptyPlace, httpsLink, mapsLink, maxTripPlaces, placeLocation, type GuideKind, type TripDay, type TripPlace } from './trips'
+import { venueNameKey } from '../../shared/guideNames'
+import { splitScheduleNotes } from '../../shared/splitSchedule'
+import type { GuideCandidate, GuideDayContext, GuideMatch, GuideTopic } from '../../services/aiImport'
+import { emptyPlace, httpsLink, mapsLink, maxTripPlaces, placeLocation, type GuideKind, type TripDay, type TripPlace } from '../trips/trips'
 
 export interface Candidate extends GuideCandidate {
   stopIds: string[]; placeId?: string; mapUrl: string

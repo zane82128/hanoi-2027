@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ArrowDown, ArrowUp, ChevronDown, Download, Lock, Pencil, Plus, Printer, Save, Share2, Trash2 } from 'lucide-react'
-import { sharedEnabled, signInEditor, signOutEditor, subscribeEditor, type Editor } from './sharedItinerary'
+import { sharedEnabled, signInEditor, signOutEditor, subscribeEditor, type Editor } from '../../services/sharedItinerary'
 import {
   detachPlace, emptyDay, emptyPlace, emptyStop, hanoiTripId, httpsLink, mapsLink, maxTripPlaces,
   placeLocation, sharingLabels, tripDate, tripLink, tripShareLink, updateTrip, watchTrip,
@@ -8,10 +8,10 @@ import {
 } from './trips'
 import { downloadTrip } from './tripExport'
 import TripList from './TripList'
-import { aiImportEnabled, type PlaceSuggestion } from './aiImport'
-import AiPlaceSchedule from './AiPlaceSchedule'
+import { aiImportEnabled, type PlaceSuggestion } from '../../services/aiImport'
+import AiPlaceSchedule from '../ai/AiPlaceSchedule'
 import { FavoriteTripButton } from './TripFavorites'
-import { PlacesPanel } from './TripPlaces'
+import { PlacesPanel } from '../guide/TripPlaces'
 import { DayDetails, DayEditor, DayNavigation } from './TripDays'
 
 export default function Planner({ tripId, editMode }: { tripId: string | null; editMode: boolean }) {

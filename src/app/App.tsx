@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
 import { ArrowDown, ArrowRight, CalendarDays, ChevronDown, Compass, Hotel, Menu, Pencil, Plane, Users, X } from 'lucide-react'
-import { areas, attractions, checklist, days, flights, foodCategories, guide, lodging, pending, restaurants, trip } from './data/trip'
-import { Filters, Heading, MapLink, Photo } from './components'
-import { useStored } from './storage'
-import Budget from './Budget'
-import ItineraryEditor from './ItineraryEditor'
-import Planner from './Planner'
-import { hanoiTripId, tripLink } from './trips'
-import { sharedEnabled, signInEditor, signOutEditor, subscribeEditor, subscribeSharedDay, type Editor, type SharedDay } from './sharedItinerary'
+import { areas, attractions, checklist, days, flights, foodCategories, guide, lodging, pending, restaurants, trip } from '../data/trip'
+import { Filters, Heading, MapLink, Photo } from '../shared/components'
+import { useStored } from '../shared/storage'
+import Budget from '../features/budget/Budget'
+import ItineraryEditor from '../features/hanoi/ItineraryEditor'
+import Planner from '../features/trips/Planner'
+import { hanoiTripId, tripLink } from '../features/trips/trips'
+import { sharedEnabled, signInEditor, signOutEditor, subscribeEditor, subscribeSharedDay, type Editor, type SharedDay } from '../services/sharedItinerary'
 
 const links = [
   ['itinerary', '每日行程'], ['trip-info', '旅遊資料'], ['trip-tools', '行前工具'],

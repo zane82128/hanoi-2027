@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowUpRight, CalendarDays, ChevronRight, Image, MapPin, Plus, Sparkles, Trash2, X } from 'lucide-react'
-import { aiImportEnabled, researchPlace } from './aiImport'
-import { MapLink } from './components'
+import { aiImportEnabled, researchPlace } from '../../services/aiImport'
+import { MapLink } from '../../shared/components'
 import TripGuideResearch from './TripGuideResearch'
 import './tripGuide.css'
-import { guideStatuses, httpsLink, mapsLink, maxTripPlaces, placeCategories, type GuideKind, type TripDay, type TripPlace } from './trips'
+import { guideStatuses, httpsLink, mapsLink, maxTripPlaces, placeCategories, type GuideKind, type TripDay, type TripPlace } from '../trips/trips'
 
 export function PlacePhoto({ place }: { place: TripPlace }) {
   const src = httpsLink(place.imageUrl)

@@ -1,5 +1,5 @@
-import { splitScheduleNotes } from './splitSchedule'
-import type { TripDay, TripSeed } from './trips'
+import { splitScheduleNotes } from '../../shared/splitSchedule'
+import type { TripDay, TripSeed } from '../trips/trips'
 
 const dateHeading = /^\s*(?:#{1,6}\s+|[-•]\s+)?(?:(?:Day\s*\d+|第\s*\d+\s*天)\s*[-—:：·｜|]?\s*)?(?:(20\d{2})[.\/-])?(0?[1-9]|1[0-2])[\/.-](0?[1-9]|[12]\d|3[01])(?=$|[\s（(｜|:：、日一二三四五六週星期])/iu
 const numberedHeading = /^\s*(?:#{1,6}\s+)?(?:Day\s*(\d+)|第\s*(\d+)\s*天)(?=$|[\s:：｜|·—-])/iu

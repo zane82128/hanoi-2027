@@ -14,7 +14,7 @@ try {
     await page.goto(base + '#trips')
     if (!name) return { page }
     const uid = await page.evaluate(async ({ base, name }) => {
-      const { connection } = await import(base + 'src/sharedItinerary.ts')
+      const { connection } = await import(base + 'src/services/sharedItinerary.ts')
       const { auth, authModule } = await connection
       if (!auth.emulatorConfig || !auth.app.options.projectId?.startsWith('demo-')) throw new Error('Use Firebase emulators with a demo project')
       const credential = authModule.GoogleAuthProvider.credential(JSON.stringify({
@@ -27,7 +27,7 @@ try {
   const { page, uid } = await actor('owner')
   const snapshot = process.argv[2] ? JSON.parse(await readFile(process.argv[2], 'utf8')) : null
   const id = await page.evaluate(async ({ base, uid, snapshot }) => {
-    const { createTrip, updateTrip, watchTrip, emptyDay, emptyStop } = await import(base + 'src/trips.ts')
+    const { createTrip, updateTrip, watchTrip, emptyDay, emptyStop } = await import(base + 'src/features/trips/trips.ts')
     const id = await createTrip(uid, 'Guide overhaul test', snapshot || { title: 'Guide overhaul test', destination: '越南北部', startDate: '2027-01-02',
       days: [
       { ...emptyDay(), title:'河內老城', notes:'09:00 河內大教堂\n14:00 蛋咖啡\n河粉', stops:[

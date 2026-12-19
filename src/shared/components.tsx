@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { ArrowUpRight, ImageOff, MapPin } from 'lucide-react'
-import { mapsLink } from './trips'
+import { mapsLink } from '../features/trips/trips'
 
 export function Photo({ id, alt, eager = false }: { id?: string; alt: string; eager?: boolean }) {
   const [failed, setFailed] = useState(false)

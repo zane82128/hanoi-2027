@@ -1,4 +1,4 @@
-import { connection } from './sharedItinerary'
+import { connection } from '../../services/sharedItinerary'
 import { emptyDay, parseTrip, type Trip, type TripSeed } from './tripModels'
 
 export * from './tripModels'

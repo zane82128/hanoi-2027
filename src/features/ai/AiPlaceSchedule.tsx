@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Sparkles } from 'lucide-react'
-import { AiResponseError, schedulePlace, type PlaceSuggestion } from './aiImport'
-import type { Trip } from './trips'
+import { AiResponseError, schedulePlace, type PlaceSuggestion } from '../../services/aiImport'
+import type { Trip } from '../trips/trips'
 
 const errors: Record<string, string> = {
   INVALID_INPUT: '請貼上 Google Maps 的地點分享連結。',

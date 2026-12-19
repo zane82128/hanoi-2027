@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react'
-import { attractions, pending, type Day, type Stop } from './data/trip'
-import { saveSharedDay, type SharedDay, type SharedContent } from './sharedItinerary'
+import { attractions, pending, type Day, type Stop } from '../../data/trip'
+import { saveSharedDay, type SharedDay, type SharedContent } from '../../services/sharedItinerary'
 
 export default function ItineraryEditor({ day, dayNumber, revision, latestRevision, onSaved, onClose }: {
   day: Day; dayNumber: number; revision: number; latestRevision: number

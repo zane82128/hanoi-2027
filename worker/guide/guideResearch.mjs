@@ -1,5 +1,5 @@
-import { venueNameKey } from '../src/guideNames.ts'
-import { groqModel, requestGroq } from './groq.mjs'
+import { venueNameKey } from '../../src/shared/guideNames.ts'
+import { groqModel, requestGroq } from '../ai/groq.mjs'
 import { guideRetryDelay, openEvidence, sealEvidence } from './guideEvidence.mjs'
 import { commonsGuidePhoto, guideArticleImage, guidePhoto, tavilyResults } from './guideSources.mjs'
 

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { httpsLink, type GuideKind } from './trips'
+import { httpsLink, type GuideKind } from '../trips/trips'
 
 interface Target { id: string; name: string; address: string; area?: string; kind?: GuideKind }
 interface Entry { id: string; name?: string; category: 'restaurant' | 'attraction'; description: string; address: string; websiteUrl: string }

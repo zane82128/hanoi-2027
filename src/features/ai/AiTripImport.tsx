@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { importNotes, maxNotesLength, type TokenQuota } from './aiImport'
+import { importNotes, maxNotesLength, type TokenQuota } from '../../services/aiImport'
 import { localItinerary } from './localItinerary'
-import { createTrip, tripDate, tripLink, type TripDay, type TripSeed } from './trips'
+import { createTrip, tripDate, tripLink, type TripDay, type TripSeed } from '../trips/trips'
 
 export default function AiTripImport({ uid, renderDay }: {
   uid: string; renderDay: (day: TripDay, change: (day: TripDay) => void) => ReactNode
