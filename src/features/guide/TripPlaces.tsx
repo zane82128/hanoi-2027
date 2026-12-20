@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowUpRight, CalendarDays, ChevronRight, Image, MapPin, Plus, Sparkles, Trash2, X } from 'lucide-react'
 import { aiImportEnabled, researchPlace } from '../../services/aiImport'
+import { useSheetGesture } from '../../shared/gestures'
 import { closeDialog } from '../../shared/motion'
 import { MapLink } from '../../shared/components'
 import TripGuideResearch from './TripGuideResearch'
@@ -128,6 +129,7 @@ function GuideSections({ places, ...actions }: GuideActions & { places: TripPlac
 function GuideCard({ place, ...actions }: GuideActions & { place: TripPlace }) {
   const [open, setOpen] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
+  const photoOrigin = useRef<DOMRect | null>(null)
   const category = place.guideKind === 'region' ? '旅遊地區'
     : place.guideKind === 'recommendation' ? (place.guidePendingSuggestion ? '待選店家' : '附近推薦')
       : placeCategories[place.category]
@@ -139,31 +141,53 @@ function GuideCard({ place, ...actions }: GuideActions & { place: TripPlace }) {
       {place.description && <p className="trip-guide-description trip-guide-excerpt">{place.description}</p>}
     </div>
     <button ref={trigger} type="button" className="trip-guide-open" aria-haspopup="dialog"
-      aria-label={`查看詳細資料：${place.name}`} onClick={() => setOpen(true)}>
+      aria-label={`查看詳細資料：${place.name}`} onClick={() => { photoOrigin.current = trigger.current?.closest('.trip-guide-card')?.querySelector('img')?.getBoundingClientRect() ?? null; setOpen(true) }}>
       <span>查看詳細資料 <ChevronRight size={16} aria-hidden="true" /></span>
     </button>
-    {open && <GuideDetails place={place} category={category} {...actions} onClose={() => {
+    {open && <GuideDetails photoOrigin={photoOrigin.current} place={place} category={category} {...actions} onClose={() => {
       setOpen(false)
       trigger.current?.focus({ preventScroll: true })
     }} />}
   </article>
 }
 
-function GuideDetails({ place, category, days, showStop, editPlace, addRecommendation, onClose }: GuideActions & {
-  place: TripPlace; category: string; onClose: () => void
+function GuideDetails({ place, category, days, showStop, editPlace, addRecommendation, onClose, photoOrigin }: GuideActions & {
+  place: TripPlace; category: string; onClose: () => void; photoOrigin: DOMRect | null
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
+  function photoMotion(element: HTMLDialogElement, exiting: boolean) {
+    const image = element.querySelector<HTMLImageElement>('.trip-guide-dialog-body img')
+    if (!image || !photoOrigin?.width || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const previous = image.getAnimations().find(animation => animation.id === 'guide-photo')
+    const from = getComputedStyle(image).transform
+    previous?.cancel()
+    const bounds = image.getBoundingClientRect()
+    if (!bounds.width || !bounds.height) return
+    const destination = `translate(${photoOrigin.left - bounds.left}px, ${photoOrigin.top - bounds.top}px) scale(${photoOrigin.width / bounds.width}, ${photoOrigin.height / bounds.height})`
+    const style = getComputedStyle(element)
+    const animation = image.animate([
+      {transformOrigin: 'top left', transform: exiting ? from : destination},
+      {transformOrigin: 'top left', transform: exiting ? destination : 'none'},
+    ], {duration: parseFloat(style.getPropertyValue(exiting ? '--motion-standard' : '--motion-modal')), easing: style.getPropertyValue('--ease-out').trim(), fill: exiting ? 'forwards' : 'none'})
+    animation.id = 'guide-photo'
+  }
+  useLayoutEffect(() => {
     const element = dialog.current
     if (!element) return
     element.showModal()
+    photoMotion(element, false)
     return () => { if (element.open) element.close() }
-  }, [])
+  // The origin belongs to the opening gesture and remains fixed until dismissal.
 
-  function go(action: () => void) {
-    closeDialog(dialog.current, action)
+  }, [photoOrigin])
+
+  function go(action?: () => void) {
+    const element = dialog.current
+    if (!element || element.dataset.closing === 'true') return
+    photoMotion(element, true)
+    closeDialog(element, action)
   }
-
+  const sheet = useSheetGesture(dialog, () => go())
   const website = httpsLink(place.websiteUrl)
   const researchSource = httpsLink(place.researchSourceUrl)
   const recommendation = place.guideKind === 'recommendation'
@@ -175,14 +199,14 @@ function GuideDetails({ place, category, days, showStop, editPlace, addRecommend
   const regionDays = (place.guideKind === 'region' || (!linkedStops.length && !recommendation)) ? days.filter(day => place.guideDayIds?.includes(day.id)) : []
   const areaStops = place.guideKind === 'region' ? regionDays.flatMap(day =>
     day.stops.filter(stop => stop.placeId && stop.placeId !== place.id).map(stop => ({ day, stop }))) : []
-  return <dialog ref={dialog} className="trip-guide-dialog motion-dialog" onCancel={event => { event.preventDefault(); closeDialog(dialog.current) }} aria-labelledby={`trip-guide-title-${place.id}`}
+  return <dialog ref={dialog} className="trip-guide-dialog motion-dialog" onCancel={event => { event.preventDefault(); go() }} aria-labelledby={`trip-guide-title-${place.id}`}
     onClose={() => { if (!dialog.current?.open) onClose() }}>
-    <div className="trip-guide-dialog-header">
+    <div className="trip-guide-dialog-header gesture-sheet-handle" {...sheet}>
       <div>
         <span className="trip-guide-category">{category}</span>
         <h2 id={`trip-guide-title-${place.id}`}>{place.name}</h2>
       </div>
-      <button type="button" className="icon-button" aria-label="關閉詳細資料" autoFocus onClick={() => closeDialog(dialog.current)}>
+      <button type="button" className="icon-button" aria-label="關閉詳細資料" autoFocus onClick={() => go()}>
         <X size={22} aria-hidden="true" />
       </button>
     </div>

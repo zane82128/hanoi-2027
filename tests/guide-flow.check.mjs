@@ -89,6 +89,23 @@ try {
   await stopDialog.waitFor({state:'hidden'})
   await page.getByRole('button', {name:'編輯行程項目：暫存測試'}).waitFor({state:'hidden'})
   assert.equal(await cards.count(), originalCount)
+  // Chrome's implicit touch capture must not cancel the swipe when capture moves to the card.
+  const touch = await page.context().newCDPSession(page)
+  await touch.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 })
+  const firstCard = cards.first().locator('.planner-stop-content')
+  await firstCard.scrollIntoViewIfNeeded()
+  const firstBounds = await firstCard.boundingBox()
+  const x = firstBounds.x + firstBounds.width / 2, y = firstBounds.y + firstBounds.height / 2
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+  for (let step = 1; step <= 12; step++) {
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x - step * 9, y }] })
+  }
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await cards.first().getByRole('button', { name: '刪除', exact: true }).click()
+  await page.getByRole('button', { name: '復原', exact: true }).click()
+  assert.equal(await cards.count(), originalCount)
+  await touch.send('Emulation.setTouchEmulationEnabled', { enabled: false })
+  await touch.detach()
   await page.getByRole('button', {name:'當日設定', exact:true}).click()
   const dayDialog = page.getByRole('dialog', {name:'當日設定'})
   await dayDialog.getByLabel('住宿', {exact:true}).fill('測試住宿')
@@ -194,6 +211,7 @@ try {
   await detail.getByRole('heading', { name: '旅程安排' }).waitFor()
   for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
     await guest.setViewportSize(viewport)
+    await detail.evaluate(element => Promise.allSettled(element.getAnimations({subtree:true}).map(animation => animation.finished)))
     const bounds = await detail.boundingBox()
     assert.ok(Math.abs(bounds.x - (viewport.width - bounds.width) / 2) < 2)
     assert.ok(Math.abs(bounds.y - (viewport.height - bounds.height) / 2) < 2)

@@ -216,3 +216,42 @@ html[data-motion-scope="route"] .trip-toolbar-inner { view-transition-name:trip-
 .trip-editor-tool-dialog .trip-editor-tools .panel { padding:.85rem; }
 .trip-workspace .planner-save-dock .button { min-width:7rem; }
 .ai-import form .button,.ai-place-schedule form .button { min-width:7.5rem; }
+
+/* Gesture surfaces use the existing motion tokens and preserve vertical page scrolling. */
+.trip-day-cover[data-swipe="true"],.planner-dates,[data-swipe-row] .planner-stop-content { touch-action:pan-y pinch-zoom; user-select:none; -webkit-user-select:none; transition:translate var(--motion-layout) var(--ease-out); }
+.trip-day-cover[data-swipe="true"] img,[data-swipe-row] img { -webkit-user-drag:none; }
+[data-dragging="true"] { transition:none !important; }
+[data-swipe-row] { position:relative; isolation:isolate; overflow:clip; border-radius:1.15rem; }
+[data-swipe-row] .planner-stop-content { position:relative; z-index:1; translate:var(--gesture-rest,0px) 0; }
+.gesture-actions { position:absolute; inset:0; display:flex; justify-content:space-between; border-radius:inherit; overflow:hidden; }
+.gesture-actions-left,.gesture-actions-right { display:flex; align-items:stretch; }
+.gesture-actions-right { margin-left:auto; }
+.gesture-actions :is(button,a) { width:76px; min-height:44px; border:0; border-radius:0; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:.35rem; padding:.25rem; color:white; font-size:.78rem; font-weight:650; text-decoration:none; }
+.gesture-actions .gesture-map,.gesture-actions .gesture-edit { background:#285c87; }
+.gesture-actions .gesture-delete { background:#a33d46; }
+.gesture-actions .gesture-move { background:#67518c; }
+.gesture-actions .gesture-copy { background:#536b82; }
+[data-sort-handle] { touch-action:none; cursor:grab; }
+[data-sorting="true"] { z-index:4; box-shadow:0 14px 30px #18344f44; pointer-events:none; overflow:visible; }
+[data-sorting="true"] .planner-stop-content { transform:scale(1.025); }
+.gesture-toast { position:fixed; z-index:25; bottom:calc(7.5rem + env(safe-area-inset-bottom)); left:50%; translate:-50% 0; width:min(calc(100% - 2rem),28rem); padding:.65rem 1rem; display:flex; align-items:center; gap:.75rem; background:#18344f; color:white; border-radius:1rem; box-shadow:0 6px 20px #18344f44; }
+.gesture-toast span { flex:1; }
+.gesture-toast button { min-height:44px; min-width:44px; color:white; background:transparent; border:0; font-weight:700; }
+@media(max-width:39.999rem) { .gesture-sheet-handle { touch-action:none; cursor:grab; } .gesture-sheet-handle::before { content:""; display:block; position:absolute; top:5px; left:calc(50% - 18px); width:36px; height:4px; border-radius:4px; background:#9eb2c4; } }
+@media(prefers-reduced-motion:reduce) { [data-sorting="true"] .planner-stop-content { transform:none; } }
+@media print { .gesture-actions,.gesture-toast { display:none!important; } [data-swipe-row] .planner-stop-content { translate:none!important; } }
+[data-swipe-row] { transition:translate var(--motion-layout) var(--ease-out); }
+[data-sorting="true"] { transition:none!important; }
+[data-swipe-row]:not([data-swipe-open="true"]):not(:has([data-dragging="true"])) .gesture-actions { visibility:hidden; }
+.day-cover-viewport { position:relative; overflow:clip; border-radius:1.25rem; }
+.day-cover-preview { position:absolute; top:0; bottom:0; width:100%; overflow:hidden; border-radius:1.25rem; background:#18344f; color:white; display:flex; align-items:flex-end; padding:1.25rem; translate:0 0; transition:translate var(--motion-layout) var(--ease-out); }
+.day-cover-preview[data-side="-1"] { right:100%; }
+.day-cover-preview[data-side="1"] { left:100%; }
+.day-cover-preview img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.day-cover-preview > div { position:relative; display:grid; gap:.3rem; background:#18344fc9; padding:.65rem .85rem; border-radius:.65rem; }
+.day-cover-preview strong { font-size:1.35rem; }
+.day-cover-viewport[data-dragging="true"] .day-cover-preview { transition:none; }
+[data-swipe-row]:not([data-swipe-open="true"]):not(:has([data-dragging="true"])) { overflow:visible; }
+[data-sort-handle] { position:relative; z-index:2; }
+.gesture-tool-handle { display:none; }
+@media(max-width:39.999rem) { .gesture-tool-handle { display:block; height:24px; margin-top:-.5rem; } }
