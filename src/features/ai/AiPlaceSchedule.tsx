@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ChevronDown, Sparkles } from 'lucide-react'
+import { Sparkles } from 'lucide-react'
 import { AiResponseError, schedulePlace, type PlaceSuggestion } from '../../services/aiImport'
 import type { Trip } from '../trips/trips'
 
@@ -54,15 +54,15 @@ export default function AiPlaceSchedule({ trip, saving, add, result }: {
     }
   }
 
-  return <details className="panel ai-place-schedule">
-    <summary className="map planner-secondary"><Sparkles size={17} />AI 安排地點<ChevronDown size={15} aria-hidden="true" /></summary>
+  return <section className="panel ai-place-schedule">
+    <h2 className="trip-editor-tool-heading"><Sparkles size={20} aria-hidden="true" />AI 安排地點</h2>
     <form className="planner-create" onSubmit={arrange}>
       <p>AI 會先上網核對地點與旅程區域，確認適合的日期與時間後加入草稿。請先移除其中的私人資料。</p>
       <label>Google Maps 地點連結
         <input type="url" inputMode="url" maxLength={2048} required value={link} disabled={busy}
           onChange={event => setLink(event.target.value)} placeholder="https://maps.app.goo.gl/…" />
       </label>
-      <button className="button" disabled={busy || !link.trim()}>{busy ? '正在安排…' : '安排到行程'}</button>
+      <button className="button" aria-busy={busy} disabled={busy || !link.trim()}>{busy ? '正在安排…' : '安排到行程'}</button>
       {error && <p role="alert">{error}</p>}
     </form>
     {result && <div className="ai-place-result">
@@ -73,5 +73,5 @@ export default function AiPlaceSchedule({ trip, saving, add, result }: {
         <button className="map planner-secondary" type="button" onClick={result.undo}>復原</button>
       </div>
     </div>}
-  </details>
+  </section>
 }

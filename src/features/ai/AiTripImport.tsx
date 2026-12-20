@@ -107,11 +107,11 @@ export default function AiTripImport({ uid, renderDay }: {
         onChange={event => setText(event.target.value)} placeholder="例如：3/1 下午逛淺草，晚上住上野。3/2 搭車去鎌倉。" /></label>
       <p className="wide">{text.length} / {maxNotesLength} 字元</p>
       <div className="wide actions">
-        <button className="button" disabled={loading || !text.trim()}>{loading ? 'AI 整理中…' : 'AI 整理'}</button>
+        <button className="button" aria-busy={loading} disabled={loading || !text.trim()}>{loading ? 'AI 整理中…' : 'AI 整理'}</button>
         <button className="map planner-secondary" type="button" disabled={loading || !text.trim()} onClick={convertLocally}>直接整理（免 AI）</button>
       </div>
     </form>}
-    {preview && <fieldset disabled={saving}>
+    {preview && <fieldset className="motion-preview" disabled={saving}>
       <h2>匯入預覽</h2>
       <p>請核對日期、時間和地點。建立後，這趟旅程預設為私人。</p>
       {warnings.length > 0 && <ul className="ai-warnings" aria-label="待確認事項">{warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul>}

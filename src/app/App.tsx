@@ -1,3 +1,4 @@
+import { transitionView } from '../shared/motion'
 import { useEffect, useState } from 'react'
 import { ArrowDown, ArrowRight, CalendarDays, ChevronDown, Compass, Hotel, Menu, Pencil, Plane, Users, X } from 'lucide-react'
 import { areas, attractions, checklist, days, flights, foodCategories, guide, lodging, pending, restaurants, trip } from '../data/trip'
@@ -183,7 +184,11 @@ export default function App() {
   useEffect(() => {
     function updateRoute() {
       // Wait until any unsaved-change handler has finished processing the navigation.
-      window.requestAnimationFrame(() => setHash(window.location.hash))
+      window.requestAnimationFrame(() => {
+        const next = window.location.hash
+        if (/^#trip(?:s|\/)/.test(next)) transitionView(() => setHash(next), undefined, 'route')
+        else setHash(next)
+      })
     }
     window.addEventListener('hashchange', updateRoute)
     return () => window.removeEventListener('hashchange', updateRoute)

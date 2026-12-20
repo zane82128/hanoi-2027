@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowUpRight, CalendarDays, ChevronRight, Image, MapPin, Plus, Sparkles, Trash2, X } from 'lucide-react'
 import { aiImportEnabled, researchPlace } from '../../services/aiImport'
+import { closeDialog } from '../../shared/motion'
 import { MapLink } from '../../shared/components'
 import TripGuideResearch from './TripGuideResearch'
 import './tripGuide.css'
@@ -160,8 +161,7 @@ function GuideDetails({ place, category, days, showStop, editPlace, addRecommend
   }, [])
 
   function go(action: () => void) {
-    dialog.current?.close()
-    action()
+    closeDialog(dialog.current, action)
   }
 
   const website = httpsLink(place.websiteUrl)
@@ -175,14 +175,14 @@ function GuideDetails({ place, category, days, showStop, editPlace, addRecommend
   const regionDays = (place.guideKind === 'region' || (!linkedStops.length && !recommendation)) ? days.filter(day => place.guideDayIds?.includes(day.id)) : []
   const areaStops = place.guideKind === 'region' ? regionDays.flatMap(day =>
     day.stops.filter(stop => stop.placeId && stop.placeId !== place.id).map(stop => ({ day, stop }))) : []
-  return <dialog ref={dialog} className="trip-guide-dialog" aria-labelledby={`trip-guide-title-${place.id}`}
+  return <dialog ref={dialog} className="trip-guide-dialog motion-dialog" onCancel={event => { event.preventDefault(); closeDialog(dialog.current) }} aria-labelledby={`trip-guide-title-${place.id}`}
     onClose={() => { if (!dialog.current?.open) onClose() }}>
     <div className="trip-guide-dialog-header">
       <div>
         <span className="trip-guide-category">{category}</span>
         <h2 id={`trip-guide-title-${place.id}`}>{place.name}</h2>
       </div>
-      <button type="button" className="icon-button" aria-label="關閉詳細資料" autoFocus onClick={() => dialog.current?.close()}>
+      <button type="button" className="icon-button" aria-label="關閉詳細資料" autoFocus onClick={() => closeDialog(dialog.current)}>
         <X size={22} aria-hidden="true" />
       </button>
     </div>

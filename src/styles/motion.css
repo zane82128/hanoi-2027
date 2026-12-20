@@ -1,0 +1,218 @@
+/* Shared motion vocabulary for the itinerary and its controls. */
+:root {
+  --motion-fast:100ms;
+  --motion-micro:160ms;
+  --motion-standard:180ms;
+  --motion-layout:240ms;
+  --motion-modal:280ms;
+  --motion-sheet:320ms;
+  --ease-out:cubic-bezier(0.23,1,0.32,1);
+  --ease-in-out:cubic-bezier(0.77,0,0.175,1);
+  --ease-drawer:cubic-bezier(0.32,0.72,0,1);
+}
+.planner-main :is(button,.trip-tool-icon,.trip-guide-open,.planner-card-view),
+.planner-header :is(button,a) {
+  transition:background-color var(--motion-micro) ease,color var(--motion-micro) ease,
+    opacity var(--motion-micro) ease,transform var(--motion-micro) var(--ease-out);
+}
+@media (hover:hover) and (pointer:fine) {
+  .trip-tool-icon:hover,.trip-date-trigger:hover,.trip-guide-open:hover { background-color:#d4e5f5; }
+}
+.planner-main :is(button:not(:disabled),.trip-tool-icon):active {
+  transform:scale(.97); transition-duration:var(--motion-fast);
+}
+.planner-main :is(button,summary) svg { transition-property:transform; transition-duration:var(--motion-standard); transition-timing-function:var(--ease-out); }
+@media (prefers-reduced-motion:reduce) {
+  :root { --motion-fast:0ms; --motion-micro:0ms; --motion-standard:0ms; --motion-layout:0ms; --motion-modal:0ms; --motion-sheet:0ms; }
+  .planner-main :is(button,.trip-tool-icon):active { transform:none; }
+}
+
+/* Modal surface and backdrop carry the content together. */
+.motion-dialog {
+  --dialog-duration:var(--motion-modal);
+  --dialog-offset:translateY(8px) scale(.97);
+  --dialog-ease:var(--ease-out);
+  opacity:1;
+  transform:none;
+  transition:opacity var(--dialog-duration) var(--dialog-ease),
+    transform var(--dialog-duration) var(--dialog-ease);
+}
+.motion-dialog::backdrop {
+  opacity:1;
+  transition:opacity var(--dialog-duration) var(--dialog-ease);
+}
+.motion-dialog[data-closing="true"] {
+  --dialog-duration:var(--motion-standard);
+  opacity:0;
+  transform:var(--dialog-offset);
+  pointer-events:none;
+}
+.motion-dialog[data-closing="true"]::backdrop { opacity:0; }
+@starting-style {
+  .motion-dialog[open] { opacity:0; transform:var(--dialog-offset); }
+  .motion-dialog[open]::backdrop { opacity:0; }
+}
+@media (max-width:39.999rem) {
+  .motion-dialog:not(.trip-guide-dialog) {
+    --dialog-offset:translateY(100%);
+    --dialog-duration:var(--motion-sheet);
+    --dialog-ease:var(--ease-drawer);
+  }
+  .motion-dialog[data-closing="true"] { --dialog-duration:var(--motion-layout); }
+}
+@media (prefers-reduced-motion:reduce) {
+  .motion-dialog { --dialog-offset:none; }
+}
+.trip-toolbar-popover {
+  opacity:0;
+  transform:scale(.96) translateY(-4px);
+  transform-origin:top right;
+  transition:opacity var(--motion-standard) var(--ease-out),transform var(--motion-standard) var(--ease-out);
+}
+.trip-toolbar-menu[open] > .trip-toolbar-popover { opacity:1; transform:none; }
+@starting-style {
+  .trip-toolbar-menu[open] > .trip-toolbar-popover { opacity:0; transform:scale(.96) translateY(-4px); }
+}
+@media (max-width:39.999rem) {
+  .trip-section-nav .trip-toolbar-popover { transform-origin:bottom right; }
+  @starting-style {
+    .trip-section-nav .trip-toolbar-menu[open] > .trip-toolbar-popover { transform:scale(.96) translateY(4px); }
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  .trip-toolbar-popover { transform:none !important; }
+}
+
+/* Preserve one visual surface across route, day and tab updates. */
+::view-transition { pointer-events:none; }
+::view-transition-old(root),::view-transition-new(root) {
+  animation-duration:var(--motion-standard);
+  animation-timing-function:var(--ease-out);
+}
+html[data-motion-direction="forward"] ::view-transition-new(root) { animation-name:motion-forward; }
+html[data-motion-direction="back"] ::view-transition-new(root) { animation-name:motion-back; }
+@keyframes motion-forward { from { opacity:0; transform:translateX(8px); } to { opacity:1; transform:none; } }
+@keyframes motion-back { from { opacity:0; transform:translateX(-8px); } to { opacity:1; transform:none; } }
+.trip-workspace .trip-toolbar .trip-section-nav { isolation:isolate; }
+.trip-workspace .trip-section-nav::before {
+  content:"";
+  position:absolute;
+  inset-block:.2rem;
+  inset-inline-start:.55rem;
+  width:11rem;
+  border-radius:1.75rem;
+  background:linear-gradient(150deg,#39799f,#2a547b);
+  box-shadow:0 3px 9px #284d7023;
+  transition:transform var(--motion-standard) var(--ease-out);
+  pointer-events:none;
+  z-index:-1;
+}
+@media (min-width:40rem) {
+  .trip-workspace .trip-toolbar .trip-section-nav { position:relative; }
+  .trip-workspace .trip-section-nav:has(>button:nth-child(2)[aria-pressed="true"])::before { transform:translateX(calc(100% + .3rem)); }
+}
+@media (max-width:39.999rem) {
+  .trip-workspace .trip-section-nav::before { inset-block:.3rem; inset-inline-start:.3rem; width:calc((100% - 1.2rem)/3); }
+  .trip-workspace .trip-section-nav:has(>button:nth-child(2)[aria-pressed="true"])::before { transform:translateX(calc(100% + .3rem)); }
+}
+.trip-workspace .trip-toolbar .trip-section-nav > button[aria-pressed="true"] {
+  background:transparent;
+  box-shadow:none;
+}
+.trip-stop-disclosure { display:grid; grid-template-rows:0fr; opacity:0; transition:grid-template-rows var(--motion-layout) var(--ease-out),opacity var(--motion-standard) var(--ease-out); }
+.trip-stop-disclosure-inner { overflow:hidden; min-height:0; }
+.trip-stop-disclosure[data-expanded="true"] { grid-template-rows:1fr; opacity:1; }
+
+.trip-stop-disclosure:not([data-expanded="true"]) { visibility:hidden; transition: grid-template-rows var(--motion-layout) var(--ease-out),opacity var(--motion-standard) var(--ease-out),visibility var(--motion-layout) allow-discrete; }
+.planner-timeline { position:relative; }
+.trip-loading { display:grid; gap:.8rem; }
+.trip-loading p { color:var(--muted); }
+.trip-loading-cover,.trip-loading-row { border-radius:1.1rem; background:#bcd5e6; animation:motion-loading 1.5s ease-in-out infinite alternate; }
+.trip-loading-cover { height:10.5rem; }
+.trip-loading-row { height:5.3rem; background:#d5e6f3; }
+@keyframes motion-loading { from { opacity:.55; } to { opacity:1; } }
+.trip-editor-tool-dialog { background:#f3f8fd; }
+.trip-editor-tool-dialog .trip-editor-tools { margin:0; box-shadow:none; }
+.trip-editor-tool-dialog .trip-editor-tools .panel { padding:.5rem; }
+@media(max-width:39.999rem) {
+  .trip-workspace .planner-save-dock { padding:.2rem .45rem; border-radius:.85rem; }
+  .trip-workspace .planner-save-dock .button { padding:.4rem .62rem; }
+}
+@media (prefers-reduced-motion:reduce) {
+  ::view-transition-old(root),::view-transition-new(root) { animation:none; }
+  .trip-loading-cover,.trip-loading-row { animation:none; }
+}
+@media print {
+  .trip-stop-disclosure { display:block; opacity:1; visibility:visible; }
+}
+
+/* Native details retains its content for its closing transition when supported. */
+@supports selector(details::details-content) {
+  .trip-toolbar-menu::details-content {
+    transition:content-visibility var(--motion-standard) allow-discrete;
+  }
+}
+.planner-main :is(.trip-stop-actions button,.trip-guide-open):active { transform:none; }
+.planner-main :is(.planner-stop-content,.trip-guide-card) {
+  transition:transform var(--motion-micro) var(--ease-out);
+}
+.planner-main .planner-stop-content:has(.trip-stop-actions button:active),
+.planner-main .trip-guide-card:has(.trip-guide-open:active) { transform:scale(.99); }
+@media (prefers-reduced-motion:reduce) {
+  .planner-main .planner-stop-content:has(.trip-stop-actions button:active),
+  .planner-main .trip-guide-card:has(.trip-guide-open:active) { transform:none; }
+}
+
+/* Keep navigation live while the content snapshot changes. */
+html[data-motion-scope="content"] { view-transition-name:none; }
+html[data-motion-scope="content"] .trip-workspace .planner-day,
+html[data-motion-scope="content"] .trip-workspace .trip-places {
+  view-transition-name:trip-content;
+}
+::view-transition-group(trip-content) {
+  animation-duration:var(--motion-standard);
+  animation-timing-function:var(--ease-out);
+}
+::view-transition-old(trip-content),::view-transition-new(trip-content) {
+  animation-duration:var(--motion-standard);
+  animation-timing-function:var(--ease-out);
+}
+html[data-motion-direction="forward"] ::view-transition-new(trip-content) { animation-name:motion-forward; }
+html[data-motion-direction="back"] ::view-transition-new(trip-content) { animation-name:motion-back; }
+html[data-motion-scope="route"] .trip-toolbar-inner { view-transition-name:trip-toolbar; }
+::view-transition-group(trip-toolbar) { animation-duration:var(--motion-standard); }
+::view-transition-old(trip-toolbar) { animation:none; opacity:0; }
+::view-transition-new(trip-toolbar) { animation:none; opacity:1; }
+
+.motion-panel { display:grid; grid-template-rows:0fr; opacity:0; visibility:hidden; transition:grid-template-rows var(--motion-layout) var(--ease-out), opacity var(--motion-standard) var(--ease-out), visibility var(--motion-layout) allow-discrete; }
+.motion-panel > div { min-height:0; overflow:hidden; }
+.motion-panel[data-expanded="true"] { grid-template-rows:1fr; opacity:1; visibility:visible; }
+.motion-preview { opacity:1; transform:none; transition:opacity var(--motion-standard) var(--ease-out),transform var(--motion-standard) var(--ease-out); }
+@starting-style {
+  .motion-preview { opacity:0; transform:translateY(4px); }
+}
+.button[aria-busy="true"]::before { content:""; display:inline-block; width:1em; height:1em; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:motion-spin 800ms linear infinite; flex:none; }
+@keyframes motion-spin { to { transform:rotate(360deg); } }
+.planner-save-status { display:flex; align-items:center; gap:.3rem; }
+.motion-success { color:#326047; animation:motion-success var(--motion-modal) var(--ease-out); }
+@keyframes motion-success { from { opacity:0; transform:scale(.9); } to { opacity:1; transform:none; } }
+@media(prefers-reduced-motion:reduce) {
+  .motion-preview { transform:none; }
+  .button[aria-busy="true"]::before { animation:none; }
+}
+
+/* Reuse the established type scale and touch targets across modal forms and cards. */
+.trip-workspace {
+  --trip-control-size:44px;
+  --trip-heading-size:1.2rem;
+  --trip-meta-size:.875rem;
+}
+.trip-edit-dialog :is(.trip-edit-sheet > header,.trip-editor-tools .trip-editor-tool-heading) {
+  min-height:var(--trip-control-size);
+}
+.trip-edit-dialog .trip-edit-sheet > header h2,
+.planner-main .trip-editor-tool-heading { font-size:var(--trip-heading-size); font-weight:700; }
+.trip-editor-tool-heading { display:flex; align-items:center; gap:.5rem; padding-right:3rem; margin:0 0 .65rem; }
+.trip-editor-tool-dialog .trip-editor-tools .panel { padding:.85rem; }
+.trip-workspace .planner-save-dock .button { min-width:7rem; }
+.ai-import form .button,.ai-place-schedule form .button { min-width:7.5rem; }

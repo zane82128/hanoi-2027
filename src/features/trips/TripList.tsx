@@ -53,15 +53,15 @@ export default function TripList({ account }: { account: Editor | null }) {
         {aiImportEnabled && <button className="map planner-secondary" type="button" aria-expanded={panel === 'import'} aria-controls="import-trip-panel" onClick={() => setPanel(panel === 'import' ? null : 'import')}><Sparkles size={17} />AI 匯入行程</button>}
       </div>}
     </div>
-    {uid ? <div id="new-trip-panel" hidden={panel !== 'create'}><form className="panel planner-create" onSubmit={create}>
+    {uid ? <div id="new-trip-panel" className="motion-panel" data-expanded={panel === 'create'} inert={panel !== 'create'} aria-hidden={panel !== 'create'}><div><form className="panel planner-create" onSubmit={create}>
       <label>旅程名稱<input value={title} onChange={event => setTitle(event.target.value)} placeholder="例如：東京自由行" maxLength={100} required /></label>
       <button className="button" disabled={creating || !title.trim()}>{creating ? '建立中' : '建立旅程'}</button>
-    </form></div> : <p>{sharedEnabled ? '使用 Google 登入即可建立旅程。' : '目前環境未啟用雲端旅程。'}</p>}
+    </form></div></div> : <p>{sharedEnabled ? '使用 Google 登入即可建立旅程。' : '目前環境未啟用雲端旅程。'}</p>}
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
-    {uid && aiImportEnabled && <div id="import-trip-panel" hidden={panel !== 'import'}>
+    {uid && aiImportEnabled && <div id="import-trip-panel" className="motion-panel" data-expanded={panel === 'import'} inert={panel !== 'import'} aria-hidden={panel !== 'import'}><div>
       <AiTripImport uid={uid} renderDay={(day, change) => <DayEditor key={day.id} day={day} change={change} />} />
-    </div>}
+    </div></div>}
     <div className="planner-list">
       <HanoiCard account={account} deleting={deleting} remove={remove} />
       {uid && (trips ?? []).filter(trip => trip.id !== hanoiTripId).map(trip => <TripCard key={trip.id} trip={trip} editable
