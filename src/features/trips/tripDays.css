@@ -185,3 +185,20 @@
   .trip-edit-sheet { padding:1rem 1rem calc(1rem + env(safe-area-inset-bottom)); }
   .trip-edit-sheet .form-grid { grid-template-columns:1fr; }
 }
+
+.trip-sort-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:.45rem .75rem; margin:.35rem 0 .7rem; }
+.trip-sort-toolbar button { display:flex; align-items:center; gap:.4rem; min-height:44px; border-radius:.75rem; }
+.trip-sort-toolbar p { font-size:.82rem; color:#405770; margin:0; }
+.trip-sort-list { position:relative; display:grid; gap:.55rem; list-style:none; margin:0 0 1rem; padding:0; }
+.trip-sort-list > li { position:relative; background:#f4f8fc; border:1px solid #c4d7e5; border-radius:.9rem; box-shadow:0 2px 5px #18344f12; transition:translate var(--motion-standard) var(--ease-out); }
+.trip-sort-row { display:flex; align-items:center; min-height:70px; gap:.65rem; padding:.5rem .75rem .5rem .5rem; }
+.trip-sort-grip { display:grid; place-items:center; flex:none; width:56px; height:56px; border:0; border-radius:.65rem; color:#315e86; background:#dfebf5; touch-action:none; user-select:none; cursor:grab; }
+.trip-sort-grip:active { cursor:grabbing; }
+.trip-sort-copy { min-width:0; display:grid; gap:.2rem; color:#18344f; overflow-wrap:anywhere; }
+.trip-sort-copy time { font-size:.86rem; color:#315e86; font-weight:650; }
+.trip-sort-options { display:flex; justify-content:flex-end; gap:.5rem; padding:.15rem .75rem .6rem; }
+.trip-sort-options button { min-height:44px; display:flex; align-items:center; gap:.3rem; padding:.35rem .7rem; border-radius:.55rem; }
+.trip-sort-list > li[data-sorting="true"] { z-index:5; transition:none; box-shadow:0 12px 30px #18344f40; }
+.trip-sort-list > li[data-sorting="true"] .trip-sort-grip { cursor:grabbing; background:#c5ddef; }
+
+@media(max-width:39.999rem) { .trip-sort-toolbar:has(+ .trip-sort-list) { position:sticky; top:3.65rem; z-index:4; background:#e3eff9; padding:.5rem; border-radius:.75rem; } }

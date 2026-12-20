@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode, type CSSProperties } from 'react'
-import { ArrowDown, ArrowUp, Copy, CalendarDays, BedDouble, Check, ChevronDown, ChevronLeft, ChevronRight, X, Coffee, Info, Landmark, MapPin, Pencil, Plus, Settings2, ShoppingBag, StickyNote, Sunset, TrainFront, Trash2, Utensils, Plane } from 'lucide-react'
+import { ArrowDown, ArrowUp, ListOrdered, Copy, CalendarDays, BedDouble, Check, ChevronDown, ChevronLeft, ChevronRight, X, Coffee, Info, Landmark, MapPin, Pencil, Plus, Settings2, ShoppingBag, StickyNote, Sunset, TrainFront, Trash2, Utensils, Plane } from 'lucide-react'
 import { animateRemoval, closeDialog, transitionView, useListMotion } from '../../shared/motion'
 import { actionWidth, useGesture, useSheetGesture } from '../../shared/gestures'
 import { MapLink } from '../../shared/components'
 import { guidePhotoExample, PlacePhoto } from '../guide/TripPlaces'
 import { splitScheduleNotes } from '../../shared/splitSchedule'
 import { isStopCategory, stopCategories, stopCategory, type StopCategory } from '../../shared/stopCategories'
+import { StopOrderList } from './StopOrderList'
 import './tripDays.css'
 import { detachPlace, httpsLink, emptyStop, mapsLink, maxTripPlaces, placeLocation, tripDate, type Trip, type TripDay, type TripPlace, type TripStop } from './trips'
 
@@ -183,6 +184,7 @@ export function DayEditor({ day, change, places, addPlace, openPlace, dayActions
 }) {
   const [selected, setSelected] = useState<TripStop | null>(null)
   const [editingDay, setEditingDay] = useState(false)
+  const [sorting, setSorting] = useState(false)
   const list = useListMotion(day.id)
   const [revealed, setRevealed] = useSwipeReveal()
   const [removed, setRemoved] = useState<{stop: TripStop; index: number} | null>(null)
@@ -224,10 +226,11 @@ export function DayEditor({ day, change, places, addPlace, openPlace, dayActions
       {navigation}
       <button className="button" type="button" aria-label="新增行程項目" title="新增行程項目" disabled={day.stops.length >= 40} onClick={() => setSelected(emptyStop())}><Plus size={22} /><span>新增行程項目</span></button>
     </div>
-    {day.stops.length ? <ol ref={list} className="planner-timeline">{day.stops.map(stop =>
+    {day.stops.length > 1 && <div className="trip-sort-toolbar"><button className={sorting ? 'button' : 'map planner-secondary'} type="button" onClick={() => {setRevealed(null); setSorting(value => !value)}}>{sorting ? <Check size={19} /> : <ListOrdered size={19} />}{sorting ? '完成排序' : '調整順序'}</button>{sorting && <p>拖曳六點圖示，或點擊圖示上下移動。</p>}</div>}
+    {sorting ? <StopOrderList stops={day.stops} reorder={reorder} /> : day.stops.length ? <ol ref={list} className="planner-timeline">{day.stops.map(stop =>
       <TimelineStop key={stop.id} stop={stop} place={places?.find(entry => entry.id === stop.placeId)} edit={() => { setRevealed(null); setSelected(stop) }}
         revealed={revealed?.id === stop.id ? revealed.side : 0} reveal={side => setRevealed(side ? {id: stop.id, side} : null)}
-        remove={() => removeStop(stop)} reorder={target => reorder(stop, target)}
+        remove={() => removeStop(stop)}
         transfer={transfer && days ? copy => { setRevealed(null); setTransferStop({stop, copy}) } : undefined} />
     )}</ol> : <p>尚未安排活動。</p>}
     <button className="trip-day-extra trip-edit-extra" type="button" onClick={() => setEditingDay(true)}>
@@ -343,8 +346,8 @@ export function DayDetails({ day, index, startDate, places, openPlace, navigatio
   </section>
 }
 
-function TimelineStop({ stop, place, openPlace, edit, revealed = 0, reveal, remove, transfer, reorder }: {
-  stop: TripStop; place?: TripPlace; openPlace?: (id: string) => void; edit?: () => void; revealed?: number; reveal?: (side: number) => void; remove?: () => void; transfer?: (copy: boolean) => void; reorder?: (target: number) => void
+function TimelineStop({ stop, place, openPlace, edit, revealed = 0, reveal, remove, transfer }: {
+  stop: TripStop; place?: TripPlace; openPlace?: (id: string) => void; edit?: () => void; revealed?: number; reveal?: (side: number) => void; remove?: () => void; transfer?: (copy: boolean) => void
 }) {
   const [expanded, setExpanded] = useState(false)
   const { address, mapUrl, query } = placeLocation(stop, place)
@@ -354,19 +357,9 @@ function TimelineStop({ stop, place, openPlace, edit, revealed = 0, reveal, remo
   const fallbackPhoto = stopPhotoExample(stop, place)
   const row = useRef<HTMLLIElement>(null)
   const surface = useRef<HTMLDivElement>(null)
-  const drag = useRef<{origin: number; target: number; start: number; frame: number; y: number; rows: HTMLElement[]} | null>(null)
   const leftWidth = edit ? actionWidth * (transfer ? 2 : 0) : (query || mapUrl ? actionWidth : 0)
   const rightWidth = edit ? actionWidth * 2 : openPlace && (address || stop.note || place || fallbackPhoto) ? actionWidth : 0
   const resting = revealed > 0 ? leftWidth : revealed < 0 ? -rightWidth : 0
-  function clearDrag(cancelled: boolean) {
-    const state = drag.current
-    if (!state) return
-    cancelAnimationFrame(state.frame); drag.current = null
-    state.rows.forEach(item => { if (item !== row.current) item.style.removeProperty('translate') })
-    if (row.current) { delete row.current.dataset.sorting; row.current.style.removeProperty('translate') }
-    if (!cancelled && state.target !== state.origin) reorder?.(state.target)
-  }
-  useEffect(() => () => { if (drag.current) cancelAnimationFrame(drag.current.frame) }, [])
   const gesture = useGesture({axis: 'x', move(distance) {
     if (!surface.current) return
     surface.current.dataset.dragging = 'true'
@@ -379,32 +372,7 @@ function TimelineStop({ stop, place, openPlace, edit, revealed = 0, reveal, remo
     if (cancelled || Math.abs(distance) < 25 && Math.abs(velocity) < .35) return
     const offset = resting + distance
     reveal?.(offset > 35 && leftWidth ? 1 : offset < -35 && rightWidth ? -1 : 0)
-  }, hold: reorder ? ({y}) => {
-    const element = row.current
-    if (!element) return
-    const rows = [...element.parentElement!.querySelectorAll<HTMLElement>(':scope > [data-motion-id]')]
-    const origin = rows.indexOf(element)
-    drag.current = {origin, target: origin, start: y, y, frame: 0, rows}
-    reveal?.(0); element.dataset.sorting = 'true'
-    if (typeof navigator.vibrate === 'function' && !matchMedia('(prefers-reduced-motion: reduce)').matches) navigator.vibrate(10)
-    const tick = () => {
-      const state = drag.current
-      if (!state || !row.current) return
-      const edge = 90
-      const scroll = state.y < edge ? -8 : state.y > innerHeight - edge ? 8 : 0
-      if (scroll) { const before = window.scrollY; window.scrollBy(0, scroll); state.start -= window.scrollY - before }
-      row.current.style.translate = `0 ${state.y - state.start}px`
-      state.target = Math.max(0, Math.min(rows.length - 1, rows.filter(item => item !== row.current && state.y > item.parentElement!.getBoundingClientRect().top + item.offsetTop + item.offsetHeight / 2).length))
-      const height = row.current.offsetHeight + 12
-      rows.forEach((item, index) => {
-        if (index === state.origin) return
-        const offset = index > state.origin && index <= state.target ? -height : index < state.origin && index >= state.target ? height : 0
-        item.style.translate = `0 ${offset}px`
-      })
-      state.frame = requestAnimationFrame(tick)
-    }
-    tick()
-  } : undefined, holdMove: (_x, y) => { if (drag.current) drag.current.y = y }, holdEnd: clearDrag })
+  } })
   const mapHref = mapsLink(mapUrl) || mapsLink(query) || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`
   return <li ref={row} data-swipe-row={reveal ? '' : undefined} data-swipe-open={revealed !== 0} id={edit ? `trip-stop-${stop.id}` : openPlace ? `trip-view-stop-${stop.id}` : undefined} tabIndex={edit || openPlace ? -1 : undefined} data-category={category} data-motion-id={stop.id}>
     {reveal && <div className="gesture-actions" aria-hidden={!revealed} inert={!revealed}>
@@ -413,8 +381,8 @@ function TimelineStop({ stop, place, openPlace, edit, revealed = 0, reveal, remo
     </div>}
     <div ref={surface} className="planner-stop-content" style={reveal ? {'--gesture-rest': `${resting}px`} as CSSProperties : undefined} {...(reveal ? gesture : {})}>
       <div className="trip-stop-summary">
-        <span data-sort-handle={reorder ? "" : undefined} className="stop-category-icon timeline-marker" title={reorder ? `${stopCategories[category]} · 長按拖曳排序` : stopCategories[category]}>
-          <span className="sr-only">{stopCategories[category]}{reorder && "，長按圖示拖曳排序"}</span><CategoryIcon category={category} title={stop.title} size={24} />
+        <span className="stop-category-icon timeline-marker" title={stopCategories[category]}>
+          <span className="sr-only">{stopCategories[category]}</span><CategoryIcon category={category} title={stop.title} size={24} />
         </span>
         <div className="trip-stop-copy">
           <span className="planner-stop-time">{stop.time || '未定'}</span>

@@ -104,6 +104,25 @@ try {
   await cards.first().getByRole('button', { name: '刪除', exact: true }).click()
   await page.getByRole('button', { name: '復原', exact: true }).click()
   assert.equal(await cards.count(), originalCount)
+  await page.getByRole('button', { name: '調整順序', exact: true }).click()
+  const sortRows = page.locator('.trip-sort-list > li')
+  const sortTitles = await sortRows.locator('strong').allTextContents()
+  const grip = sortRows.first().locator('.trip-sort-grip')
+  await grip.scrollIntoViewIfNeeded()
+  const gripBounds = await grip.boundingBox()
+  const secondBounds = await sortRows.nth(1).boundingBox()
+  const gripX = gripBounds.x + gripBounds.width / 2, gripY = gripBounds.y + gripBounds.height / 2
+  const endY = secondBounds.y + secondBounds.height / 2 + 12
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: gripX, y: gripY }] })
+  for (let step = 1; step <= 12; step++) {
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: gripX, y: gripY + (endY - gripY) * step / 12 }] })
+  }
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  assert.deepEqual(await sortRows.locator('strong').allTextContents(), [sortTitles[1], sortTitles[0], ...sortTitles.slice(2)])
+  await sortRows.nth(1).locator('.trip-sort-grip').click()
+  await sortRows.nth(1).getByRole('button', { name: '上移', exact: true }).click()
+  assert.deepEqual(await sortRows.locator('strong').allTextContents(), sortTitles)
+  await page.getByRole('button', { name: '完成排序', exact: true }).click()
   await touch.send('Emulation.setTouchEmulationEnabled', { enabled: false })
   await touch.detach()
   await page.getByRole('button', {name:'當日設定', exact:true}).click()
