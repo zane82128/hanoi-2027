@@ -1,11 +1,13 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { Sparkles } from 'lucide-react'
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
+import { Sparkles, Ellipsis, ImagePlus, RefreshCw, Pause, Play } from 'lucide-react'
 import { AiRateLimitError, aiImportEnabled, researchTripPlaces, verifyGuideSources, type GuideMatch } from '../../services/aiImport'
+import TripToolbarMenu from '../trips/TripToolbarMenu'
 import ExternalGuideImport from './ExternalGuideImport'
 import { httpsLink, type TripDay, type TripPlace } from '../trips/trips'
 import { collectGuideCandidates, localGuideTopics, mergeGuideMatches, type Candidate } from './guideInventory'
 
-export default function TripGuideResearch({ days, places, destination, apply, running }: {
+export default function TripGuideResearch({ days, places, destination, apply, running, heading, addButton }: {
+  heading: ReactNode; addButton: ReactNode
   running: { active: boolean; retryAt: number; set: (active: boolean, retryAt?: number) => void }
   days: TripDay[]; places: TripPlace[]; destination: string; apply: (days: TripDay[], places: TripPlace[]) => void
 }) {
@@ -13,6 +15,7 @@ export default function TripGuideResearch({ days, places, destination, apply, ru
   const applied = useRef<{ days: TripDay[]; places: TripPlace[] } | null>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
+  const [externalOpen,setExternalOpen]=useState(false)
   useEffect(() => {
     if (applied.current?.days !== days || applied.current?.places !== places) request.current?.abort('itinerary-changed')
   }, [days, places])
@@ -183,20 +186,17 @@ export default function TripGuideResearch({ days, places, destination, apply, ru
     area: candidate.destination, kind: candidate.kind,
   }))
 
-  return <div>
-    {aiImportEnabled && <div className="actions">
-      <button type="button" className="map planner-secondary" disabled={busy || !days.some(day => day.stops.length || day.title || day.notes)}
-        onClick={() => void run(false)}><Sparkles size={17} />{busy ? 'AI 正在整理…' : '整理旅程資料'}</button>
-      {busy && <button type="button" className="map planner-secondary" onClick={() => {
-        request.current?.abort('paused')
-        setMessage('已暫停。已保留目前草稿中的結果，請儲存旅程。')
-      }}>暫停整理</button>}
-      {places.some(place => ['pending', 'verifying'].includes(place.guideStatus || '')) &&
-        <button type="button" className="map planner-secondary" disabled={busy} onClick={() => void run(true)}>繼續整理</button>}
-      {places.some(place => !place.imageUrl && !place.guidePendingSuggestion) &&
-        <button type="button" className="map planner-secondary" disabled={busy} onClick={() => void run(true, true)}>只補照片</button>}
-    </div>}
-    <ExternalGuideImport targets={targets} destination={destination} disabled={busy} apply={entries => {
+  return <div className="guide-research">
+    <div className="trip-places-heading">{heading}<div className="guide-toolbar">
+      {aiImportEnabled && (busy ? <button className="map planner-secondary guide-icon-button" type="button" aria-label="暫停整理" title="暫停整理" onClick={()=>{request.current?.abort('paused');setMessage('已暫停。已保留目前草稿中的結果，請儲存旅程。')}}><Pause size={21}/></button> : <button className="map planner-secondary guide-icon-button" type="button" aria-label="整理旅程資料" title="整理旅程資料" disabled={!days.some(day=>day.stops.length||day.title||day.notes)} onClick={()=>void run(false)}><Sparkles size={21}/></button>)}
+      {addButton}
+      <TripToolbarMenu label="更多資料操作" icon={<Ellipsis size={22}/>}>
+        {aiImportEnabled && places.some(place=>['pending','verifying'].includes(place.guideStatus||'')) && <button type="button" disabled={busy} onClick={event=>{event.currentTarget.closest('details')!.open=false;void run(true)}}><Play size={17}/>繼續整理</button>}
+        {aiImportEnabled && places.some(place=>!place.imageUrl&&!place.guidePendingSuggestion) && <button type="button" disabled={busy} onClick={event=>{event.currentTarget.closest('details')!.open=false;void run(true,true)}}><ImagePlus size={18}/>只補照片</button>}
+        <button type="button" onClick={event=>{event.currentTarget.closest('details')!.open=false;setExternalOpen(true)}}><RefreshCw size={18}/>補查缺少的資料</button>
+      </TripToolbarMenu>
+    </div></div>
+    <ExternalGuideImport expanded={externalOpen} close={()=>setExternalOpen(false)} targets={targets} destination={destination} disabled={busy} apply={entries => {
       const matches = entries.flatMap(entry => {
         const candidate = importCandidates.find(item => candidateId(item) === entry.id)
         return candidate ? [{ candidate, match: { ...entry, name: candidate.kind === 'recommendation' && entry.name ? entry.name : candidate.name, index: 0 } }] : []

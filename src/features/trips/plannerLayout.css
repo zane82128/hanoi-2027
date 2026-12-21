@@ -9,6 +9,7 @@ body:has(.trip-workspace) { background:linear-gradient(160deg,#c7dfef 0,#e8f1fa 
 .planner-header .map { color:#fff; flex-shrink:0; text-decoration:none; }
 .planner-header .planner-email { min-width:0; max-width:13rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#dbe7f5; font-size:.78rem; }
 
+.planner-main .planner-edit { min-inline-size:0; }
 .planner-main.shell { width:min(100% - 1.5rem,70rem); padding-block: .75rem 3rem; }
 body:has(.trip-workspace) .planner-header { display:none; }
 html:has(.trip-workspace) { scroll-padding-top:6rem; }
@@ -94,29 +95,6 @@ html:has(.trip-workspace) { scroll-padding-top:6rem; }
 .planner-main .trip-guide-open { padding:0 1rem .55rem; }
 .planner-main .trip-guide-photo-placeholder { background:#d7e3ef; }
 .planner-main .trip-guide-dialog::backdrop { background:#152c47a3; }
-@media(max-width:39.999rem) {
-  .trip-workspace[data-editing="false"] .trip-guide-card {
-    display:grid; grid-template-columns:minmax(0, 43%) minmax(0, 1fr); grid-template-rows:1fr auto; align-items:center;
-  }
-  .trip-workspace[data-editing="false"] .trip-guide-card > :is(.trip-place-photo,.trip-guide-photo-placeholder) {
-    grid-row:1 / 3; grid-column:1; height:100%; min-height:9.5rem; position:relative; align-self:stretch; aspect-ratio:auto; background:#d7e3ef;
-  }
-  .trip-workspace[data-editing="false"] .trip-guide-card > .trip-place-photo img {
-    height:100%; width:100%; position:absolute; inset:0; aspect-ratio:auto;
-  }
-  .trip-workspace[data-editing="false"] .trip-guide-card > .trip-place-photo figcaption {
-    position:absolute; bottom:0; inset-inline:0; color:#fff; background:#18344fbc; padding:.3rem; font-size:.58rem;
-  }
-  .trip-workspace[data-editing="false"] .trip-guide-card > .trip-place-photo figcaption a { color:inherit; }
-  .trip-workspace[data-editing="false"] .trip-guide-copy { padding:.85rem .8rem .1rem; grid-column:2; }
-  .trip-workspace[data-editing="false"] .trip-guide-copy .trip-guide-category { font-size:.7rem; color:#536e87; }
-  .trip-workspace[data-editing="false"] .trip-guide-copy h3 { font-size:1.1rem; }
-  .trip-workspace[data-editing="false"] .trip-guide-copy p { font-size:.8rem; line-height:1.55; }
-  .trip-workspace[data-editing="false"] .trip-guide-open { grid-column:2; justify-content:flex-end; padding:0 .85rem; }
-  .trip-workspace[data-editing="false"] .trip-guide-open span { font-size:0; }
-  .trip-workspace[data-editing="false"] .trip-guide-open svg { width:20px; height:20px; }
-}
-
 @media(min-width:40rem) {
   .trip-workspace .trip-toolbar .trip-section-nav { grid-template-columns:repeat(3,minmax(8rem,11rem)); }
   .trip-workspace .trip-section-nav > button,.trip-workspace .trip-section-nav > details > summary { flex-direction:row; gap:.5rem; min-height:44px; font-size:.85rem; }

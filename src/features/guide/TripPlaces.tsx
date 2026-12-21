@@ -1,12 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowUpRight, CalendarDays, ChevronRight, Image, MapPin, Plus, Sparkles, Trash2, X } from 'lucide-react'
+import { ArrowUpRight, CalendarDays, ChevronRight, Image, MapPin, Plus, Sparkles, Trash2, X, Search, LayoutGrid, Map, Landmark, Utensils, BedDouble, Ellipsis } from 'lucide-react'
 import { aiImportEnabled, researchPlace } from '../../services/aiImport'
 import { useSheetGesture } from '../../shared/gestures'
 import { closeDialog } from '../../shared/motion'
 import { MapLink } from '../../shared/components'
 import TripGuideResearch from './TripGuideResearch'
 import './tripGuide.css'
-import { guideStatuses, httpsLink, mapsLink, maxTripPlaces, placeCategories, type GuideKind, type TripDay, type TripPlace } from '../trips/trips'
+import { guideStatuses, httpsLink, mapsLink, maxTripPlaces, placeCategories, type TripDay, type TripPlace } from '../trips/trips'
 
 export function PlacePhoto({ place }: { place: TripPlace }) {
   const src = httpsLink(place.imageUrl)
@@ -34,19 +34,20 @@ export function guidePhotoExample(name: string) {
 }
 
 function GuideCardPhoto({ place }: { place: TripPlace }) {
+  const [failed,setFailed] = useState('')
   if (httpsLink(place.imageUrl)) return <PlacePhoto place={place} />
   const example = place.category !== 'restaurant' && guidePhotoExample(place.name)
-  if (!example) return <div className="trip-guide-photo-placeholder" aria-hidden="true"><Image size={23} /></div>
+  if (!example || failed===example.src) return <div className="trip-guide-photo-placeholder" aria-hidden="true"><Image size={23} /></div>
   const { src, subject } = example
   return <figure className="trip-place-photo">
-    <img src={src} alt={subject} loading="lazy" decoding="async" />
+    <img src={src} alt={subject} loading="lazy" decoding="async" onError={()=>setFailed(src)} />
     <figcaption>{subject} · <a href={`${import.meta.env.BASE_URL}image-credits.html`} target="_blank" rel="noreferrer">攝影來源與授權</a></figcaption>
   </figure>
 }
 
 function Photo({ src, place }: { src: string; place: TripPlace }) {
   const [failed, setFailed] = useState(false)
-  if (failed) return <span className="trip-place-photo-missing">照片無法載入</span>
+  if (failed) return <span className="trip-place-photo-missing"><Image size={23} aria-hidden="true" />照片無法載入</span>
   return <figure className="trip-place-photo">
     <img src={src} alt={place.name || '地點照片'} loading="lazy" decoding="async" referrerPolicy="no-referrer"
       onError={() => setFailed(true)} />
@@ -56,26 +57,46 @@ function Photo({ src, place }: { src: string; place: TripPlace }) {
   </figure>
 }
 
-export function PlacesPanel({ places, selected, select, days, showStop, editing, destination = '' }: {
-  places: TripPlace[]; selected: string; select: (id: string) => void; destination?: string
+export function PlacesPanel({ places, selected, select, days, showStop, editing, destination = '', editRequest = 0, focusRequest = 0 }: {
+  places: TripPlace[]; editRequest?: number; focusRequest?: number; selected: string; select: (id: string) => void; destination?: string
   days: TripDay[]; showStop: (dayId: string, stopId?: string) => void
   editing?: { add: () => void; change: (place: TripPlace) => void; remove: (place: TripPlace) => void; count: (id: string) => number
     guideRun: { active: boolean; retryAt: number; set: (active: boolean, retryAt?: number) => void }; applyGuide: (days: TripDay[], places: TripPlace[]) => void; addRecommendation: (place: TripPlace, dayId: string) => void }
 }) {
   const place = places.find(entry => entry.id === selected)
+  const [editorOpen, setEditorOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState<GuideFilter>('all')
+  useEffect(()=>{
+    if(!focusRequest)return
+    setFilter('all');setQuery('')
+    const frame=requestAnimationFrame(()=>{
+      const card=document.getElementById(`trip-guide-place-${selected}`)
+      card?.focus({preventScroll:true});card?.scrollIntoView({block:'nearest'})
+    })
+    return ()=>cancelAnimationFrame(frame)
+  },[focusRequest])
+  useEffect(()=>{
+    if(!editRequest)return
+    setEditorOpen(true)
+    const frame=requestAnimationFrame(()=>document.getElementById('guide-place-editor')?.scrollIntoView({block:'start'}))
+    return ()=>cancelAnimationFrame(frame)
+  },[editRequest])
+  const addButton = editing && <button type="button" className="button guide-icon-button" aria-label="新增地點" title="新增地點" onClick={() => {setEditorOpen(true);editing.add();requestAnimationFrame(()=>document.getElementById('guide-place-editor')?.scrollIntoView({block:'start'}))}} disabled={places.length >= maxTripPlaces}><Plus size={22} /></button>
+  const heading = <h2 id="trip-guide-heading">旅程資料</h2>
   return <section className="panel trip-places" aria-labelledby="trip-guide-heading">
-    <div className="actions trip-places-heading">
-      <h2 id="trip-guide-heading">旅程背景資料</h2>
-      {editing && <button type="button" className="button" onClick={editing.add} disabled={places.length >= maxTripPlaces}><Plus size={17} />新增地點</button>}
-    </div>
-    {editing && <TripGuideResearch days={days} places={places} destination={destination} apply={editing.applyGuide} running={editing.guideRun} />}
+    {editing ? <TripGuideResearch heading={heading} addButton={addButton} days={days} places={places} destination={destination} apply={editing.applyGuide} running={editing.guideRun} /> : <div className="trip-places-heading">{heading}</div>}
+    <label className="guide-search"><Search size={20} aria-hidden="true"/><input type="search" aria-label="搜尋地點" placeholder="搜尋地點、地區或地址" value={query} onChange={event=>setQuery(event.target.value)}/>{query && <button type="button" aria-label="清除搜尋" onClick={()=>setQuery('')}><X size={18}/></button>}</label>
+    <div className="guide-filters" role="group" aria-label="地點分類">{guideFilters.map(({key,label,icon:Icon})=><button key={key} type="button" aria-pressed={filter===key} onClick={()=>setFilter(key)}><Icon size={17} aria-hidden="true"/>{label}</button>)}</div>
     {!places.length && <p>{editing ? '新增景點或餐廳，或從每日行程連結已有的項目。' : '這趟旅程還沒有景點或餐廳介紹。'}</p>}
-    {places.length > 0 && <GuideSections places={places} days={days} showStop={showStop}
+    {places.length > 0 && <GuideSections places={places} filter={filter} query={query} days={days} showStop={showStop}
       editPlace={editing ? id => {
         select(id)
+        setEditorOpen(true)
         window.requestAnimationFrame(() => document.getElementById('guide-place-editor')?.scrollIntoView({ block: 'start' }))
       } : undefined} addRecommendation={editing?.addRecommendation} />}
-    {editing && place && <div id="guide-place-editor" className="trip-place-detail">
+    {editing && place && (editorOpen || !place.name) && <div id="guide-place-editor" className="trip-place-detail">
+      <div className="guide-editor-header"><h3>編輯地點</h3><button type="button" className="icon-button" aria-label="收合編輯地點" title="收合編輯地點" onClick={()=>setEditorOpen(false)}><X size={20}/></button></div>
       <PlacePhoto place={place} />
       <div className="form-grid">
         <label>地點名稱<input maxLength={120} value={place.name} onChange={e => editing.change({ ...place, name: e.target.value })} /></label>
@@ -101,11 +122,21 @@ export function PlacesPanel({ places, selected, select, days, showStop, editing,
   </section>
 }
 
-const guideSections: { kind: GuideKind; title: string }[] = [
-  { kind: 'region', title: '地區概覽' },
-  { kind: 'scheduled', title: '已安排景點與餐廳' },
-  { kind: 'recommendation', title: '附近推薦' },
-]
+const guideFilters = [
+  {key:'all',label:'全部',icon:LayoutGrid},
+  {key:'region',label:'地區',icon:Map},
+  {key:'attraction',label:'景點',icon:Landmark},
+  {key:'restaurant',label:'美食',icon:Utensils},
+  {key:'lodging',label:'住宿',icon:BedDouble},
+  {key:'other',label:'其他',icon:Ellipsis},
+] as const
+type GuideFilter = typeof guideFilters[number]['key']
+function guideGroup(place: TripPlace): Exclude<GuideFilter,'all'> {
+  return place.guideKind === 'region' ? 'region' : place.category
+}
+function searchable(value: string) {
+  return value.normalize('NFD').replace(/\p{Diacritic}/gu,'').toLocaleLowerCase().trim()
+}
 
 interface GuideActions {
   days: TripDay[]
@@ -114,16 +145,21 @@ interface GuideActions {
   addRecommendation?: (place: TripPlace, dayId: string) => void
 }
 
-function GuideSections({ places, ...actions }: GuideActions & { places: TripPlace[] }) {
-  const visible = places.filter(place => !(place.guidePendingSuggestion && place.guideStatus === 'confirmed'))
-  return <>
-    {guideSections.map(({ kind, title }) => {
-      const group = visible.filter(place => (place.guideKind || 'scheduled') === kind)
-      return group.length ? <section key={kind} className="trip-guide-section"><h3>{title}</h3>
-        <div className="trip-guide-grid">{group.map(place => <GuideCard key={place.id} place={place} {...actions} />)}</div>
-      </section> : null
-    })}
-  </>
+function GuideSections({ places, filter, query, ...actions }: GuideActions & { places: TripPlace[]; filter: GuideFilter; query: string }) {
+  const terms = searchable(query).split(/\s+/).filter(Boolean)
+  const visible = places.filter(place => {
+    if (place.guidePendingSuggestion && place.guideStatus === 'confirmed') return false
+    if (filter !== 'all' && guideGroup(place) !== filter) return false
+    const text = searchable([place.name,place.address,place.guideArea,place.description].filter(Boolean).join(' '))
+    return terms.every(term=>text.includes(term))
+  })
+  if (!visible.length) return <p className="guide-empty" role="status">找不到符合的地點。</p>
+  return <>{guideFilters.filter(item=>item.key!=='all').map(({key,label,icon:Icon})=>{
+    const group=visible.filter(place=>guideGroup(place)===key)
+    return group.length ? <section key={key} className="trip-guide-section"><h3><Icon size={19} aria-hidden="true"/>{label} <span>{group.length}</span></h3>
+      <div className="trip-guide-grid">{group.map(place=><GuideCard key={place.id} place={place} {...actions}/>)}</div>
+    </section> : null
+  })}</>
 }
 
 function GuideCard({ place, ...actions }: GuideActions & { place: TripPlace }) {
@@ -136,13 +172,13 @@ function GuideCard({ place, ...actions }: GuideActions & { place: TripPlace }) {
   return <article id={`trip-guide-place-${place.id}`} className="trip-guide-card" tabIndex={-1}>
     <GuideCardPhoto place={place} />
     <div className="trip-guide-copy">
-      <span className="trip-guide-category">{category}</span>
-      <h3>{place.name}</h3>
-      {place.description && <p className="trip-guide-description trip-guide-excerpt">{place.description}</p>}
+      {place.guideKind === 'recommendation' && <span className="guide-card-recommendation">{category}</span>}
+      <h3>{place.name || '未命名地點'}</h3>
+
     </div>
     <button ref={trigger} type="button" className="trip-guide-open" aria-haspopup="dialog"
-      aria-label={`查看詳細資料：${place.name}`} onClick={() => { photoOrigin.current = trigger.current?.closest('.trip-guide-card')?.querySelector('img')?.getBoundingClientRect() ?? null; setOpen(true) }}>
-      <span>查看詳細資料 <ChevronRight size={16} aria-hidden="true" /></span>
+      aria-label={`查看詳細資料：${place.name || '未命名地點'}`} onClick={() => { photoOrigin.current = trigger.current?.closest('.trip-guide-card')?.querySelector('img')?.getBoundingClientRect() ?? null; setOpen(true) }}>
+      <ChevronRight size={18} aria-hidden="true" />
     </button>
     {open && <GuideDetails photoOrigin={photoOrigin.current} place={place} category={category} {...actions} onClose={() => {
       setOpen(false)

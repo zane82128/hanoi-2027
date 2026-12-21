@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { X } from 'lucide-react'
 import { httpsLink, type GuideKind } from '../trips/trips'
 
 interface Target { id: string; name: string; address: string; area?: string; kind?: GuideKind }
@@ -25,8 +26,8 @@ function parseEntries(text: string, targets: Target[]) {
   return { accepted, ignored: data.places.length - accepted.length }
 }
 
-export default function ExternalGuideImport({ targets, destination, disabled, apply }: {
-  targets: Target[]; destination: string; disabled: boolean
+export default function ExternalGuideImport({ targets, destination, disabled, apply, expanded, close }: {
+  targets: Target[]; destination: string; disabled: boolean; expanded: boolean; close: () => void
   apply: (entries: Entry[]) => { count: number; capped: boolean }
 }) {
   const [reply, setReply] = useState('')
@@ -60,8 +61,8 @@ export default function ExternalGuideImport({ targets, destination, disabled, ap
     }
   }
 
-  return <details className="trip-guide-external">
-    <summary className="map">補查缺少的資料</summary>
+  return <section className="trip-guide-external" hidden={!expanded}>
+    <div className="guide-editor-header"><h3>補查缺少的資料</h3><button type="button" className="map" aria-label="關閉補查資料" title="關閉補查資料" onClick={close}><X size={20}/></button></div>
     {!items.length ? <p>沒有缺少介紹或來源的餐廳或景點。</p> : <>
       <p>用 ChatGPT 或 Gemini 一次查 {items.length} 個候選地點。提示詞只包含地點名稱、目的地、已有地址與對應編號。</p>
       <div className="actions">
@@ -90,5 +91,5 @@ export default function ExternalGuideImport({ targets, destination, disabled, ap
       </>}
     </>}
     {message && <p role="status">{message}</p>}
-  </details>
+  </section>
 }

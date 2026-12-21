@@ -139,6 +139,8 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
   const [notice, setNotice] = useState('')
   const [shareLink, setShareLink] = useState('')
   const [placeView, setPlaceView] = useState<string | null>(savedGuide ? savedGuide.places[0]?.id ?? '' : null)
+  const [placeEditRequest,setPlaceEditRequest]=useState(0)
+  const [guideFocusRequest,setGuideFocusRequest]=useState(0)
   const [editorTool, setEditorTool] = useState<'ai' | 'settings' | null>(openSettings && isOwner ? 'settings' : null)
   const editorDialog = useRef<HTMLDialogElement>(null)
   const editorSheet = useSheetGesture(editorDialog, () => closeDialog(editorDialog.current))
@@ -216,11 +218,11 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
   function openPlaces(id = shown.places[0]?.id ?? '') {
     if (placeView === null) tabScroll.current.itinerary = window.scrollY
     setPlaceView(id)
-    if (id) window.requestAnimationFrame(() => {
-      const card = document.getElementById(`trip-guide-place-${id}`)
-      card?.focus({ preventScroll: true })
-      revealElement(card ?? null)
-    })
+    if (id) setGuideFocusRequest(value=>value+1)
+  }
+  function editPlaceFromStop(id:string) {
+    openPlaces(id)
+    setPlaceEditRequest(value=>value+1)
   }
   function showGuideStop(dayId: string, stopId?: string) {
     setSelected(dayId)
@@ -263,7 +265,7 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
         ? entry.stops.map(item => item.id === linkedStop.id ? linkedStop : item) : [...entry.stops, linkedStop],
     }) : shown.days
     change({ places: [...shown.places, place], days })
-    openPlaces(place.id)
+    editPlaceFromStop(place.id)
   }
   function removePlace(place: TripPlace) {
     const uses = placeUses(place.id)
@@ -446,7 +448,7 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
     {notice && !dirty && <p role="status" className="trip-toolbar-notice">{notice}</p>}
     {shareLink && <label className="planner-field">分享連結<input readOnly value={shareLink} onFocus={event => event.target.select()} /></label>}
     {isEditing && <fieldset disabled={saving} className="planner-edit">
-      <div hidden={placeView === null}><PlacesPanel places={shown.places} selected={placeView ?? ''} days={shown.days} showStop={showGuideStop} select={setPlaceView} destination={shown.destination}
+      <div hidden={placeView === null}><PlacesPanel focusRequest={guideFocusRequest} editRequest={placeEditRequest} places={shown.places} selected={placeView ?? ''} days={shown.days} showStop={showGuideStop} select={setPlaceView} destination={shown.destination}
         editing={{ add: () => addPlace(), change: changePlace, remove: removePlace, count: placeUses, addRecommendation,
           guideRun: { active: resumeGuide, retryAt: guideRetryAt, set: guideRunning },
           applyGuide: (days, places) => {
@@ -478,9 +480,9 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
         {shown.sharing !== current.sharing && <p className="wide">儲存後會套用新的分享權限。</p>}
       </div></section></div>}
       </div></dialog>
-      <section className="panel planner-day"><DaySwipeStage trip={shown} index={dayIndex} choose={swipeDay}>
+      <section className="panel planner-day"><DaySwipeStage editable trip={shown} index={dayIndex} choose={swipeDay}>
         <DayCover day={day} index={dayIndex} startDate={shown.startDate} places={shown.places} total={shown.days.length} />
-        <DayEditor direct={!editMode} key={day.id} days={shown.days} transfer={transferStop} navigation={<DayNavigation shown={shown} selected={day.id} choose={setSelected} />} day={day} change={changeDay} places={shown.places} addPlace={addPlace} openPlace={openPlaces} dayActions={<div className="actions planner-day-actions">
+        <DayEditor direct={!editMode} key={day.id} days={shown.days} transfer={transferStop} navigation={<DayNavigation shown={shown} selected={day.id} choose={setSelected} />} day={day} change={changeDay} places={shown.places} addPlace={addPlace} openPlace={openPlaces} editPlace={editPlaceFromStop} dayActions={<div className="actions planner-day-actions">
           <button className="map planner-secondary" type="button" disabled={shown.days.length >= 60} onClick={() => addDay(shown.days.length)}><Plus size={16} />新增一天</button>
           <button className="map planner-secondary" type="button" disabled={shown.days.length >= 60} onClick={() => addDay(dayIndex + 1)}>在這天後插入</button>
           <button className="icon-button" type="button" aria-label="將這天往前移" disabled={dayIndex === 0} onClick={() => moveDay(-1)}><ArrowUp size={17} /></button>
@@ -503,7 +505,7 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
     </fieldset>}
     {!isEditing && <>
 
-      {placeView !== null ? <PlacesPanel places={shown.places} selected={placeView} days={shown.days} showStop={showGuideStop} select={setPlaceView} /> : <>
+      {placeView !== null ? <PlacesPanel focusRequest={guideFocusRequest} places={shown.places} selected={placeView} days={shown.days} showStop={showGuideStop} select={setPlaceView} /> : <>
         <div className="panel planner-day"><DaySwipeStage trip={shown} index={dayIndex} choose={swipeDay}><DayDetails day={day} index={dayIndex} startDate={shown.startDate} places={shown.places} total={shown.days.length} openPlace={openPlaces} navigation={<DayNavigation shown={shown} selected={day.id} choose={setSelected} />} /></DaySwipeStage></div>
       </>}
     </>}
