@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { CalendarDays, Ellipsis, Plus, Sparkles, Trash2 } from 'lucide-react'
+import { CalendarDays, Ellipsis, Share2, Settings2, Plus, Sparkles, Trash2 } from 'lucide-react'
 import { sharedEnabled, type Editor } from '../../services/sharedItinerary'
-import { createTrip, deleteTrip, tripLink, watchOwnedTrips, tripDate, watchFavoriteIds, watchTrip, setTripFavorite, type Trip } from './trips'
+import { createTrip, deleteTrip, tripLink, watchOwnedTrips, tripDate, tripShareLink, watchFavoriteIds, watchTrip, setTripFavorite, type Trip } from './trips'
 import AiTripImport from '../ai/AiTripImport'
 import { aiImportEnabled } from '../../services/aiImport'
 import TripToolbarMenu from './TripToolbarMenu'
@@ -97,8 +97,14 @@ function compareTrips(a: Trip, b: Trip, now:number) {
 }
 function TripCard({ trip, now, onDelete, onUnfavorite, deleting, deleteDisabled }: {trip: Trip; now:number; onDelete?: () => void; onUnfavorite?:()=>void; deleting: boolean; deleteDisabled: boolean}) {
   const status = tripStatus(trip,now)
+  const [copied,setCopied]=useState(false)
+  const [share,setShare]=useState('')
   return <article className="panel planner-card dashboard-card" data-active={status.rank === 0}>
     <a className="planner-card-view" href={tripLink(trip.id)}><span className="planner-card-icon"><CalendarDays size={25} /></span><span><strong>{trip.title}</strong><small>{[trip.destination, trip.startDate && `${trip.startDate} – ${tripDate(trip.startDate,trip.days.length-1)}`, `${trip.days.length} 天`].filter(Boolean).join(' · ')}</small><span className="planner-sharing">{status.label}</span></span></a>
-    <TripToolbarMenu label={`${trip.title} 更多操作`} icon={<Ellipsis size={24} />}><button type="button" disabled={deleteDisabled} onClick={event => {const menu=event.currentTarget.closest('details'); if(menu)menu.open=false;if(onDelete)onDelete();else onUnfavorite?.()}}><Trash2 size={18} />{onDelete?(deleting?'刪除中':'刪除旅程'):'取消收藏'}</button></TripToolbarMenu>
+    <TripToolbarMenu label={`${trip.title} 更多操作`} icon={<Ellipsis size={24} />}>
+      {trip.sharing !== 'private' && <button type="button" onClick={async()=>{const link=tripShareLink(trip.id);try{await navigator.clipboard.writeText(link);setCopied(true)}catch{setShare(link)}}}><Share2 size={18}/>{copied?'已複製':'複製分享連結'}</button>}
+      {share && <label>分享連結<input readOnly value={share} onFocus={event=>event.target.select()}/></label>}
+      {onDelete && <a href={`${tripLink(trip.id)}/settings`}><Settings2 size={18}/>旅程設定</a>}
+      <button type="button" disabled={deleteDisabled} onClick={event => {const menu=event.currentTarget.closest('details'); if(menu)menu.open=false;if(onDelete)onDelete();else onUnfavorite?.()}}><Trash2 size={18} />{onDelete?(deleting?'刪除中':'刪除旅程'):'取消收藏'}</button></TripToolbarMenu>
   </article>
 }

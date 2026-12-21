@@ -192,12 +192,12 @@ export default function App() {
     window.addEventListener('hashchange', updateRoute)
     return () => window.removeEventListener('hashchange', updateRoute)
   }, [])
-  const tripRoute = hash.match(/^#trip\/([A-Za-z0-9]{20})(\/edit)?$/)
+  const tripRoute = hash.match(/^#trip\/([A-Za-z0-9]{20})(?:\/(edit|settings))?$/)
   const tripId = tripRoute?.[1] ?? null
   if (hash === '#invalid-trip-link') return <main className="shell planner-main">
     <h1>邀請連結不完整</h1><p>請向旅程建立者索取完整的分享連結。</p><a className="map" href="#trips">回我的旅程</a>
   </main>
-  if (!hash || hash === '#home' || hash === '#trips' || (sharedEnabled && hash === '#itinerary') || tripId) return <Planner tripId={tripId} editMode={Boolean(tripRoute?.[2])} />
+  if (!hash || hash === '#home' || hash === '#trips' || (sharedEnabled && hash === '#itinerary') || tripId) return <Planner tripId={tripId} editMode={tripRoute?.[2] === 'edit'} openSettings={tripRoute?.[2] === 'settings'} />
   return <Hanoi />
 }
 

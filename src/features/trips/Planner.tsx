@@ -24,7 +24,7 @@ interface AccountControl {
   change: () => Promise<void>
 }
 
-export default function Planner({ tripId, editMode }: { tripId: string | null; editMode: boolean }) {
+export default function Planner({ tripId, editMode, openSettings = false }: { tripId: string | null; editMode: boolean; openSettings?: boolean }) {
   const [account, setAccount] = useState<Editor | null>(null)
   const [authReady, setAuthReady] = useState(!sharedEnabled)
   const [authBusy, setAuthBusy] = useState(false)
@@ -58,7 +58,7 @@ export default function Planner({ tripId, editMode }: { tripId: string | null; e
     </div></header>
     <main className="shell planner-main">
       {authError && <p role="alert">{authError}</p>}
-      {!authReady ? <p role="status">正在確認登入狀態…</p> : tripId ? <TripRoute key={tripId + ':' + (account?.uid ?? 'guest')} id={tripId} editMode={editMode} account={account} accountControl={{ account, busy: authBusy, change: changeAccount }} onDirty={setHasDraft} /> : <TripList key={account?.uid ?? 'guest'} account={account} signIn={changeAccount} authBusy={authBusy} />}
+      {!authReady ? <p role="status">正在確認登入狀態…</p> : tripId ? <TripRoute key={tripId + ':' + (account?.uid ?? 'guest')} id={tripId} editMode={editMode} openSettings={openSettings} account={account} accountControl={{ account, busy: authBusy, change: changeAccount }} onDirty={setHasDraft} /> : <TripList key={account?.uid ?? 'guest'} account={account} signIn={changeAccount} authBusy={authBusy} />}
     </main>
   </>
 }
@@ -73,7 +73,7 @@ function AccountMenu({account,busy,change}: AccountControl) {
   </TripToolbarMenu>
 }
 
-function TripRoute({ id, editMode, account, accountControl, onDirty }: { id: string; editMode: boolean; account: Editor | null; accountControl: AccountControl; onDirty: (value: boolean) => void }) {
+function TripRoute({ id, editMode, openSettings, account, accountControl, onDirty }: { id: string; editMode: boolean; openSettings:boolean; account: Editor | null; accountControl: AccountControl; onDirty: (value: boolean) => void }) {
   const [trip, setTrip] = useState<Trip | null>()
   const [error, setError] = useState(false)
   const [attempt, setAttempt] = useState(0)
@@ -108,10 +108,10 @@ function TripRoute({ id, editMode, account, accountControl, onDirty }: { id: str
   </>
   if (!trip) return <div className="trip-loading" role="status"><p>正在載入旅程…</p><div aria-hidden="true" className="trip-loading-cover" />{[1,2,3].map(row => <div aria-hidden="true" className="trip-loading-row" key={row} />)}</div>
   const isOwner = !!account?.allowed && account.uid === trip.owner
-  return <TripWorkspace trip={trip} isOwner={isOwner} uid={account?.allowed ? account.uid : null} editMode={editMode} canEdit={isOwner || (!!account?.allowed && trip.sharing === 'edit')} accountControl={accountControl} onDirty={onDirty} />
+  return <TripWorkspace trip={trip} isOwner={isOwner} uid={account?.allowed ? account.uid : null} editMode={editMode} openSettings={openSettings} canEdit={isOwner || (!!account?.allowed && trip.sharing === 'edit')} accountControl={accountControl} onDirty={onDirty} />
 }
 
-function TripWorkspace({ trip, isOwner, uid, editMode, canEdit, accountControl, onDirty }: { trip: Trip; isOwner: boolean; uid: string | null; editMode: boolean; canEdit: boolean; accountControl: AccountControl; onDirty: (value: boolean) => void }) {
+function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, accountControl, onDirty }: { trip: Trip; isOwner: boolean; uid: string | null; editMode: boolean; openSettings:boolean; canEdit: boolean; accountControl: AccountControl; onDirty: (value: boolean) => void }) {
   const guideKey = `trip-guide:${uid}:${trip.id}`
   const [savedGuide] = useState(() => {
     if (!canEdit || !uid) return null
@@ -139,9 +139,10 @@ function TripWorkspace({ trip, isOwner, uid, editMode, canEdit, accountControl, 
   const [notice, setNotice] = useState('')
   const [shareLink, setShareLink] = useState('')
   const [placeView, setPlaceView] = useState<string | null>(savedGuide ? savedGuide.places[0]?.id ?? '' : null)
-  const [editorTool, setEditorTool] = useState<'ai' | 'settings' | null>(null)
+  const [editorTool, setEditorTool] = useState<'ai' | 'settings' | null>(openSettings && isOwner ? 'settings' : null)
   const editorDialog = useRef<HTMLDialogElement>(null)
   const editorSheet = useSheetGesture(editorDialog, () => closeDialog(editorDialog.current))
+  useEffect(()=>{if(openSettings && isOwner){setPlaceView(null);setEditorTool('settings');const frame=requestAnimationFrame(()=>{if(editorDialog.current&&!editorDialog.current.open)editorDialog.current.showModal()});return()=>cancelAnimationFrame(frame)}},[openSettings,isOwner])
   const tabScroll = useRef({ itinerary: 0, guide: 0 })
   const [lastPlacement, setLastPlacement] = useState<{ dayId: string; stopId: string; createdPlace?: TripPlace; reason: string } | null>(null)
   const current = committed && committed.revision > trip.revision ? committed : trip
@@ -458,7 +459,7 @@ function TripWorkspace({ trip, isOwner, uid, editMode, canEdit, accountControl, 
       <dialog ref={editorDialog} className="trip-edit-dialog motion-dialog trip-editor-tool-dialog" aria-label={editorTool === 'ai' ? 'AI 安排地點' : '旅程設定'} onCancel={event => {
         event.preventDefault()
         closeDialog(editorDialog.current)
-      }} onClose={() => setEditorTool(null)} onClick={event => {
+      }} onClose={() => {setEditorTool(null);if(openSettings)window.location.replace(tripLink(current.id))}} onClick={event => {
         if (event.target === event.currentTarget) closeDialog(editorDialog.current)
       }}>
       <div className="trip-editor-tools">
