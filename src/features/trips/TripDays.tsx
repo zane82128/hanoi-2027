@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode, type CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type CSSProperties } from 'react'
+import { flushSync } from 'react-dom'
 import { ArrowDown, ArrowUp, ListOrdered, Copy, CalendarDays, BedDouble, Check, ChevronDown, ChevronLeft, ChevronRight, X, Coffee, Info, Landmark, MapPin, Pencil, Plus, Settings2, ShoppingBag, StickyNote, Sunset, TrainFront, Trash2, Utensils, Plane } from 'lucide-react'
 import { animateRemoval, closeDialog, transitionView, useListMotion } from '../../shared/motion'
 import { actionWidth, useGesture, useSheetGesture } from '../../shared/gestures'
@@ -41,31 +42,47 @@ function dayCover(day: TripDay, places: TripPlace[]) {
   return null
 }
 
-export function DayCover({ day, index, startDate, places, total, swipe, adjacentDays }: { day: TripDay; index: number; startDate: string; places: TripPlace[]; total?: number; swipe?: (offset: number) => void; adjacentDays?: TripDay[] }) {
+export function DaySwipeStage({ trip, index, choose, children }: {trip:Trip; index:number; choose:(offset:number)=>void; children:ReactNode}) {
+  const root=useRef<HTMLDivElement>(null), track=useRef<HTMLDivElement>(null)
+  const [preview,setPreview]=useState(false)
+  const running=useRef<Animation|null>(null)
+  const origin=useRef(0)
+  useLayoutEffect(()=>{running.current?.cancel();running.current=null;origin.current=0;if(track.current)track.current.style.transform='';setPreview(false)},[index])
+  useEffect(()=>()=>running.current?.cancel(),[])
+  const gesture=useGesture({axis:'x',move(distance){
+    if(!root.current || !track.current)return
+    if(running.current){const matrix=getComputedStyle(track.current).transform;origin.current=matrix==='none'?0:new DOMMatrixReadOnly(matrix).m41;running.current.cancel();running.current=null}
+    if(!preview)flushSync(()=>setPreview(true))
+    const width=root.current.clientWidth
+    const offset=origin.current+distance
+    const allowed=offset<0?index<trip.days.length-1:index>0
+    track.current.style.transform=`translateX(${Math.max(-width,Math.min(width,offset*(allowed?1:.18)))}px)`
+  },end(distance,velocity,cancelled){
+    if(!root.current || !track.current)return
+    const width=root.current.clientWidth, offset=origin.current+distance, direction=offset<0?1:-1
+    const target=index+direction
+    const commit=!cancelled&&target>=0&&target<trip.days.length&&(Math.abs(offset)>width*.25||(Math.abs(distance)>35&&Math.abs(velocity)>.45))
+    const element=track.current, from=getComputedStyle(element).transform
+    const finish=()=>{const active=running.current;running.current=null;origin.current=0;active?.cancel();if(commit)flushSync(()=>choose(direction));element.style.transform='';setPreview(false)}
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches){finish();return}
+    const animation=element.animate([{transform:from},{transform:`translateX(${commit?-direction*width:0}px)`}],{duration:240,easing:getComputedStyle(element).getPropertyValue('--ease-out').trim(),fill:'forwards'})
+    running.current=animation;void animation.finished.then(()=>{if(running.current===animation)finish()}).catch(()=>{})
+  }})
+  return <div ref={root} className="day-swipe-stage" {...gesture} onPointerDown={event=>{
+    if(!(event.target as Element).closest('.trip-day-cover,.planner-dates')||(event.target as Element).closest('dialog,a'))return
+    gesture.onPointerDown(event)
+  }}><div ref={track} className="day-swipe-track">
+    {preview&&[-1,1].map(offset=>{const adjacent=trip.days[index+offset];return adjacent?<div className="day-swipe-preview" data-side={offset} key={adjacent.id} inert aria-hidden="true"><DayDetails day={adjacent} index={index+offset} startDate={trip.startDate} places={trip.places} total={trip.days.length} openPlace={()=>{}} navigation={<div className="day-swipe-date">{tripDate(trip.startDate,index+offset)||`Day ${index+offset+1}`}</div>} /></div>:null})}
+    {children}
+  </div></div>
+}
+
+export function DayCover({ day, index, startDate, places, total }: { day: TripDay; index: number; startDate: string; places: TripPlace[]; total?: number }) {
   const cover = dayCover(day, places)
   const [failedSrc, setFailedSrc] = useState('')
   const date = tripDate(startDate, index)
   const hasPhoto = !!cover && cover.src !== failedSrc
-  const coverRef = useRef<HTMLElement>(null)
-  const viewport = useRef<HTMLDivElement>(null)
-  const gesture = useGesture({ axis: 'x', move(distance) {
-    const element = coverRef.current
-    if (!swipe || !element) return
-    element.dataset.dragging = 'true'
-    const allowed = distance < 0 ? index < (total ?? 1) - 1 : index > 0
-    const offset = distance * (allowed ? 1 : .18)
-    element.style.translate = `${offset}px 0`
-    const track = viewport.current
-    if (track) { track.dataset.dragging = 'true'; track.querySelectorAll<HTMLElement>('.day-cover-preview').forEach(preview => { preview.style.translate = `${offset}px 0` }) }
-  }, end(distance, velocity, cancelled) {
-    const element = coverRef.current
-    if (!element) return
-    delete element.dataset.dragging
-    element.style.removeProperty('translate')
-    if (viewport.current) { delete viewport.current.dataset.dragging; viewport.current.querySelectorAll<HTMLElement>('.day-cover-preview').forEach(preview => preview.style.removeProperty('translate')) }
-    if (swipe && !cancelled && (Math.abs(distance) > element.clientWidth * .25 || (Math.abs(distance) > 35 && Math.abs(velocity) > .45))) swipe(distance < 0 ? 1 : -1)
-  } })
-  const content = <header ref={coverRef} className="trip-day-cover" data-photo={hasPhoto} data-swipe={!!swipe} {...(swipe ? gesture : {})}>
+  return <header className="trip-day-cover" data-photo={hasPhoto}>
     {hasPhoto && <img src={cover.src} alt={cover.subject} decoding="async" referrerPolicy="no-referrer" onError={() => setFailedSrc(cover.src)} />}
     <div className="trip-day-cover-content">
       <div className="trip-day-date">Day {index + 1}{total && ` / ${total}`}{date && <time className="trip-print-date" dateTime={date}> {date}</time>}</div>
@@ -74,16 +91,6 @@ export function DayCover({ day, index, startDate, places, total, swipe, adjacent
     {hasPhoto && cover.credit && <a className="trip-day-credit" href={cover.credit} target="_blank" rel="noreferrer"
       title={`${cover.subject}照片來源`} aria-label={`${cover.subject}照片來源`}><Info size={18} aria-hidden="true" /></a>}
   </header>
-  if (!swipe || !adjacentDays) return content
-  return <div ref={viewport} className="day-cover-viewport">{[-1, 1].map(offset => {
-    const adjacent = adjacentDays[index + offset]
-    if (!adjacent) return null
-    const image = dayCover(adjacent, places)
-    return <div key={offset} className="day-cover-preview" data-side={offset} aria-hidden="true">
-      {image && <img src={image.src} alt="" draggable={false} referrerPolicy="no-referrer" />}
-      <div><strong>{adjacent.title || '當日行程'}</strong><small>Day {index + offset + 1} / {total}</small></div>
-    </div>
-  })}{content}</div>
 }
 
 function stopPhotoExample(stop: TripStop, place?: TripPlace) {
@@ -126,20 +133,8 @@ export function DayNavigation({ shown, selected, choose }: { shown: Trip; select
       })
     } else transitionView(() => choose(shown.days[dayIndex].id), dayIndex > index ? 'forward' : 'back')
   }
-  const nav = useRef<HTMLDivElement>(null)
-  const swipe = useGesture({ axis: 'x', move(distance) {
-    if (!nav.current) return
-    nav.current.dataset.dragging = 'true'
-    nav.current.style.translate = `${Math.max(-12, Math.min(12, distance * .15))}px 0`
-  }, end(distance, velocity, cancelled) {
-    if (!nav.current) return
-    delete nav.current.dataset.dragging
-    nav.current.style.removeProperty('translate')
-    const next = index + (distance < 0 ? 1 : -1)
-    if (!cancelled && next >= 0 && next < shown.days.length && (Math.abs(distance) > nav.current.clientWidth * .25 || (Math.abs(distance) > 35 && Math.abs(velocity) > .45))) select(next)
-  } })
   const sheet = useSheetGesture(dialog, () => closeDialog(dialog.current))
-  return <div ref={nav} {...swipe} onPointerDown={event => { if (!(event.target as Element).closest('dialog')) swipe.onPointerDown(event) }} className="planner-dates" role="group" aria-label="選擇旅程天數">
+  return <div className="planner-dates" role="group" aria-label="選擇旅程天數">
     <button type="button" aria-label="上一天" disabled={index === 0} onClick={() => select(index - 1)}><ChevronLeft size={22} /></button>
     <button ref={trigger} className="trip-date-trigger" type="button" aria-haspopup="dialog" aria-label={`選擇日期：${label(index)}`} onClick={() => dialog.current?.showModal()}>{label(index)} <ChevronDown size={17} /></button>
     <button type="button" aria-label="下一天" disabled={index === shown.days.length - 1} onClick={() => select(index + 1)}><ChevronRight size={22} /></button>
@@ -160,26 +155,30 @@ function EditDialog({ title, close, children, dirty = false }: { title: string; 
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const element = dialog.current
+    const y=window.scrollY
+    const body=document.body
+    const previous={position:body.style.position,top:body.style.top,width:body.style.width}
+    Object.assign(body.style,{position:'fixed',top:`-${y}px`,width:'100%'})
     element?.showModal()
-    return () => { if (element?.open) element.close() }
+    return () => { if (element?.open) element.close();Object.assign(body.style,previous);window.scrollTo({top:y,behavior:'instant'}) }
   }, [])
   const finish = (action = close) => closeDialog(dialog.current, action)
-  const sheet = useSheetGesture(dialog, () => { if (!dirty || window.confirm('放棄未確認的修改？')) finish() })
-  return <dialog ref={dialog} className="trip-edit-dialog motion-dialog" aria-label={title} onCancel={event => {
+  const dismiss = () => { if (!dirty || window.confirm('放棄未確認的修改？')) finish() }
+  return <dialog ref={dialog} className="trip-edit-dialog motion-dialog floating-editor" aria-label={title} onCancel={event => {
     event.preventDefault()
-    finish()
+    dismiss()
   }} onClick={event => {
-    if (event.target === event.currentTarget) finish()
+    if (event.target === event.currentTarget) dismiss()
   }}>
     <div className="trip-edit-sheet">
-      <header className="gesture-sheet-handle" {...sheet}><h2>{title}</h2><button className="icon-button" type="button" aria-label="關閉編輯視窗" onClick={() => finish()}><X size={22} /></button></header>
+      <header><h2>{title}</h2><button className="icon-button" type="button" aria-label="關閉編輯視窗" onClick={dismiss}><X size={22} /></button></header>
       {children(finish)}
     </div>
   </dialog>
 }
 
-export function DayEditor({ day, change, places, addPlace, openPlace, dayActions, navigation, days, transfer }: {
-  day: TripDay; change: (day: TripDay) => void; places?: TripPlace[]
+export function DayEditor({ day, change, places, addPlace, openPlace, dayActions, navigation, days, transfer, direct = false }: {
+  day: TripDay; change: (day: TripDay, auto?: boolean) => void; direct?: boolean; places?: TripPlace[]
   addPlace?: (stop: TripStop) => void; openPlace?: (id: string) => void; dayActions?: ReactNode; navigation?: ReactNode; days?: TripDay[]; transfer?: (stop: TripStop, target: string, position: number, copy: boolean) => void
 }) {
   const [selected, setSelected] = useState<TripStop | null>(null)
@@ -198,26 +197,26 @@ export function DayEditor({ day, change, places, addPlace, openPlace, dayActions
     const index = day.stops.findIndex(item => item.id === stop.id)
     if (index < 0) return
     animateRemoval(document.getElementById(`trip-stop-${stop.id}`))
-    change({ ...day, stops: day.stops.filter(item => item.id !== stop.id) })
+    change({ ...day, stops: day.stops.filter(item => item.id !== stop.id) }, direct)
     setRemoved({ stop, index }); setRevealed(null); setSelected(null)
   }
   function reorder(stop: TripStop, target: number) {
     const stops = day.stops.filter(item => item.id !== stop.id)
     stops.splice(target, 0, stop)
-    change({ ...day, stops })
+    change({ ...day, stops }, direct)
   }
   const index = day.stops.findIndex(stop => stop.id === selected?.id)
   function applyStop(stop: TripStop) {
     if (index < 0 && day.stops.length >= 40) return
     const stops = index < 0 ? [...day.stops, stop] : day.stops.map(item => item.id === stop.id ? stop : item)
-    change({ ...day, stops })
+    change({ ...day, stops }, direct)
     setSelected(null)
   }
   function moveStop(stop: TripStop, offset: number) {
     const stops = [...day.stops]
     stops.splice(index, 1)
     stops.splice(index + offset, 0, stop)
-    change({ ...day, stops })
+    change({ ...day, stops }, direct)
     setSelected(null)
   }
   return <section className="planner-day-details">
@@ -230,7 +229,7 @@ export function DayEditor({ day, change, places, addPlace, openPlace, dayActions
     {sorting ? <StopOrderList stops={day.stops} reorder={reorder} /> : day.stops.length ? <ol ref={list} className="planner-timeline">{day.stops.map(stop =>
       <TimelineStop key={stop.id} stop={stop} place={places?.find(entry => entry.id === stop.placeId)} edit={() => { setRevealed(null); setSelected(stop) }}
         revealed={revealed?.id === stop.id ? revealed.side : 0} reveal={side => setRevealed(side ? {id: stop.id, side} : null)}
-        remove={() => removeStop(stop)}
+        direct={direct} reorder={target=>reorder(stop,target)} startSort={()=>{setRevealed(null);setSorting(true)}} openPlace={direct ? openPlace : undefined} remove={() => removeStop(stop)}
         transfer={transfer && days ? copy => { setRevealed(null); setTransferStop({stop, copy}) } : undefined} />
     )}</ol> : <p>尚未安排活動。</p>}
     <button className="trip-day-extra trip-edit-extra" type="button" onClick={() => setEditingDay(true)}>
@@ -241,15 +240,15 @@ export function DayEditor({ day, change, places, addPlace, openPlace, dayActions
       <span><StickyNote size={19} aria-hidden="true" /><strong>備註</strong><ChevronRight size={18} aria-hidden="true" /></span>
       <p>{day.notes || '新增備註'}</p>
     </button>
-    {removed && !day.stops.some(item => item.id === removed.stop.id) && <div className="gesture-toast" role="status"><span>已刪除行程項目</span><button type="button" disabled={day.stops.length >= 40} onClick={() => { const stops = [...day.stops]; stops.splice(removed.index, 0, removed.stop); change({...day, stops}); setRemoved(null) }}>復原</button><button type="button" aria-label="關閉通知" onClick={() => setRemoved(null)}><X size={18} /></button></div>}
+    {removed && !day.stops.some(item => item.id === removed.stop.id) && <div className="gesture-toast" role="status"><span>已刪除行程項目</span><button type="button" disabled={day.stops.length >= 40} onClick={() => { const stops = [...day.stops]; stops.splice(removed.index, 0, removed.stop); change({...day, stops}, direct); setRemoved(null) }}>復原</button><button type="button" aria-label="關閉通知" onClick={() => setRemoved(null)}><X size={18} /></button></div>}
     {transferStop && days && transfer && <TransferDialog source={day.id} days={days} stop={transferStop.stop} copy={transferStop.copy} close={() => setTransferStop(null)} apply={(target, position, stop) => { transfer(stop, target, position, transferStop.copy); setTransferStop(null) }} />}
     {editingDay && <DaySettingsDialog initial={day} actions={dayActions} close={() => setEditingDay(false)} apply={next => {
-      change(next)
+      change(next,direct)
       setEditingDay(false)
     }} />}
     {selected && <StopEditorDialog key={selected.id} initial={selected} places={places} isNew={index < 0}
       close={() => setSelected(null)} apply={applyStop}
-      transfer={index >= 0 && transfer && days ? copy => { setTransferStop({stop: selected, copy}); setSelected(null) } : undefined}
+      transfer={index >= 0 && transfer && days ? (copy,stop) => { setTransferStop({stop, copy}); setSelected(null) } : undefined}
       moveUp={index > 0 ? stop => moveStop(stop, -1) : undefined}
       moveDown={index >= 0 && index < day.stops.length - 1 ? stop => moveStop(stop, 1) : undefined}
       remove={index >= 0 ? () => removeStop(selected) : undefined}
@@ -282,7 +281,7 @@ function DaySettingsDialog({ initial, actions, close, apply }: { initial: TripDa
 
 function StopEditorDialog({ initial, places, isNew, close, apply, moveUp, moveDown, remove, addPlace, openPlace, transfer }: {
   initial: TripStop; places?: TripPlace[]; isNew: boolean; close: () => void; apply: (stop: TripStop) => void
-  transfer?: (copy: boolean) => void; moveUp?: (stop: TripStop) => void; moveDown?: (stop: TripStop) => void; remove?: () => void
+  transfer?: (copy: boolean, stop:TripStop) => void; moveUp?: (stop: TripStop) => void; moveDown?: (stop: TripStop) => void; remove?: () => void
   addPlace: (stop: TripStop) => void; openPlace: (stop: TripStop) => void
 }) {
   const [stop, setStop] = useState(initial)
@@ -316,7 +315,7 @@ function StopEditorDialog({ initial, places, isNew, close, apply, moveUp, moveDo
         {!places?.some(place => place.id === stop.placeId) && <label className="wide">地點<input maxLength={160} value={stop.location} onChange={e => edit({ location: e.target.value })} /></label>}
         <label className="wide">項目備註<textarea maxLength={600} value={stop.note} onChange={e => edit({ note: e.target.value })} /></label>
       </div>
-    {transfer && <div className="actions"><button type="button" className="map planner-secondary" onClick={() => finish(() => transfer(false))}><CalendarDays size={18} />移動日期</button><button type="button" className="map planner-secondary" onClick={() => finish(() => transfer(true))}><Copy size={18} />複製行程</button></div>}
+    {transfer && <div className="actions"><button type="button" className="map planner-secondary" onClick={() => finish(() => transfer(false,stop))}><CalendarDays size={18} />移動日期</button><button type="button" className="map planner-secondary" onClick={() => finish(() => transfer(true,stop))}><Copy size={18} />複製行程</button></div>}
     <div className="trip-edit-footer">
       {!isNew && <div className="actions trip-edit-order">
         <button className="icon-button" type="button" aria-label="上移項目" disabled={!moveUp} onClick={() => finish(() => moveUp?.(stop))}><ArrowUp size={20} /></button>
@@ -331,12 +330,12 @@ function StopEditorDialog({ initial, places, isNew, close, apply, moveUp, moveDo
   </>}</EditDialog>
 }
 
-export function DayDetails({ day, index, startDate, places, openPlace, navigation, total, swipe, adjacentDays }: {
-  day: TripDay; index: number; startDate: string; places: TripPlace[]; openPlace?: (id: string) => void; navigation?: ReactNode; total?: number; swipe?: (offset: number) => void; adjacentDays?: TripDay[]
+export function DayDetails({ day, index, startDate, places, openPlace, navigation, total }: {
+  day: TripDay; index: number; startDate: string; places: TripPlace[]; openPlace?: (id: string) => void; navigation?: ReactNode; total?: number
 }) {
   const [revealed, setRevealed] = useSwipeReveal()
   return <section className="planner-day-details">
-    <DayCover day={day} index={index} startDate={startDate} places={places} total={total} swipe={swipe} adjacentDays={adjacentDays} />
+    <DayCover day={day} index={index} startDate={startDate} places={places} total={total} />
     {navigation}
     {day.stops.length ? <ol className="planner-timeline">{day.stops.map(stop =>
       <TimelineStop key={stop.id} stop={stop} place={places.find(entry => entry.id === stop.placeId)} openPlace={openPlace} revealed={revealed?.id === stop.id ? revealed.side : 0} reveal={openPlace ? side => setRevealed(side ? {id: stop.id, side} : null) : undefined} />
@@ -346,10 +345,16 @@ export function DayDetails({ day, index, startDate, places, openPlace, navigatio
   </section>
 }
 
-function TimelineStop({ stop, place, openPlace, edit, revealed = 0, reveal, remove, transfer }: {
-  stop: TripStop; place?: TripPlace; openPlace?: (id: string) => void; edit?: () => void; revealed?: number; reveal?: (side: number) => void; remove?: () => void; transfer?: (copy: boolean) => void
+function TimelineStop({ stop, place, openPlace, edit, revealed = 0, reveal, remove, transfer, direct = false, startSort, reorder }: {
+  stop: TripStop; place?: TripPlace; openPlace?: (id: string) => void; edit?: () => void; revealed?: number; reveal?: (side: number) => void; remove?: () => void; transfer?: (copy: boolean) => void; direct?: boolean; startSort?: () => void; reorder?: (target:number)=>void
 }) {
   const [expanded, setExpanded] = useState(false)
+  const tap = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const hold = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const held = useRef(false)
+  const drag = useRef<{rows:HTMLElement[]; origin:number; target:number; startY:number; scrollY:number; centers:number[]; y:number; frame:number; moved:boolean}|null>(null)
+  const point = useRef({x:0,y:0,id:0})
+  useEffect(()=>()=>{if(tap.current)clearTimeout(tap.current);if(hold.current)clearTimeout(hold.current)},[])
   const { address, mapUrl, query } = placeLocation(stop, place)
   const category = stopCategory(stop, place)
   const detailId = `trip-stop-detail-${stop.id}`
@@ -357,8 +362,39 @@ function TimelineStop({ stop, place, openPlace, edit, revealed = 0, reveal, remo
   const fallbackPhoto = stopPhotoExample(stop, place)
   const row = useRef<HTMLLIElement>(null)
   const surface = useRef<HTMLDivElement>(null)
-  const leftWidth = edit ? actionWidth * (transfer ? 2 : 0) : (query || mapUrl ? actionWidth : 0)
-  const rightWidth = edit ? actionWidth * 2 : openPlace && (address || stop.note || place || fallbackPhoto) ? actionWidth : 0
+  useEffect(()=>{
+    const element=surface.current
+    const prevent=(event:TouchEvent)=>{if(drag.current && event.cancelable)event.preventDefault()}
+    element?.addEventListener('touchmove',prevent,{passive:false})
+    return ()=>{element?.removeEventListener('touchmove',prevent);if(drag.current)cancelAnimationFrame(drag.current.frame)}
+  },[])
+  function beginSort(y:number) {
+    const element=row.current
+    if(!element || !reorder)return
+    const rows=[...element.parentElement!.querySelectorAll<HTMLElement>(':scope > [data-motion-id]')]
+    const origin=rows.indexOf(element)
+    drag.current={rows,origin,target:origin,startY:y,scrollY:window.scrollY,centers:rows.map(item=>item.getBoundingClientRect().top+item.offsetHeight/2),y,frame:0,moved:false}
+    held.current=true;element.dataset.directSorting='true';surface.current?.setPointerCapture(point.current.id);reveal?.(0)
+    const tick=()=>{
+      const state=drag.current
+      if(!state || !row.current)return
+      if(state.moved){const edge=90;const scroll=state.y<edge?-8:state.y>innerHeight-edge?8:0;if(scroll)window.scrollBy({top:scroll,behavior:'instant'})}
+      const offset=state.y-state.startY+window.scrollY-state.scrollY
+      row.current.style.translate=`0 ${offset}px`
+      state.target=state.centers.filter((center,index)=>index!==state.origin&&state.centers[state.origin]+offset>center).length
+      state.rows.forEach((item,index)=>{if(index!==state.origin)item.style.translate=`0 ${index>state.origin&&index<=state.target?-element.offsetHeight:index<state.origin&&index>=state.target?element.offsetHeight:0}px`})
+      state.frame=requestAnimationFrame(tick)
+    };tick()
+  }
+  function finishSort(cancelled:boolean) {
+    const state=drag.current
+    if(!state)return false
+    drag.current=null;cancelAnimationFrame(state.frame);state.rows.forEach(item=>item.style.removeProperty('translate'));if(row.current)delete row.current.dataset.directSorting
+    if(!cancelled){if(state.target!==state.origin)reorder?.(state.target);else if(!state.moved)startSort?.()}
+    return true
+  }
+  const leftWidth = edit && !direct ? actionWidth * (transfer ? 2 : 0) : (query || mapUrl ? actionWidth : 0)
+  const rightWidth = edit ? actionWidth * 2 : 0
   const resting = revealed > 0 ? leftWidth : revealed < 0 ? -rightWidth : 0
   const gesture = useGesture({axis: 'x', move(distance) {
     if (!surface.current) return
@@ -376,10 +412,10 @@ function TimelineStop({ stop, place, openPlace, edit, revealed = 0, reveal, remo
   const mapHref = mapsLink(mapUrl) || mapsLink(query) || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`
   return <li ref={row} data-swipe-row={reveal ? '' : undefined} data-swipe-open={revealed !== 0} id={edit ? `trip-stop-${stop.id}` : openPlace ? `trip-view-stop-${stop.id}` : undefined} tabIndex={edit || openPlace ? -1 : undefined} data-category={category} data-motion-id={stop.id}>
     {reveal && <div className="gesture-actions" aria-hidden={!revealed} inert={!revealed}>
-      {leftWidth > 0 && <div className="gesture-actions-left" inert={revealed <= 0}>{edit ? <><button type="button" className="gesture-move" onClick={() => transfer?.(false)}><CalendarDays size={20} />移動</button><button type="button" className="gesture-copy" onClick={() => transfer?.(true)}><Copy size={20} />複製</button></> : <a href={mapHref} className="gesture-map" target="_blank" rel="noreferrer" onClick={() => reveal(0)}><MapPin size={20} />地圖</a>}</div>}
+      {leftWidth > 0 && <div className="gesture-actions-left" inert={revealed <= 0}>{edit && !direct ? <><button type="button" className="gesture-move" onClick={() => transfer?.(false)}><CalendarDays size={20} />移動</button><button type="button" className="gesture-copy" onClick={() => transfer?.(true)}><Copy size={20} />複製</button></> : <a href={mapHref} className="gesture-map" target="_blank" rel="noreferrer" onClick={() => reveal(0)}><MapPin size={20} />地圖</a>}</div>}
       {rightWidth > 0 && <div className="gesture-actions-right" inert={revealed >= 0}>{edit ? <><button type="button" className="gesture-edit" onClick={() => { reveal?.(0); edit() }}><Pencil size={20} />編輯</button><button type="button" className="gesture-delete" onClick={remove}><Trash2 size={20} />刪除</button></> : <button type="button" className="gesture-map" onClick={() => { reveal(0); setExpanded(true) }}><Info size={20} />介紹</button>}</div>}
     </div>}
-    <div ref={surface} className="planner-stop-content" style={reveal ? {'--gesture-rest': `${resting}px`} as CSSProperties : undefined} {...(reveal ? gesture : {})}>
+    <div ref={surface} className="planner-stop-content" style={reveal ? {'--gesture-rest': `${resting}px`} as CSSProperties : undefined} {...(reveal ? gesture : {})} onPointerDown={event=>{gesture.onPointerDown(event); if(direct && event.isPrimary && event.button===0 && !(event.target as Element).closest('a,input,select,textarea')){held.current=false;point.current={x:event.clientX,y:event.clientY,id:event.pointerId};hold.current=setTimeout(()=>beginSort(point.current.y),350)}}} onPointerMove={event=>{if(drag.current){drag.current.y=event.clientY;drag.current.moved ||= Math.abs(event.clientY-drag.current.startY)>5;return}gesture.onPointerMove(event);if(Math.hypot(event.clientX-point.current.x,event.clientY-point.current.y)>10&&hold.current)clearTimeout(hold.current)}} onPointerUp={event=>{if(hold.current)clearTimeout(hold.current);if(!finishSort(false))gesture.onPointerUp(event);else gesture.onPointerCancel(event)}} onPointerCancel={event=>{if(hold.current)clearTimeout(hold.current);finishSort(true);gesture.onPointerCancel(event)}} onLostPointerCapture={event=>{if(event.target===event.currentTarget)finishSort(true);gesture.onLostPointerCapture(event)}}>
       <div className="trip-stop-summary">
         <span className="stop-category-icon timeline-marker" title={stopCategories[category]}>
           <span className="sr-only">{stopCategories[category]}</span><CategoryIcon category={category} title={stop.title} size={24} />
@@ -389,17 +425,18 @@ function TimelineStop({ stop, place, openPlace, edit, revealed = 0, reveal, remo
           <strong className="trip-stop-title">{stop.title || '未命名項目'}</strong>
         </div>
         <StopThumbnail stop={stop} place={place} />
-        {edit && <div className="actions trip-stop-actions"><button className="map" type="button" aria-haspopup="dialog" aria-label={`編輯行程項目：${stop.title || '未命名項目'}`} onClick={() => { reveal?.(0); edit() }}><Pencil size={18} aria-hidden="true" /></button></div>}
+        {edit && !direct && <div className="actions trip-stop-actions"><button className="map" type="button" aria-haspopup="dialog" aria-label={`編輯行程項目：${stop.title || '未命名項目'}`} onClick={() => { reveal?.(0); edit() }}><Pencil size={18} aria-hidden="true" /></button></div>}
         {openPlace && <div className="actions trip-stop-actions">
           <button className="map" type="button" aria-expanded={expanded} aria-controls={detailId}
-            aria-label={`查看詳細資料：${stop.title}`} title="詳細資料" onClick={() => { reveal?.(0); setExpanded(value => !value) }}>
+            aria-label={`查看詳細資料：${stop.title}`} title="詳細資料" onClick={event => {reveal?.(0);if(!direct || event.detail===0){setExpanded(value=>!value);return}if(held.current)return;if(tap.current){clearTimeout(tap.current);tap.current=null;edit?.()}else tap.current=setTimeout(()=>{tap.current=null;setExpanded(value=>!value)},240)}}>
             <ChevronRight size={20} aria-hidden="true" />
           </button>
         </div>}
       </div>
-      <div className="trip-stop-disclosure" data-expanded={!edit && (!openPlace || expanded)} aria-hidden={!!edit || (!!openPlace && !expanded)} inert={!!edit || (!!openPlace && !expanded)}>
+      <div className="trip-stop-disclosure" data-expanded={(!edit || direct) && (!openPlace || expanded)} aria-hidden={(!!edit && !direct) || (!!openPlace && !expanded)} inert={(!!edit && !direct) || (!!openPlace && !expanded)}>
       <div className="trip-stop-disclosure-inner"><div className="trip-stop-detail" id={openPlace ? detailId : undefined}>
         {(query || mapUrl) && <MapLink query={query} url={mapUrl} />}
+        {direct && edit && <button type="button" className="map" onClick={edit}><Pencil size={16}/>編輯行程</button>}
         {address && <p><MapPin size={14} aria-hidden="true" /> {address}</p>}
         {stop.note && <p className="trip-stop-note">{stop.note}</p>}
         {place?.description && <p>{place.description}</p>}

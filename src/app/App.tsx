@@ -7,7 +7,6 @@ import { useStored } from '../shared/storage'
 import Budget from '../features/budget/Budget'
 import ItineraryEditor from '../features/hanoi/ItineraryEditor'
 import Planner from '../features/trips/Planner'
-import { hanoiTripId, tripLink } from '../features/trips/trips'
 import { sharedEnabled, signInEditor, signOutEditor, subscribeEditor, subscribeSharedDay, type Editor, type SharedDay } from '../services/sharedItinerary'
 
 const links = [
@@ -194,11 +193,11 @@ export default function App() {
     return () => window.removeEventListener('hashchange', updateRoute)
   }, [])
   const tripRoute = hash.match(/^#trip\/([A-Za-z0-9]{20})(\/edit)?$/)
-  const tripId = tripRoute?.[1] ?? (sharedEnabled && hash === '#itinerary' ? hanoiTripId : null)
+  const tripId = tripRoute?.[1] ?? null
   if (hash === '#invalid-trip-link') return <main className="shell planner-main">
     <h1>邀請連結不完整</h1><p>請向旅程建立者索取完整的分享連結。</p><a className="map" href="#trips">回我的旅程</a>
   </main>
-  if (hash === '#trips' || tripId) return <Planner tripId={tripId} editMode={Boolean(tripRoute?.[2])} />
+  if (!hash || hash === '#home' || hash === '#trips' || (sharedEnabled && hash === '#itinerary') || tripId) return <Planner tripId={tripId} editMode={Boolean(tripRoute?.[2])} />
   return <Hanoi />
 }
 
@@ -241,7 +240,7 @@ function Hanoi() {
       </section>
       {sharedEnabled ? <section className="section shell" id="itinerary">
         <Heading en="The Itinerary" title="每日行程">查看 HANOI 2027 的最新行程、住宿與備註。</Heading>
-        <a className="button" href={tripLink(hanoiTripId)}>開啟旅程</a>
+        <a className="button" href={sharedEnabled ? "#trips" : "#itinerary"}>開啟旅程</a>
       </section> : <Itinerary />}
       <details className="trip-group" id="trip-info">
         <summary className="shell"><div><strong>旅遊資料</strong><span>航班、住宿、景點、美食與旅遊資訊</span></div><ChevronDown size={20} /></summary>

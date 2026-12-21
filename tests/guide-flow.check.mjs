@@ -49,7 +49,7 @@ try {
   }, {base, uid, snapshot})
 
   await page.goto(base + '#trip/' + id + '/edit')
-  const tools = page.locator('summary[aria-label="編輯工具"]')
+  const tools = page.locator('summary[aria-label="更多旅程操作"]')
   await tools.click()
   await page.getByRole('button',{name:'旅程設定',exact:true}).click()
   await page.getByLabel('旅程名稱',{exact:true}).waitFor()
@@ -191,7 +191,7 @@ try {
   assert.equal(await firstStop.getAttribute('data-category'), 'leisure')
   assert.equal(await firstStop.locator('.timeline-marker .sr-only').textContent(), '自由活動')
   const more = guest.locator('summary[aria-label="更多旅程操作"]')
-  await more.click()
+  await guest.getByLabel('帳戶選單').filter({visible:true}).click()
   await guest.getByRole('button',{name:'使用 Google 登入'}).filter({visible:true}).waitFor()
   await guest.keyboard.press('Escape')
   assert.equal(await more.evaluate(element=>element.parentElement.open), false)

@@ -12,7 +12,7 @@ test('production subpath, images, navigation and responsive layout', async ({ pa
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
-  await page.goto('./')
+  await page.goto('./#hanoi')
   await expect(page.getByRole('heading', { name: 'HANOI 2027' })).toBeVisible()
   const menu = page.getByRole('button', { name: '開啟選單' })
   if (await menu.isVisible()) await menu.click()
@@ -95,7 +95,7 @@ test('budget conversion, per-item splits, backup and checklist persist', async (
 
 test('countdown uses actual instants and Vietnam trip days', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2027-01-01T06:30:00+08:00'))
-  await page.goto('./')
+  await page.goto('./#hanoi')
   await expect(page.locator('.countdown')).toContainText('01 天')
   await page.clock.setFixedTime(new Date('2027-01-06T01:00:00+07:00'))
   await page.reload()
@@ -134,6 +134,6 @@ test('PWA installs within the project scope and loads its shell offline', async 
   expect(scope).toBe('http://127.0.0.1:4178/hanoi-2027/')
   await context.setOffline(true)
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'HANOI 2027' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '我的旅程' })).toBeVisible()
   await context.setOffline(false)
 })

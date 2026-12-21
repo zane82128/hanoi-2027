@@ -83,7 +83,7 @@ export default function AiTripImport({ uid, renderDay }: {
     setSaving(true)
     setError('')
     try {
-      window.location.hash = tripLink(await createTrip(uid, preview.title, preview), true)
+      window.location.hash = tripLink(await createTrip(uid, preview.title, preview))
     } catch {
       setError('無法建立旅程，預覽仍保留在畫面上。')
       setSaving(false)

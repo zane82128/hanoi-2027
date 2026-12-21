@@ -202,3 +202,29 @@
 .trip-sort-list > li[data-sorting="true"] .trip-sort-grip { cursor:grabbing; background:#c5ddef; }
 
 @media(max-width:39.999rem) { .trip-sort-toolbar:has(+ .trip-sort-list) { position:sticky; top:3.65rem; z-index:4; background:#e3eff9; padding:.5rem; border-radius:.75rem; } }
+.dashboard-card { position:relative; display:flex; align-items:center; gap:.75rem; }
+.dashboard-card .planner-card-view { flex:1; min-width:0; }
+.dashboard-card[data-active="true"] { border:2px solid #c5a14e; box-shadow:0 3px 16px #b08c3925; }
+.dashboard-card .trip-toolbar-menu { flex:none; }
+.dashboard-card .trip-toolbar-popover { z-index:20; }
+.account-avatar { width:40px; height:40px; border-radius:50%; object-fit:cover; }
+.planner-header .trip-toolbar-menu { color:#18344f; }
+.floating-editor.motion-dialog { inset:0; margin:auto; width:min(calc(100% - 1.5rem),36rem); max-height:calc(100dvh - 2rem); border-radius:1.25rem; --dialog-offset:translateY(7px) scale(.97); --dialog-duration:var(--motion-modal); --dialog-ease:var(--ease-out); overscroll-behavior:contain; }
+.floating-editor .trip-edit-sheet { padding:1.2rem; }
+.floating-editor .trip-edit-footer { position:sticky; bottom:0; background:#f5f8fc; padding:.75rem 0; border-top:1px solid #d7e3ef; gap:.7rem; }
+html:has(dialog[open]) { overflow:hidden; overscroll-behavior:none; }
+@media(prefers-reduced-motion:reduce) { .floating-editor.motion-dialog { --dialog-offset:none; } }
+.planner-list .dashboard-card { flex-direction:row; align-items:center; padding:1rem; }
+[data-direct-sorting="true"] { position:relative; z-index:5; transition:none!important; box-shadow:0 12px 30px #18344f44; }
+[data-direct-sorting="true"] .planner-stop-content { outline:2px solid #315e86; }
+.day-swipe-stage { overflow:clip; position:relative; }
+.day-swipe-track { position:relative; }
+.day-swipe-stage .trip-day-cover,.day-swipe-stage .planner-dates { touch-action:pan-y pinch-zoom; user-select:none; }
+.day-swipe-preview { position:absolute; top:0; width:100%; pointer-events:none; }
+.day-swipe-preview[data-side="-1"] { right:100%; }
+.day-swipe-preview[data-side="1"] { left:100%; }
+.day-swipe-date { margin:.75rem auto; padding:.75rem; text-align:center; border-radius:2rem; background:#e3eff9; font-weight:700; }
+.planner-brand-icon { width:38px; height:38px; border-radius:10px; }
+
+.planner-list .dashboard-card .trip-toolbar-menu { margin-inline-start:auto; align-self:flex-start; }
+.planner-list .dashboard-card .trip-tool-icon { min-width:44px; min-height:44px; }
