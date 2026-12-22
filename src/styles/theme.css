@@ -168,15 +168,16 @@ body:has(.trip-workspace) {background:var(--theme-bg);}
 .dashboard-card[data-featured=true] .planner-card-view {position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr);align-items:end;padding:0;min-height:clamp(280px,79vw,450px);border-radius:0;overflow:visible;}
 .dashboard-card[data-featured=true] .dashboard-photo {position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;min-height:0;border-radius:0;z-index:-1;mask-image:linear-gradient(to right,transparent,#000 9%,#000 91%,transparent),linear-gradient(to bottom,transparent,#000 13%,#000 78%,transparent);mask-composite:intersect;background:var(--theme-primary);}
 .dashboard-card[data-featured=true] .dashboard-photo img {mask-image:none;}
-.dashboard-card[data-featured=true] .dashboard-photo::after {content:"";position:absolute;inset:0;background:linear-gradient(transparent 30%,#182f26a0 56%,#182f26ed 80%);pointer-events:none;}
+.dashboard-card[data-featured=true] .dashboard-photo::after {content:"";position:absolute;inset:0;background:linear-gradient(transparent 18%,#182f267a 36%,#182f26b8 57%,#182f26ed 80%);pointer-events:none;}
 .dashboard-card[data-featured=true] .dashboard-trip-copy {grid-row:1;grid-column:1;position:relative;inset:auto;padding:32px 68px 58px 34px;background:none;color:white;min-height:0;text-shadow:0 1px 5px #182f26;}
+.dashboard-card[data-featured=true][data-photo=true] .dashboard-trip-copy {margin-top:clamp(80px,24vw,120px);}
 .dashboard-card[data-featured=true] .dashboard-trip-copy :is(strong,small,.planner-sharing) {color:white;}
 .dashboard-card[data-featured=true] .dashboard-trip-copy small {font-size:.95rem;}
 .dashboard-card[data-featured=true] .dashboard-trip-copy .planner-sharing {font-size:.875rem;}
 .dashboard-card[data-featured=true] .dashboard-trip-copy strong {font:600 clamp(1.6rem,6.5vw,2.85rem)/1.12 var(--theme-serif);}
 .dashboard-card[data-featured=true] .trip-toolbar-menu {top:auto;bottom:48px;right:12px;transform:none;}
 .dashboard-card[data-featured=true] .dashboard-credit {top:14px;left:14px;right:auto;bottom:auto;background:#f8f9f3ce;color:var(--theme-text);}
-.dashboard-card[data-featured=true][data-photo=false] .dashboard-photo {background:radial-gradient(ellipse,var(--theme-fog),transparent 72%);}
+.dashboard-card[data-featured=true][data-photo=false] .dashboard-photo {background:radial-gradient(ellipse,var(--theme-fog),transparent 72%);align-items:start;justify-items:end;padding:24px 38px;}
 .dashboard-card[data-featured=true][data-photo=false] .dashboard-photo::after {display:none;}
 .dashboard-card[data-featured=true][data-photo=false] .dashboard-trip-copy :is(strong,small,.planner-sharing) {color:var(--theme-text);text-shadow:none;}
 .dashboard-card[data-active=true] .dashboard-trip-copy .planner-sharing {background:#f5e8c9;color:#634b20;padding:3px 8px;border-radius:999px;text-shadow:none;}

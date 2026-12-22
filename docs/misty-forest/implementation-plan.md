@@ -213,3 +213,6 @@
 - [x] 最終 npm run build、lint、npm test 28/28、AI worker 2/2、guide-flow 1/1 通過；原 Firebase chunk 大於 500KB 警告仍存在。
 - 實際畫面：[首頁手機](immersive-dashboard-mobile.png)、[首頁桌面](immersive-dashboard-desktop.png)、[行程手機](immersive-itinerary-mobile.png)、[資料手機](immersive-guide-mobile.png)。
 
+
+- [x] 追加驗證單一進行中且無照片旅程、30筆行程、scrollY 700 手機固定底部和桌面 sticky 頁籤、更多功能與 reduced-motion；修正無圖示重疊，保留長主圖標題的背景對比。
+
