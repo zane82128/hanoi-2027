@@ -212,3 +212,21 @@ html:has(dialog[open]) { overflow:hidden; overscroll-behavior:none; }
 
 .planner-list .dashboard-card .trip-toolbar-menu { margin-inline-start:auto; align-self:flex-start; }
 .planner-list .dashboard-card .trip-tool-icon { min-width:44px; min-height:44px; }
+/* Activity editor: split compact fields, separate secondary actions and confirm. */
+.floating-editor:has(.activity-editor-fields) {width:min(calc(100% - 24px),560px);max-height:90dvh;background:#f8fafc;}
+.floating-editor:has(.activity-editor-fields) .trip-edit-sheet {padding:20px;}
+.floating-editor:has(.activity-editor-fields) .trip-edit-sheet > header {position:sticky;top:0;z-index:2;background:#f8fafc;padding:6px 0 12px;margin-bottom:8px;}
+.activity-editor-fields.form-grid {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px 12px;}
+.activity-title-field span {display:flex;align-items:center;gap:8px;}
+.activity-editor-fields .wide {grid-column:1/-1;}
+.activity-editor-fields .activity-place-field {padding-top:13px;border-top:1px solid #c9d7e2;align-items:end;flex-wrap:nowrap;}
+.activity-editor-fields .activity-place-field > label {flex:1;min-width:0;}
+.activity-editor-fields .activity-place-field > button {width:44px;min-width:44px;height:44px;padding:0;justify-content:center;}
+.activity-editor-fields label {font-size:14px;color:#52687b;}
+.activity-editor-fields :is(input,select,textarea) {font-size:16px;min-height:46px;border-radius:12px;padding:10px;}
+.activity-transfer {margin-top:16px;gap:10px;}
+.activity-transfer button {min-height:44px;border-radius:10px;}
+.floating-editor:has(.activity-editor-fields) .trip-edit-footer {background:#f8fafc;display:flex;gap:12px;padding:12px 0 0;}
+.floating-editor:has(.activity-editor-fields) .trip-edit-order {gap:2px;}
+.floating-editor:has(.activity-editor-fields) .trip-remove-stop {color:#a93639;}
+@media(max-width:359px) {.activity-editor-fields.form-grid {grid-template-columns:1fr;}.floating-editor:has(.activity-editor-fields) .trip-edit-sheet {padding:14px;}}

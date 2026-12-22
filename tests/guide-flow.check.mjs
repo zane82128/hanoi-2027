@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict'
+﻿import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
 const browser = await chromium.launch()
@@ -201,6 +201,7 @@ try {
   await guest.keyboard.press('Escape')
   assert.equal(await more.evaluate(element=>element.parentElement.open), false)
   await more.click()
+  await guest.getByRole('button',{name:'匯出',exact:true}).click()
   await guest.getByRole('button',{name:'下載純文字'}).waitFor()
   await guest.keyboard.press('Escape')
   const dateTrigger = guest.locator('.trip-date-trigger:visible')

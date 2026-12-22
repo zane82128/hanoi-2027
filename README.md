@@ -104,7 +104,7 @@ Playwright 以 production build 模擬 `/hanoi-2027/` 路徑，測試四種視�
 
 ## 啟用 AI 匯入
 
-「我的旅程」可讓 Google 登入者把旅遊筆記送給 Groq 的 GPT-OSS 120B。每次最多 6,000 字元。日期與時間已排好的筆記可用「直接整理（免 AI）」，全程在瀏覽器處理。遇到 AI 限流時，符合格式的筆記也會自動改用本機整理。使用者可先預覽與修改，再匯入為新的私人旅程。
+「我的旅程」可讓 Google 登入者把旅遊筆記送給 Groq 的 GPT-OSS 120B。每次最多 6,000 字元。遇到 AI 限流或整理失敗時，保留原始筆記並提示稍後重試。使用者可先預覽與修改，再匯入為新的私人旅程。
 
 1. 在 Groq Console 的免費專案建立 API Key。
 2. 登入 Cloudflare Workers 後，執行 `npx wrangler deploy --config worker/wrangler.toml`。

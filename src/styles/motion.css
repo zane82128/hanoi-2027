@@ -227,7 +227,7 @@ html[data-motion-scope="route"] .trip-toolbar-inner { view-transition-name:trip-
 .gesture-actions-left,.gesture-actions-right { display:flex; align-items:stretch; }
 .gesture-actions-right { margin-left:auto; }
 .gesture-actions :is(button,a) { width:76px; min-height:44px; border:0; border-radius:0; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:.35rem; padding:.25rem; color:white; font-size:.78rem; font-weight:650; text-decoration:none; }
-.gesture-actions .gesture-map,.gesture-actions .gesture-edit { background:#285c87; }
+.gesture-actions .gesture-map { background:#285c87; }
 .gesture-actions .gesture-delete { background:#a33d46; }
 .gesture-actions .gesture-move { background:#67518c; }
 .gesture-actions .gesture-copy { background:#536b82; }

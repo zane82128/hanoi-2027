@@ -20,7 +20,7 @@ function CategoryIcon({ category, title = '', size = 19 }: { category: StopCateg
   return <Icon size={size} aria-hidden="true" />
 }
 
-function dayCover(day: TripDay, places: TripPlace[]) {
+export function dayCover(day: TripDay, places: TripPlace[]) {
   const regional = [
     { pattern: /下[龍龙][灣湾]|ha long|hạ long/iu, name: '下龍灣' },
     { pattern: /寧平|ninh b[iì]nh/iu, name: '寧平' },
@@ -297,8 +297,8 @@ function StopEditorDialog({ initial, places, isNew, close, apply, moveUp, moveDo
   const category = stopCategory(stop, places?.find(place => place.id === stop.placeId))
   function edit(values: Partial<TripStop>) { setStop(previous => ({ ...previous, ...values })) }
   return <EditDialog title={isNew ? '新增行程項目' : '編輯行程項目'} close={close} dirty={stop !== initial}>{finish => <>
-      <div className="form-grid">
-        <label>項目名稱<input maxLength={120} value={stop.title} onChange={e => edit({ title: e.target.value })} /></label>
+      <div className="activity-editor-fields form-grid">
+        <label className="wide activity-title-field"><span><CategoryIcon category={category} title={stop.title}/>項目名稱</span><input maxLength={120} value={stop.title} onChange={e => edit({ title: e.target.value })} /></label>
         <label>時間<input maxLength={60} value={stop.time} onChange={e => edit({ time: e.target.value })} /></label>
         <label>行程類別<select value={isStopCategory(stop.category) ? stop.category : ''} onChange={e => {
           const value = e.target.value
@@ -308,7 +308,7 @@ function StopEditorDialog({ initial, places, isNew, close, apply, moveUp, moveDo
           <option value="">自動辨識（{stopCategories[category]}）</option>
           {Object.entries(stopCategories).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </select></label>
-        {places && <div className="wide actions">
+        {places && <div className="wide actions activity-place-field">
           <label>地點資料<select value={places.some(place => place.id === stop.placeId) ? stop.placeId : ''} onChange={e => {
             const previous = places.find(place => place.id === stop.placeId)
             const next = e.target.value
@@ -318,13 +318,13 @@ function StopEditorDialog({ initial, places, isNew, close, apply, moveUp, moveDo
             {places.map(place => <option key={place.id} value={place.id}>{place.name || '未命名地點'}</option>)}
           </select></label>
           {stop.placeId && places.some(place => place.id === stop.placeId)
-            ? <button type="button" className="map planner-secondary" onClick={() => finish(() => openPlace(stop))}>編輯地點資料</button>
-            : <button type="button" className="map planner-secondary" onClick={() => finish(() => addPlace(stop))} disabled={places.length >= maxTripPlaces}>新增地點資料</button>}
+            ? <button type="button" className="map planner-secondary" onClick={() => finish(() => openPlace(stop))} aria-label="編輯地點資料" title="編輯地點資料"><Pencil size={18}/></button>
+            : <button type="button" className="map planner-secondary" onClick={() => finish(() => addPlace(stop))} disabled={places.length >= maxTripPlaces} aria-label="新增地點資料" title="新增地點資料"><Plus size={20}/></button>}
         </div>}
         {!places?.some(place => place.id === stop.placeId) && <label className="wide">地點<input maxLength={160} value={stop.location} onChange={e => edit({ location: e.target.value })} /></label>}
         <label className="wide">項目備註<textarea maxLength={600} value={stop.note} onChange={e => edit({ note: e.target.value })} /></label>
       </div>
-    {transfer && <div className="actions"><button type="button" className="map planner-secondary" onClick={() => finish(() => transfer(false,stop))}><CalendarDays size={18} />移動日期</button><button type="button" className="map planner-secondary" onClick={() => finish(() => transfer(true,stop))}><Copy size={18} />複製行程</button></div>}
+    {transfer && <div className="actions activity-transfer"><button type="button" className="map planner-secondary" onClick={() => finish(() => transfer(false,stop))}><CalendarDays size={18} />移動日期</button><button type="button" className="map planner-secondary" onClick={() => finish(() => transfer(true,stop))}><Copy size={18} />複製</button></div>}
     <div className="trip-edit-footer">
       {!isNew && <div className="actions trip-edit-order">
         <button className="icon-button" type="button" aria-label="上移項目" disabled={!moveUp} onClick={() => finish(() => moveUp?.(stop))}><ArrowUp size={20} /></button>
@@ -404,7 +404,7 @@ function TimelineStop({ stop, place, openPlace, edit, revealed = 0, reveal, remo
     return true
   }
   const leftWidth = edit && !direct ? actionWidth * (transfer ? 2 : 0) : (query || mapUrl ? actionWidth : 0)
-  const rightWidth = edit ? actionWidth * 2 : 0
+  const rightWidth = edit && remove ? actionWidth : 0
   const resting = revealed > 0 ? leftWidth : revealed < 0 ? -rightWidth : 0
   const gesture = useGesture({axis: 'x', move(distance) {
     if (!surface.current) return
@@ -423,7 +423,7 @@ function TimelineStop({ stop, place, openPlace, edit, revealed = 0, reveal, remo
   return <li ref={row} data-swipe-row={reveal ? '' : undefined} data-swipe-open={revealed !== 0} id={edit ? `trip-stop-${stop.id}` : openPlace ? `trip-view-stop-${stop.id}` : undefined} tabIndex={edit || openPlace ? -1 : undefined} data-category={category} data-motion-id={stop.id}>
     {reveal && <div className="gesture-actions" aria-hidden={!revealed} inert={!revealed}>
       {leftWidth > 0 && <div className="gesture-actions-left" inert={revealed <= 0}>{edit && !direct ? <><button type="button" className="gesture-move" onClick={() => transfer?.(false)}><CalendarDays size={20} />移動</button><button type="button" className="gesture-copy" onClick={() => transfer?.(true)}><Copy size={20} />複製</button></> : <a href={mapHref} className="gesture-map" target="_blank" rel="noreferrer" onClick={() => reveal(0)}><MapPin size={20} />地圖</a>}</div>}
-      {rightWidth > 0 && <div className="gesture-actions-right" inert={revealed >= 0}>{edit ? <><button type="button" className="gesture-edit" onClick={() => { reveal?.(0); edit() }}><Pencil size={20} />編輯</button><button type="button" className="gesture-delete" onClick={remove}><Trash2 size={20} />刪除</button></> : <button type="button" className="gesture-map" onClick={() => { reveal(0); setExpanded(true) }}><Info size={20} />介紹</button>}</div>}
+      {rightWidth > 0 && <div className="gesture-actions-right" inert={revealed >= 0}>{edit ? <button type="button" className="gesture-delete" onClick={remove}><Trash2 size={20} />刪除</button> : <button type="button" className="gesture-map" onClick={() => { reveal(0); setExpanded(true) }}><Info size={20} />介紹</button>}</div>}
     </div>}
     <div ref={surface} className="planner-stop-content" style={reveal ? {'--gesture-rest': `${resting}px`} as CSSProperties : undefined} {...(reveal ? gesture : {})} onPointerDown={event=>{held.current=false;gesture.onPointerDown(event); if(reorder && event.isPrimary && event.button===0 && !(event.target as Element).closest('a,input,select,textarea')){held.current=false;point.current={x:event.clientX,y:event.clientY,id:event.pointerId};hold.current=setTimeout(()=>beginSort(point.current.y),350)}}} onPointerMove={event=>{if(drag.current){drag.current.y=event.clientY;drag.current.moved ||= Math.abs(event.clientY-drag.current.startY)>5;return}gesture.onPointerMove(event);if(Math.hypot(event.clientX-point.current.x,event.clientY-point.current.y)>10&&hold.current)clearTimeout(hold.current)}} onPointerUp={event=>{if(hold.current)clearTimeout(hold.current);if(!finishSort(false))gesture.onPointerUp(event);else gesture.onPointerCancel(event)}} onPointerLeave={event=>{if(!drag.current&&hold.current)clearTimeout(hold.current);gesture.onPointerLeave(event)}} onPointerCancel={event=>{if(hold.current)clearTimeout(hold.current);finishSort(true);gesture.onPointerCancel(event)}} onLostPointerCapture={event=>{if(event.target===event.currentTarget)finishSort(true);gesture.onLostPointerCapture(event)}}>
       <div className="trip-stop-summary">

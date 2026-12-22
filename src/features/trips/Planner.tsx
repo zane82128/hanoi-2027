@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowDown, ArrowLeft, ArrowUp, CalendarDays, Check, Download, Ellipsis, UserCircle, FileText, Lock, LogIn, LogOut, Plus, Printer, Save, Settings2, Share2, Sparkles, Trash2, X } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowUp, CalendarDays, Check, Ellipsis, UserCircle, FileText, Lock, LogIn, LogOut, Plus, Save, Settings2, Share2, Sparkles, Trash2, X } from 'lucide-react'
 import { sharedEnabled, signInEditor, signOutEditor, subscribeEditor, type Editor } from '../../services/sharedItinerary'
 import {
   detachPlace, emptyDay, emptyPlace, emptyStop, hanoiTripId, httpsLink, mapsLink, maxTripPlaces,
@@ -16,6 +16,7 @@ import { PlacesPanel } from '../guide/TripPlaces'
 import { useSheetGesture } from '../../shared/gestures'
 import { DayCover, DayDetails, DayEditor, DayNavigation, DaySwipeStage } from './TripDays'
 import TripToolbarMenu from './TripToolbarMenu'
+import { TripExportChoices } from './TripToolbarMenu'
 import './plannerLayout.css'
 
 interface AccountControl {
@@ -426,10 +427,9 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
       <nav className="trip-section-nav" aria-label="旅程內容">
         <button type="button" className="map planner-secondary" aria-label="每日行程" aria-pressed={placeView === null} onClick={() => switchTab(false)}><CalendarDays size={19} aria-hidden="true" />行程</button>
         <button type="button" className="map planner-secondary" aria-label="旅程背景資料" aria-pressed={placeView !== null} onClick={() => switchTab(true)}><FileText size={19} aria-hidden="true" />資料</button>
-        <TripToolbarMenu label="更多旅程操作" icon={<><Ellipsis size={23} aria-hidden="true" /><span>更多</span></>}>
-            {current.sharing !== 'private' && <button type="button" onClick={event => runExport(event.currentTarget, () => void copyLink())}><Share2 size={17} />複製分享連結</button>}
-            <button type="button" onClick={event => runExport(event.currentTarget, () => downloadTrip(shown))}><Download size={17} />下載純文字</button>
-            <button type="button" onClick={event => runExport(event.currentTarget, () => window.print())}><Printer size={17} />列印或另存 PDF</button>
+        <TripToolbarMenu variant="more" label="更多旅程操作" icon={<><Ellipsis size={23} aria-hidden="true" /><span>更多</span></>}>
+            {current.sharing !== 'private' && <button type="button" onClick={event => runExport(event.currentTarget, () => void copyLink())}><Share2 size={22} />分享</button>}
+            <TripExportChoices onText={button => runExport(button, () => downloadTrip(shown))} onPrint={button => runExport(button, () => window.print())}/>
             {shown.destination && <p className="trip-menu-meta">{shown.destination}</p>}
             <p className="trip-menu-meta">{current.sharing === 'private' ? <Lock size={15} /> : <Share2 size={15} />}{sharingLabels[current.sharing]}</p>
             {isEditing && aiImportEnabled && <button type="button" onClick={event=>runExport(event.currentTarget,()=>showEditorTool('ai'))}><Sparkles size={17}/>AI 安排地點</button>}
