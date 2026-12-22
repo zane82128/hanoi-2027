@@ -104,11 +104,13 @@ function TripCard({ trip, featured, reverse, now, onDelete, onUnfavorite, deleti
   const cover = trip.days.map(day => dayCover(day,trip.places)).find(Boolean)
   const [failed, setFailed] = useState('')
   const photo = cover && cover.src !== failed ? cover : null
-  const formatDate = (date: string) => date && Number.isFinite(Date.parse(date)) ? new Intl.DateTimeFormat('zh-TW',{month:'long',day:'numeric',timeZone:'UTC',...(new Date(date).getUTCFullYear() !== new Date(now).getFullYear() ? {year:'numeric'} : {})}).format(new Date(date)) : ''
+  const endDate = tripDate(trip.startDate, trip.days.length - 1)
+  const startYear = new Date(trip.startDate).getUTCFullYear()
+  const formatDate = (date: string, referenceYear: number) => date && Number.isFinite(Date.parse(date)) ? new Intl.DateTimeFormat('zh-TW',{month:'long',day:'numeric',timeZone:'UTC',...(new Date(date).getUTCFullYear() !== referenceYear ? {year:'numeric'} : {})}).format(new Date(date)) : ''
   return <article className="panel planner-card dashboard-card" data-active={status.rank === 0} data-featured={featured} data-reverse={reverse} data-ended={status.rank === 2} data-photo={!!photo}>
     <a className="planner-card-view" href={tripLink(trip.id)}>
       <span className="dashboard-photo">{photo ? <img src={photo.src} alt={photo.subject} loading={featured?'eager':'lazy'} decoding="async" referrerPolicy="no-referrer" onError={()=>setFailed(photo.src)}/> : <CalendarDays size={36} aria-hidden="true"/>}</span>
-      <span className="dashboard-trip-copy"><strong>{trip.title}</strong><small>{[trip.startDate && [formatDate(trip.startDate),formatDate(tripDate(trip.startDate,trip.days.length-1))].filter(Boolean).join(' – '), `${trip.days.length} 天`].filter(Boolean).join(' · ')}</small>{trip.destination && <small>{trip.destination}</small>}<span className="planner-sharing">{status.label}</span></span>
+      <span className="dashboard-trip-copy"><strong>{trip.title}</strong><small>{[trip.startDate && [formatDate(trip.startDate,new Date(now).getFullYear()),formatDate(endDate,startYear)].filter(Boolean).join(' – '), `${trip.days.length} 天`].filter(Boolean).join(' · ')}</small>{trip.destination && <small>{trip.destination}</small>}<span className="planner-sharing">{status.label}</span></span>
     </a>
     {photo?.credit && <a className="dashboard-credit" href={photo.credit} aria-label={`${photo.subject}照片來源`} title="照片來源" target="_blank" rel="noreferrer"><span>ⓘ</span></a>}
     <TripToolbarMenu label={`${trip.title} 更多操作`} icon={<Ellipsis size={24} />}>
