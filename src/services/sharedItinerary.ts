@@ -9,23 +9,31 @@ export interface SharedDay { revision: number; content: SharedContent | null }
 export interface Editor { uid: string; email: string; photoURL?: string | null; allowed: boolean }
 export const sharedEnabled = Boolean(projectId && apiKey && appId)
 
-export const connection = sharedEnabled
-  ? Promise.all([import('firebase/app'), import('firebase/auth'), import('firebase/firestore')]).then(([appModule, authModule, firestore]) => {
+const authConnection = sharedEnabled
+  ? Promise.all([import('firebase/app'), import('firebase/auth')]).then(([appModule, authModule]) => {
     const app = appModule.initializeApp({ projectId, apiKey, appId, authDomain: `${projectId}.firebaseapp.com` })
     const auth = authModule.getAuth(app)
-    const db = firestore.getFirestore(app)
     if (import.meta.env.DEV && import.meta.env.VITE_FIREBASE_EMULATORS === 'true') {
       authModule.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
-      firestore.connectFirestoreEmulator(db, '127.0.0.1', 8080)
     }
-    return { firestore, authModule, auth, db }
+    return { app, auth, authModule }
   })
   : null
 
-export function subscribeEditor(onEditor: (editor: Editor | null) => void, onError: () => void) {
+export const connection = authConnection
+  ? Promise.all([authConnection, import('firebase/firestore')]).then(([client, firestore]) => {
+    const db = firestore.getFirestore(client.app)
+    if (import.meta.env.DEV && import.meta.env.VITE_FIREBASE_EMULATORS === 'true') {
+      firestore.connectFirestoreEmulator(db, '127.0.0.1', 8080)
+    }
+    return { ...client, firestore, db }
+  })
+  : null
+
+export function subscribeEditor(onEditor: (editor: Editor | null) => void, onError: () => void, onPending?: () => void) {
   let active = true
   let stopAuth: (() => void) | undefined
-  void connection?.then(({ auth, authModule }) => {
+  void authConnection?.then(({ auth, authModule }) => {
     if (!active) return
     stopAuth = authModule.onAuthStateChanged(auth, user => {
       const email = user?.email
@@ -33,6 +41,7 @@ export function subscribeEditor(onEditor: (editor: Editor | null) => void, onErr
         onEditor(null)
         return
       }
+      onPending?.()
       void user.getIdTokenResult().then(token => {
         if (active && auth.currentUser === user) {
           onEditor({ uid: user.uid, email, photoURL: user.photoURL, allowed: user.emailVerified && token.signInProvider === 'google.com' })
@@ -49,7 +58,7 @@ export function subscribeEditor(onEditor: (editor: Editor | null) => void, onErr
 }
 
 export async function signInEditor() {
-  const client = await connection
+  const client = await authConnection
   if (!client) return
   const provider = new client.authModule.GoogleAuthProvider()
   provider.setCustomParameters({ prompt: 'select_account' })
@@ -57,7 +66,7 @@ export async function signInEditor() {
 }
 
 export async function signOutEditor() {
-  const client = await connection
+  const client = await authConnection
   if (client) await client.authModule.signOut(client.auth)
 }
 

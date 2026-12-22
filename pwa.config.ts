@@ -21,7 +21,7 @@ const cacheName = prefix + '${revision}';
 const urls = ${JSON.stringify(files)}.map(file => new URL(file, self.registration.scope).href);
 const indexUrl = urls[0];
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(urls.map(url => new Request(url, { cache: 'reload' })))));
+  event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(urls.map(url => new Request(url, { cache: new URL(url).pathname.includes('/assets/') ? 'default' : 'reload' })))));
 });
 self.addEventListener('activate', event => {
   event.waitUntil(caches.keys().then(keys => Promise.all(

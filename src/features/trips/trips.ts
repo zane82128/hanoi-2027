@@ -27,7 +27,7 @@ export function watchOwnedTrips(uid: string, loaded: (trips: Trip[]) => void, fa
     if (!active) return
     const query = firestore.query(firestore.collection(db, 'trips'), firestore.where('owner', '==', uid))
     unsubscribe = firestore.onSnapshot(query, { includeMetadataChanges: true }, snapshot => {
-      if (snapshot.metadata.fromCache) return
+      if (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) return
       try {
         loaded(snapshot.docs.map(doc => parseTrip(doc.id, doc.data()))
           .sort((first, second) => first.title.localeCompare(second.title, 'zh-TW')))

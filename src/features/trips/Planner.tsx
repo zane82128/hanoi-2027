@@ -31,14 +31,30 @@ export default function Planner({ tripId, editMode, openSettings = false }: { tr
   const [authBusy, setAuthBusy] = useState(false)
   const [authError, setAuthError] = useState('')
   const [hasDraft, setHasDraft] = useState(false)
+  // Retain one server-confirmed trip listener and the dashboard listener during navigation.
+  const [lastTripId, setLastTripId] = useState(tripId)
+  const [ownedSeed, setOwnedSeed] = useState<Trip | null>(null)
+  const [dashboardVisited, setDashboardVisited] = useState(!tripId)
+  if (tripId && tripId !== lastTripId) setLastTripId(tripId)
+  if (!tripId && !dashboardVisited) setDashboardVisited(true)
+  const accountKey = `${account?.uid ?? 'guest'}:${account?.allowed ?? false}`
   useEffect(() => subscribeEditor(editor => {
+    setOwnedSeed(null)
+    setLastTripId(null)
     setAccount(editor)
     setAuthReady(true)
   }, () => {
     setAuthError('無法確認 Google 帳號的編輯權限。')
+    setAccount(null)
     setAuthReady(true)
+  }, () => {
+    setAccount(null)
+    setAuthReady(false)
   }), [])
-  useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }) }, [tripId])
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' })
+    if (tripId) setOwnedSeed(null)
+  }, [tripId])
   async function changeAccount() {
     if (account && hasDraft && !window.confirm('登出會放棄未儲存的旅程修改。要繼續嗎？')) return
     setAuthBusy(true)
@@ -59,7 +75,10 @@ export default function Planner({ tripId, editMode, openSettings = false }: { tr
     </div></header>
     <main className="shell planner-main">
       {authError && <p role="alert">{authError}</p>}
-      {!authReady ? <p role="status">正在確認登入狀態…</p> : tripId ? <TripRoute key={tripId + ':' + (account?.uid ?? 'guest')} id={tripId} editMode={editMode} openSettings={openSettings} account={account} accountControl={{ account, busy: authBusy, change: changeAccount }} onDirty={setHasDraft} /> : <TripList key={account?.uid ?? 'guest'} account={account} signIn={changeAccount} authBusy={authBusy} />}
+      {!authReady ? <p role="status">正在確認登入狀態…</p> : <>
+        {dashboardVisited && <TripList key={`dashboard:${accountKey}`} active={!tripId} onOpenOwned={setOwnedSeed} account={account} signIn={changeAccount} authBusy={authBusy} />}
+        {lastTripId && <TripRoute key={`${lastTripId}:${accountKey}`} active={tripId === lastTripId} seed={ownedSeed} id={lastTripId} editMode={editMode} openSettings={openSettings} account={account} accountControl={{ account, busy: authBusy, change: changeAccount }} onDirty={setHasDraft} />}
+      </>}
     </main>
   </>
 }
@@ -74,8 +93,8 @@ function AccountMenu({account,busy,change}: AccountControl) {
   </TripToolbarMenu>
 }
 
-function TripRoute({ id, editMode, openSettings, account, accountControl, onDirty }: { id: string; editMode: boolean; openSettings:boolean; account: Editor | null; accountControl: AccountControl; onDirty: (value: boolean) => void }) {
-  const [trip, setTrip] = useState<Trip | null>()
+function TripRoute({ active, seed, id, editMode, openSettings, account, accountControl, onDirty }: { active:boolean; seed:Trip|null; id: string; editMode: boolean; openSettings:boolean; account: Editor | null; accountControl: AccountControl; onDirty: (value: boolean) => void }) {
+  const [trip, setTrip] = useState<Trip | null | undefined>(() => seed?.id === id && account?.allowed && seed.owner === account.uid ? seed : undefined)
   const [error, setError] = useState(false)
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
@@ -94,6 +113,7 @@ function TripRoute({ id, editMode, openSettings, account, accountControl, onDirt
       stop()
     }
   }, [id, attempt])
+  if (!active) return null
   if (!sharedEnabled || error || trip === null) return <>
     <h1>無法開啟旅程</h1>
     <p>{trip === null ? '找不到這趟旅程。請向建立者確認連結。'

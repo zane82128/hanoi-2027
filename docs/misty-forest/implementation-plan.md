@@ -227,3 +227,16 @@
 - [x] 最新版 npm test 28/28、lint、build 通過。正式站以公開旅程唯讀驗證；登入後首頁使用本機 Firebase demo，真實 OAuth/AI 及實體手機未重驗。
 - 本輪使用 requesting-code-review、verification-before-completion、review-animations、mobile-app-design 指引，以及 Playwright MCP。frontend-design 與 ui-ux-pro-max 未出現在當前可用 Skill 清單；沿用已確認的既有設計規範與預覽。
 
+
+## 9. 效能優先與首頁還原（2026-12-23）
+
+- [x] 正式站 Playwright MCP Resource Timing，390px 冷啟動登入畫面約1995ms（另有500ms採樣等待），TTFB 500ms、DCL 1095ms、LCP 1856ms；公開旅程暖啟動約2026ms、TTFB 97ms、DCL 124ms，Firestore channel 開始於207ms、旅程圖片於1583ms開始。單次採樣不能當統計基準。
+- [x] 初次下載 JS 350KB（傳輸）約1.15MB 解壓後；最大 Firestore chunk 591KB、傳輸179KB，CSS 21KB傳輸、背景40KB；本次無外部中文字體資源（document.fonts 無下載字體）。既有 WebP 封面 28–272KB；未更換真實地點照片。已確認首次冷載入一筆50ms long task，暖載入無 long task；未建立 GPU mask/blur 的獨立量化基準。
+- [x] 以先前正式站重現：返回首頁再進入同旅程，loader 2173/382/267ms；內部資料頁與日期切換沒有 loader。原因為卸載元件、重新建立訂閱、等待 server snapshot。保留工作階段的首頁訂閱及最近旅程的即時訂閱；自己的旅程可從已確認的 owner query snapshot 直接初始化，並繼續伺服器訂閱，拒絕 pending writes 和 Firebase cache 初始資料；換帳號與失效時清除狀態。未變更 Firestore rules 或 API。
+- [x] Auth SDK 初始化與 Firestore SDK 下載並行，登入驗證不必等待 Firestore 模組；Service Worker 預快取已雜湊 bundle 使用正常 HTTP cache，其他非雜湊資源繼續 reload。PWA 離線 shell 測試通過。
+- [x] 首頁主圖全寬、柔化霧邊、降低深色遮罩、加大單旅程封面、縮小圖片來源圖示但保留44px觸控區；320/390/768/1440px 五筆旅程無橫向溢出。viewport-fit=cover、色彩一致的 theme-color/manifest、頂部安全區；系統 status bar 實際控制依平台。
+- [x] 本機 Firebase demo 已登入重載 347ms（單次），換帳號未顯示舊資料、私人旅程拒絕；三次首頁與旅程往返無載入提示。新 regression test `tests/route-loading.check.mjs` 通過；Playwright MCP 測試了新增入口、更多、兩向日期切換及資料。28個既有 Playwright 測試、AI Worker 2/2、Guide Flow 1/1、lint/build 通過。
+- [x] requesting-code-review 指出帳戶切換、訂閱失效、pending write 和安全區風險，已處理並使用測試驗證。
+- [ ] 正式站新版本效能與部署確認。
+
+實際頁面：[手機首頁](performance-dashboard-mobile.png)、[桌面首頁](performance-dashboard-desktop.png)。量測用公開旅程與本機 demo；正式帳號 OAuth、實體手機安全區及 GPU 渲染效能仍待實機驗證。
