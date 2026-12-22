@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-:root { color-scheme: light; --paper:#edf2f8; --ink:#17283d; --green:#24476f; --muted:#53677e; --line:#d1dbe8; --sand:#dee7f2; --serif:"Playfair Display", Georgia, "Noto Serif TC", serif; font-family:Inter,"Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif; background:var(--paper); color:var(--ink); }
+:root { color-scheme: light; --paper:var(--theme-bg); --ink:var(--theme-text); --green:var(--theme-primary); --muted:var(--theme-secondary); --line:var(--theme-surface-muted); --sand:var(--theme-surface-muted); --serif:"Playfair Display", Georgia, "Noto Serif TC", serif; font-family:Inter,"Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif; background:var(--paper); color:var(--ink); }
 html { scroll-behavior:smooth; scroll-padding-top:5rem; }
 body { margin:0; min-width:0; }
 h1,h2,h3,p,dd { margin:0; }
@@ -36,7 +36,7 @@ a { color:inherit; }
 .hero-caption { position:absolute; right:1.25rem; bottom:1rem; font-size:.7rem; letter-spacing:.15em; }
 .button,.map,.icon-button { display:inline-flex; justify-content:center; align-items:center; gap:.5rem; min-height:44px; }
 .button { background:var(--green); color:white; padding:.65rem 1rem; font-weight:650; }
-.button:hover { background:#18395c; }
+.button:hover { background:var(--theme-text); }
 .hero-button { background:#f3ebda; color:#173b30; }
 .hero-button:hover { background:white; }
 .map { color:var(--green); font-size:.875rem; font-weight:650; text-decoration:underline; text-underline-offset:.24em; }
@@ -124,17 +124,17 @@ a { color:inherit; }
 .planner-card-view { display:flex; align-items:flex-start; gap:.8rem; flex:1; min-width:0; }
 .planner-card-view strong { display:block; color:var(--green); font-size:1.14rem; line-height:1.35; margin-bottom:.3rem; }
 .planner-card-view:hover strong { text-decoration:underline; }
-.planner-card-icon { flex:none; display:grid; place-items:center; width:2.75rem; height:2.75rem; background:#e1eaf5; border-radius:.45rem; }
+.planner-card-icon { flex:none; display:grid; place-items:center; width:2.75rem; height:2.75rem; background:var(--theme-surface-muted); border-radius:.45rem; }
 .planner-card-actions { display:flex; flex-wrap:wrap; gap:.45rem; padding-top:.7rem; border-top:1px solid var(--line); }
-.planner-secondary { padding:.35rem .7rem; border:1px solid #b7c7dc; border-radius:.45rem; background:#f7faff; text-decoration:none; font-weight:650; }
-.planner-secondary:hover:not(:disabled) { background:#e4edf8; }
+.planner-secondary { padding:.35rem .7rem; border:1px solid var(--theme-border); border-radius:.45rem; background:var(--theme-surface); text-decoration:none; font-weight:650; }
+.planner-secondary:hover:not(:disabled) { background:var(--theme-bg); }
 .planner-main .button { border-radius:.35rem; }
 .planner-card .planner-card-delete, .planner-card .planner-card-delete svg { color:#903b31; }
 .planner-card .planner-card-delete { padding-inline:.55rem; text-decoration:none; }
 .planner-card .planner-card-delete:hover:not(:disabled) { background:#f9eee8; }
 .planner-card svg { flex:none; color:var(--green); }
 .planner-card small, .planner-dates small { display:block; color:var(--muted); }
-.planner-sharing { display:inline-flex; align-items:center; gap:.35rem; padding:.15rem .55rem; min-height:1.65rem; border-radius:1rem; background:#dfe9f7; color:var(--green); font-size:.78rem; font-weight:650; }
+.planner-sharing { display:inline-flex; align-items:center; gap:.35rem; padding:.15rem .55rem; min-height:1.65rem; border-radius:1rem; background:var(--theme-surface-muted); color:var(--green); font-size:.78rem; font-weight:650; }
 .planner-card .planner-sharing { margin-top:.4rem; }
 button.planner-sharing, a.planner-sharing { min-height:44px; padding-inline:.75rem; }
 button.planner-sharing:hover, a.planner-sharing:hover { text-decoration:underline; }

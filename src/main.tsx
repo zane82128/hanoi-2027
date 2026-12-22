@@ -4,6 +4,7 @@ import App from './app/App'
 import { tripLink } from './features/trips/trips'
 import './styles/styles.css'
 import './styles/motion.css'
+import './styles/theme.css'
 
 const landingUrl = new URL(window.location.href)
 const inviteId = landingUrl.searchParams.get('trip')

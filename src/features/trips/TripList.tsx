@@ -1,4 +1,4 @@
-﻿import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { CalendarDays, Ellipsis, Share2, Settings2, Plus, Sparkles, Trash2 } from 'lucide-react'
 import { sharedEnabled, type Editor } from '../../services/sharedItinerary'
 import { createTrip, deleteTrip, tripLink, watchOwnedTrips, tripDate, tripShareLink, watchFavoriteIds, watchTrip, setTripFavorite, type Trip } from './trips'
@@ -69,7 +69,7 @@ export default function TripList({ account, signIn, authBusy }: { account: Edito
     {uid ? <div id="new-trip-panel" className="motion-panel" data-expanded={panel === 'create'} inert={panel !== 'create'} aria-hidden={panel !== 'create'}><div><form className="panel planner-create" onSubmit={create}>
       <label>旅程名稱<input value={title} onChange={event => setTitle(event.target.value)} placeholder="例如：東京自由行" maxLength={100} required /></label>
       <button className="button" disabled={creating || !title.trim()}>{creating ? '建立中' : '建立旅程'}</button>
-    </form></div></div> : sharedEnabled ? <section className="dashboard-login"><figure><img src={`${import.meta.env.BASE_URL}images/trang-an.webp`} alt="寧平長安名勝群" fetchPriority="high"/><a href={`${import.meta.env.BASE_URL}image-credits.html`} target="_blank" rel="noreferrer">照片來源</a></figure><div className="dashboard-login-copy"><h1>我的旅程</h1><p>用 Google 登入，開始規劃。</p><button className="button" type="button" disabled={authBusy} onClick={()=>void signIn()}>使用 Google 登入</button></div></section> : <p>目前環境未啟用雲端旅程。</p>}
+    </form></div></div> : sharedEnabled ? <section className="dashboard-login"><div className="dashboard-login-copy"><h1>我的旅程</h1><p>每一段旅程，從這裡開始。</p><button className="button" type="button" disabled={authBusy} onClick={()=>void signIn()}><span className="google-mark" aria-hidden="true">G</span>使用 Google 登入</button></div></section> : <p>目前環境未啟用雲端旅程。</p>}
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
     {uid && aiImportEnabled && <div id="import-trip-panel" className="motion-panel" data-expanded={panel === 'import'} inert={panel !== 'import'} aria-hidden={panel !== 'import'}><div>

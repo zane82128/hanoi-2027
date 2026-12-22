@@ -427,12 +427,13 @@ function TimelineStop({ stop, place, openPlace, edit, revealed = 0, reveal, remo
     </div>}
     <div ref={surface} className="planner-stop-content" style={reveal ? {'--gesture-rest': `${resting}px`} as CSSProperties : undefined} {...(reveal ? gesture : {})} onPointerDown={event=>{held.current=false;gesture.onPointerDown(event); if(reorder && event.isPrimary && event.button===0 && !(event.target as Element).closest('a,input,select,textarea')){held.current=false;point.current={x:event.clientX,y:event.clientY,id:event.pointerId};hold.current=setTimeout(()=>beginSort(point.current.y),350)}}} onPointerMove={event=>{if(drag.current){drag.current.y=event.clientY;drag.current.moved ||= Math.abs(event.clientY-drag.current.startY)>5;return}gesture.onPointerMove(event);if(Math.hypot(event.clientX-point.current.x,event.clientY-point.current.y)>10&&hold.current)clearTimeout(hold.current)}} onPointerUp={event=>{if(hold.current)clearTimeout(hold.current);if(!finishSort(false))gesture.onPointerUp(event);else gesture.onPointerCancel(event)}} onPointerLeave={event=>{if(!drag.current&&hold.current)clearTimeout(hold.current);gesture.onPointerLeave(event)}} onPointerCancel={event=>{if(hold.current)clearTimeout(hold.current);finishSort(true);gesture.onPointerCancel(event)}} onLostPointerCapture={event=>{if(event.target===event.currentTarget)finishSort(true);gesture.onLostPointerCapture(event)}}>
       <div className="trip-stop-summary">
+        <span className="planner-stop-time">{stop.time || '未定'}</span>
         <span className="stop-category-icon timeline-marker" title={stopCategories[category]}>
           <span className="sr-only">{stopCategories[category]}</span><CategoryIcon category={category} title={stop.title} size={24} />
         </span>
         <div className="trip-stop-copy">
-          <span className="planner-stop-time">{stop.time || '未定'}</span>
           <strong className="trip-stop-title">{stop.title || '未命名項目'}</strong>
+          {stop.note && <span className="trip-stop-caption">{stop.note}</span>}
         </div>
         <StopThumbnail stop={stop} place={place} />
         {edit && !direct && <div className="actions trip-stop-actions"><button className="map" type="button" aria-haspopup="dialog" aria-label={`編輯行程項目：${stop.title || '未命名項目'}`} onClick={() => { if(held.current)return;reveal?.(0); edit() }}><Pencil size={18} aria-hidden="true" /></button></div>}
