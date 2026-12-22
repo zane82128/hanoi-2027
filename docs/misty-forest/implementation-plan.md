@@ -1,6 +1,6 @@
 ﻿# Misty Forest — 全站視覺重構 Implementation Plan
 
-> 2026-12-22｜設計已確認，Misty Forest 正式實作與回歸測試已完成，部署驗證進行中。核取方塊供後續 Session 追蹤。
+> 2026-12-22｜設計已確認，Misty Forest 正式實作與回歸測試已完成，正式部署及公開站驗證已完成。核取方塊供後續 Session 追蹤。
 
 **Goal**：建立全球旅行規劃的自然美學與無卡片時間軸，維持完整功能及資料。
 
@@ -112,7 +112,7 @@
 - [x] 跑 npm run lint、npm run build、npm test、node --test tests/ai-import-worker.check.mjs、node --test tests/guide-flow.check.mjs；確認 PWA、invite、重新整理、保存、同步衝突、AI、匯出、預算、舊 Hanoi 路由。
 - [ ] 效能：背景<=100KB（提案40KB），縮圖lazy、固定比例，三次冷載入 median LCP 退化<=10%或200ms取較寬、CLS<=0.1；無持續重繪。
 - [x] Code review：資料、權限、手勢 root、布局/focus、CSS scope、dead code、依賴、授權、長資料；requesting-code-review 未安裝時採人工或獨立審查替代，修正後重驗。
-- [ ] 更新 UI Guide 及實作後設計規範、前後圖、驗收結果。僅在使用者確認並授權正式發版時提交、推送、部署。確認 workflow 成功及正式站實際載入。
+- [x] 更新 UI Guide 及實作後設計規範、前後圖、驗收結果。僅在使用者確認並授權正式發版時提交、推送、部署。確認 workflow 成功及正式站實際載入。
 
 ## 4. 驗收矩陣
 
@@ -177,7 +177,7 @@
 - [x] 保留原 API、schema、資料與手勢事件；調整 TimelineStop 的時間欄位呈現及摘要文字，背景獨立。
 - [x] 第一輪 npm run build / lint / npm test（28/28）/ worker（2/2）/ guide-flow（1/1）通過。
 - [x] Playwright MCP 操作本機測試帳號的登入、首頁、帳戶選單、AI Import、行程、日期選擇、Activity Editor、Day Settings、More、Trip Settings、AI Scheduler、資料頁、地點詳情與編輯，擷取390與1280px畫面。
-- [x] requesting-code-review 獨立審查發現桌面登入欄位、帳號文字對比、無動作列保留空欄、桌面時間軸配置問題。已修正，正在進行最終驗證。
+- [x] requesting-code-review 獨立審查發現桌面登入欄位、帳號文字對比、無動作列保留空欄、桌面時間軸配置問題。已修正，最終驗證通過。
 - [x] 最終 responsive / 回歸測試（320/390/768/1280/1440、40筆、長文字、空日期、雙向日期滑動、桌面跨日及 print media、reduced motion）；正式站部署另列。
 - [ ] 真實 Google OAuth、實體手機及真實 AI API 回應若環境不具備，於報告明確註記未驗證。
 
@@ -190,3 +190,10 @@
 - 兩輪獨立 requesting-code-review：已處理桌面登入、帳號文字對比、無操作列、桌面構圖，以及列印媒體範圍問題。原資料、API與權限程式未變。
 - 最終實際截圖：[手機](actual-mobile.jpg)、[桌面](actual-desktop.jpg)。UI Guide 已同步更新。
 - 40KB背景及建置產物確認。未取得前版同環境三次 LCP 基準、實體手機或實際 Google/OAuth、真實 AI API 回應，相關驗收保留待驗，未聲稱完整通過。正式站部署結果另附。
+
+### 正式部署
+
+- [x] 程式版本 fd85d53 已推送 main；GitHub Actions build / deploy 成功：https://github.com/zane82128/hanoi-2027/actions/runs/51056935590
+- [x] Playwright MCP 正式站 390、768、1440px 登入及公開行程、日期切換（1月2日週六至1月3日週日）、資料頁實際載入成功。三種尺寸均無橫向溢出；新背景 HTTP 載入成功，40534 bytes。
+- 正式站僅進行唯讀操作。真實 OAuth、AI API、實體手機及 LCP 比較仍待驗。
+

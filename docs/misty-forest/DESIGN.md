@@ -154,8 +154,9 @@ CSS 層級使用語意名稱，預設主題 forest。未來其他自然主題只
 
 使用了 brainstorming、frontend-design、ui-ux-pro-max（design-system）、Design MCP、Playwright MCP、animate/choreograph 與 verification-before-completion 的相關指引；以 writing-plans 撰寫後續計畫。requesting-code-review Skill 在目前已安裝清單及 repo skills 中未找到，使用現有 AI 自我審查替代，後續實作安排獨立程式碼審查。
 
-本階段提案尚未確認，不實作、不部署。
+設計方向已獲確認，正式實作與部署完成，詳見 implementation-plan.md 最終驗收紀錄。
 
 ### 行程縮圖霧化邊緣
 
 每日行程縮圖擴為約88×72px，使用水平及垂直 CSS mask 漸層交集，四周約21–23%羽化、中央圖像清楚，透明邊自然融入主題霧氣。保持原圖片、圖說與來源，資料頁縮圖及詳情大圖仍使用原清楚裁切。
+
