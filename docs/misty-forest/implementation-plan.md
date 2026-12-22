@@ -1,4 +1,4 @@
-# Misty Forest — 全站視覺重構 Implementation Plan
+﻿# Misty Forest — 全站視覺重構 Implementation Plan
 
 > 2026-12-22｜設計已確認，Misty Forest 正式實作與回歸測試已完成，正式部署及公開站驗證已完成。核取方塊供後續 Session 追蹤。
 
@@ -218,4 +218,12 @@
 
 
 - [x] 首頁日期區間精簡重複年份，天數不拆行；實際 Playwright 320/390/768/1440 重驗，lint/build 通過。
+
+
+### 沉浸式首頁正式部署
+
+- [x] 程式版本 d00d4c8，GitHub Actions build 與 deploy 均成功：https://github.com/zane82128/hanoi-2027/actions/runs/51073638660
+- [x] Playwright MCP 正式站 390、768、1440px：新 CSS index-B0tv2kvN.css、線條 Logo、透明首頁及行程 header、置中旅程標題、透明返回按鈕、1月3日週日日期切換、資料與更多匯出選單，無橫向溢出。
+- [x] 最新版 npm test 28/28、lint、build 通過。正式站以公開旅程唯讀驗證；登入後首頁使用本機 Firebase demo，真實 OAuth/AI 及實體手機未重驗。
+- 本輪使用 requesting-code-review、verification-before-completion、review-animations、mobile-app-design 指引，以及 Playwright MCP。frontend-design 與 ui-ux-pro-max 未出現在當前可用 Skill 清單；沿用已確認的既有設計規範與預覽。
 
