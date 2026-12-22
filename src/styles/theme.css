@@ -46,10 +46,12 @@ body:has(.trip-workspace) {background:var(--theme-bg);}
   --muted:var(--theme-text-muted); --line:var(--theme-border);
   color:var(--theme-text);
 }
-.planner-header.site-header,.trip-workspace .trip-toolbar {background:#f2f3ede6;color:var(--theme-text);border-color:#d6ded380;box-shadow:none;}
+.planner-header.site-header,.trip-workspace .trip-toolbar {position:relative;background:transparent;color:var(--theme-text);border:0;border-radius:0;box-shadow:none;}
 .planner-header .brand,.planner-header .map {color:var(--theme-text);}
 .planner-header .header-inner,.trip-toolbar-inner {min-height:58px;}
-.planner-main .trip-toolbar-inner h1 {font:600 clamp(1.1rem,2.5vw,1.45rem)/1.2 var(--theme-serif);letter-spacing:.045em;}
+.trip-workspace .trip-toolbar {display:contents;}
+.trip-toolbar-inner {position:relative;z-index:6;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:10px;}
+.planner-main .trip-toolbar-inner h1 {text-align:center;font:600 clamp(1.1rem,2.5vw,1.45rem)/1.2 var(--theme-serif);letter-spacing:.045em;}
 .planner-main :is(button,a,summary,input,select,textarea):focus-visible {outline:2px solid var(--theme-focus);outline-offset:3px;}
 .planner-main .button {background:var(--theme-primary);color:#fff;border-radius:12px;}
 .planner-main .button:hover:not(:disabled) {background:var(--theme-text);}
@@ -62,6 +64,7 @@ body:has(.trip-workspace) {background:var(--theme-bg);}
 .planner-main .panel {background:var(--theme-surface);border-color:var(--theme-border);}
 .planner-main .trip-workspace .planner-day,.planner-main .trip-workspace .trip-places {background:transparent;border:0;box-shadow:none;}
 .planner-main .trip-workspace .trip-toolbar .trip-section-nav {background:var(--theme-surface);border:1px solid #fff;}
+@media screen and (min-width:640px) { .trip-workspace .trip-toolbar .trip-section-nav {position:sticky;top:0;z-index:5;} }
 .trip-workspace .trip-toolbar .trip-section-nav > button[aria-pressed="true"] {background:var(--theme-primary);box-shadow:none;}
 .trip-workspace .trip-section-nav > button,.trip-workspace .trip-section-nav > details > summary {color:var(--theme-text-muted);}
 .trip-workspace .planner-dates {background:#f8f9f3cf;border:1px solid #fff;box-shadow:var(--theme-shadow-sm);}
@@ -132,21 +135,59 @@ body:has(.trip-workspace) {background:var(--theme-bg);}
 }
 /* Dashboard and sign-in. */
 .planner-main .planner-list-header h1,.planner-main .dashboard-login h1 {font-family:var(--theme-serif);color:var(--theme-text);}
-.planner-main .planner-list-header {margin-top:14px;margin-bottom:24px;}
-.planner-main .planner-list {gap:12px;}
-.planner-main .planner-list .dashboard-card {background:transparent;border:0;border-bottom:1px solid var(--theme-border);border-radius:0;box-shadow:none;}
-.planner-main .planner-list .dashboard-card[data-active=true] {border:2px solid var(--theme-accent);border-radius:16px;}
-.dashboard-card .planner-card-view {grid-template-columns:66px minmax(0,1fr);padding:12px 54px 12px 0;}
-.dashboard-card[data-featured=true] .planner-card-view {position:relative;display:block;padding:0;min-height:250px;border-radius:18px;overflow:hidden;}
-.dashboard-card[data-featured=true] .dashboard-photo {aspect-ratio:16/10;min-height:235px;border-radius:18px;overflow:hidden;}
-.dashboard-card[data-featured=true] .dashboard-trip-copy {position:absolute;inset:auto 0 0;min-height:105px;padding:22px 62px 18px 18px;background:linear-gradient(transparent,#243f35ea);color:white;}
+/* Immersive dashboard: one featured journey and alternating editorial entries. */
+.planner-header .brand {display:grid;place-items:center;width:44px;height:44px;}
+.planner-header .brand .planner-brand-mark {position:relative;display:grid;place-items:center;color:var(--theme-text);}
+.planner-brand-mark > svg:last-child {position:absolute;top:12px;background:var(--theme-bg);border-radius:50%;}
+.planner-header .trip-tool-icon,.trip-workspace .trip-toolbar-inner .trip-tool-icon {background:transparent;box-shadow:none;color:var(--theme-text);}
+.planner-header .trip-tool-icon:hover,.trip-workspace .trip-toolbar-inner .trip-tool-icon:hover {background:var(--theme-surface-muted);}
+.planner-header .account-avatar,.trip-toolbar-inner .account-avatar {border:1.5px solid var(--theme-surface);}
+.planner-main .planner-list-header {margin:14px auto 18px;max-width:900px;flex-wrap:nowrap;}
+.planner-main .planner-list-header h1 {font-size:clamp(1.8rem,8.5vw,2.65rem);}
+.planner-list-header .actions button {min-width:44px;width:44px;height:44px;min-height:44px;border-radius:50%;padding:0;gap:2px;}
+.planner-list-header .actions .planner-secondary {background:#f8f9f3ce;font-size:.72rem;}
+.planner-list-header .actions .planner-secondary svg {width:17px;}
+.planner-main .planner-list {display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(10px,3vw,24px);max-width:900px;margin:0 auto;}
+.planner-main .planner-list .dashboard-card,.planner-main .planner-list .dashboard-card[data-active=true] {position:relative;background:transparent;border:0;border-radius:0;box-shadow:none;grid-row:auto;}
+.dashboard-card .planner-card-view {display:grid;grid-template-columns:minmax(0,44%) minmax(0,1fr);gap:clamp(4px,2vw,18px);align-items:center;padding:0 44px 0 0;min-height:124px;}
+.dashboard-card[data-reverse=true] .planner-card-view {grid-template-columns:minmax(0,1fr) minmax(0,44%);}
+.dashboard-card[data-reverse=true] .dashboard-photo {grid-column:2;grid-row:1;}
+.dashboard-card[data-reverse=true] .dashboard-trip-copy {grid-column:1;grid-row:1;}
+.dashboard-card .dashboard-photo {width:100%;aspect-ratio:1.12;min-height:0;border-radius:0;background:transparent;color:var(--theme-primary);overflow:hidden;}
+.dashboard-card[data-photo=false] .dashboard-photo {background:radial-gradient(ellipse,var(--theme-fog),transparent 72%);}
+.dashboard-card .dashboard-photo img {mask-image:linear-gradient(to right,transparent,#000 15%,#000 85%,transparent),linear-gradient(to bottom,transparent,#000 14%,#000 83%,transparent);mask-composite:intersect;}
+.dashboard-trip-copy {display:grid;gap:4px;}
+.dashboard-trip-copy strong {font:600 clamp(1.05rem,4.3vw,1.65rem)/1.2 var(--theme-serif);margin:0;}
+.dashboard-trip-copy small {display:block;color:var(--theme-text-muted);font-size:.875rem;}
+.dashboard-card .planner-sharing {justify-self:start;font-weight:650;}
+.dashboard-card[data-ended=true] .dashboard-photo img {filter:saturate(.55);}
+.dashboard-card .trip-toolbar-menu {top:50%;right:0;transform:translateY(-50%);}
+.dashboard-card .trip-tool-icon {width:44px;height:44px;background:#f8f9f3d9;color:var(--theme-text);border:1px solid var(--theme-border);border-radius:50%;}
+.dashboard-card:not([data-featured=true]) .dashboard-credit {top:auto;bottom:0;left:0;width:44px;height:44px;background:transparent;color:var(--theme-text);font-size:16px;}
+.dashboard-card:not([data-featured=true])[data-reverse=true] .dashboard-credit {left:auto;right:44px;}
+.dashboard-card[data-featured=true] .planner-card-view {position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr);align-items:end;padding:0;min-height:clamp(280px,79vw,450px);border-radius:0;overflow:visible;}
+.dashboard-card[data-featured=true] .dashboard-photo {position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;min-height:0;border-radius:0;z-index:-1;mask-image:linear-gradient(to right,transparent,#000 9%,#000 91%,transparent),linear-gradient(to bottom,transparent,#000 13%,#000 78%,transparent);mask-composite:intersect;background:var(--theme-primary);}
+.dashboard-card[data-featured=true] .dashboard-photo img {mask-image:none;}
+.dashboard-card[data-featured=true] .dashboard-photo::after {content:"";position:absolute;inset:0;background:linear-gradient(transparent 30%,#182f26a0 56%,#182f26ed 80%);pointer-events:none;}
+.dashboard-card[data-featured=true] .dashboard-trip-copy {grid-row:1;grid-column:1;position:relative;inset:auto;padding:32px 68px 58px 34px;background:none;color:white;min-height:0;text-shadow:0 1px 5px #182f26;}
 .dashboard-card[data-featured=true] .dashboard-trip-copy :is(strong,small,.planner-sharing) {color:white;}
-.dashboard-card[data-featured=true] .dashboard-trip-copy strong {font-family:var(--theme-serif);}
-.dashboard-card[data-featured=true] .trip-toolbar-menu {bottom:14px;}
-.dashboard-card[data-featured=true] .trip-tool-icon {background:#f8f9f3eb;color:var(--theme-text);}
-.dashboard-photo {background:var(--theme-fog);color:var(--theme-primary);}
-.dashboard-trip-copy small {color:var(--theme-text-muted);}
-.dashboard-card:not([data-featured=true]) .dashboard-credit {left:0;top:44px;}
+.dashboard-card[data-featured=true] .dashboard-trip-copy small {font-size:.95rem;}
+.dashboard-card[data-featured=true] .dashboard-trip-copy .planner-sharing {font-size:.875rem;}
+.dashboard-card[data-featured=true] .dashboard-trip-copy strong {font:600 clamp(1.6rem,6.5vw,2.85rem)/1.12 var(--theme-serif);}
+.dashboard-card[data-featured=true] .trip-toolbar-menu {top:auto;bottom:48px;right:12px;transform:none;}
+.dashboard-card[data-featured=true] .dashboard-credit {top:14px;left:14px;right:auto;bottom:auto;background:#f8f9f3ce;color:var(--theme-text);}
+.dashboard-card[data-featured=true][data-photo=false] .dashboard-photo {background:radial-gradient(ellipse,var(--theme-fog),transparent 72%);}
+.dashboard-card[data-featured=true][data-photo=false] .dashboard-photo::after {display:none;}
+.dashboard-card[data-featured=true][data-photo=false] .dashboard-trip-copy :is(strong,small,.planner-sharing) {color:var(--theme-text);text-shadow:none;}
+.dashboard-card[data-active=true] .dashboard-trip-copy .planner-sharing {background:#f5e8c9;color:#634b20;padding:3px 8px;border-radius:999px;text-shadow:none;}
+@media(min-width:640px) {
+ .dashboard-card .planner-card-view {grid-template-columns:minmax(0,35%) minmax(0,1fr);min-height:175px;}
+ .dashboard-card[data-reverse=true] .planner-card-view {grid-template-columns:minmax(0,1fr) minmax(0,35%);}
+ .dashboard-card .dashboard-photo {aspect-ratio:1.8;}
+ .dashboard-card[data-featured=true] .planner-card-view {min-height:390px;}
+ .dashboard-card[data-featured=true] .dashboard-trip-copy {padding:48px 82px 68px 82px;}
+ .dashboard-card[data-featured=true] .trip-toolbar-menu {bottom:60px;right:22px;}
+}
 .dashboard-login {display:grid;place-items:center;min-height:calc(100dvh - 115px);gap:0;background:transparent;box-shadow:none;border:0;overflow:visible;}
 .dashboard-login-copy {display:flex;flex-direction:column;align-items:center;text-align:center;width:min(100%,25rem);padding:2rem 1rem;margin-top:clamp(6rem,15vh,12rem);gap:20px;}
 .dashboard-login-copy::before {content:"";display:block;width:56px;height:56px;border-radius:50%;background:var(--theme-primary) url('/icons/icon-192.png') center/cover no-repeat;}

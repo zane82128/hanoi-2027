@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowDown, ArrowLeft, ArrowUp, CalendarDays, Check, Ellipsis, UserCircle, FileText, Lock, LogIn, LogOut, Plus, Save, Settings2, Share2, Sparkles, Trash2, X } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowUp, CalendarDays, Compass, BriefcaseBusiness, Check, Ellipsis, UserCircle, FileText, Lock, LogIn, LogOut, Plus, Save, Settings2, Share2, Sparkles, Trash2, X } from 'lucide-react'
 import { sharedEnabled, signInEditor, signOutEditor, subscribeEditor, type Editor } from '../../services/sharedItinerary'
 import {
   detachPlace, emptyDay, emptyPlace, emptyStop, hanoiTripId, httpsLink, mapsLink, maxTripPlaces,
@@ -54,7 +54,7 @@ export default function Planner({ tripId, editMode, openSettings = false }: { tr
   }
   return <>
     <header className="site-header planner-header"><div className="shell header-inner">
-      <a className="brand" href="#trips" aria-label="我的旅程"><img className="planner-brand-icon" src={`${import.meta.env.BASE_URL}icons/icon-192.png`} alt="" /></a>
+      <a className="brand" href="#trips" aria-label="我的旅程"><span className="planner-brand-mark" aria-hidden="true"><BriefcaseBusiness size={34} strokeWidth={1.5}/><Compass size={17} strokeWidth={1.5}/></span></a>
       <AccountMenu account={account} busy={authBusy} change={changeAccount} />
     </div></header>
     <main className="shell planner-main">
