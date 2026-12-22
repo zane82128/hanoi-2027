@@ -237,6 +237,14 @@
 - [x] 首頁主圖全寬、柔化霧邊、降低深色遮罩、加大單旅程封面、縮小圖片來源圖示但保留44px觸控區；320/390/768/1440px 五筆旅程無橫向溢出。viewport-fit=cover、色彩一致的 theme-color/manifest、頂部安全區；系統 status bar 實際控制依平台。
 - [x] 本機 Firebase demo 已登入重載 347ms（單次），換帳號未顯示舊資料、私人旅程拒絕；三次首頁與旅程往返無載入提示。新 regression test `tests/route-loading.check.mjs` 通過；Playwright MCP 測試了新增入口、更多、兩向日期切換及資料。28個既有 Playwright 測試、AI Worker 2/2、Guide Flow 1/1、lint/build 通過。
 - [x] requesting-code-review 指出帳戶切換、訂閱失效、pending write 和安全區風險，已處理並使用測試驗證。
-- [ ] 正式站新版本效能與部署確認。
+- [x] 正式站新版本效能與部署確認。
 
 實際頁面：[手機首頁](performance-dashboard-mobile.png)、[桌面首頁](performance-dashboard-desktop.png)。量測用公開旅程與本機 demo；正式帳號 OAuth、實體手機安全區及 GPU 渲染效能仍待實機驗證。
+
+### 正式站驗證（082fed9）
+
+- GitHub Actions build / deploy 成功：https://github.com/zane82128/hanoi-2027/actions/runs/51130099803
+- 同一 Playwright MCP 腳本，390px，新版冷載入登入約1812ms、LCP 1396ms、DCL 963ms、TTFB 491ms；無 long task。公開旅程暖載入單次約2504ms，Firestore channel 有多次等待（227/934/1099ms），故不能宣稱首次直接開啟旅程變快。
+- 正式公開旅程返回首頁再開啟三次，內容出現時間25/27/16ms，均未產生 loader，原本約2173/382/267ms loader；既有過場結束約280ms。資料/日期切換仍無 loader。首次測試連線重置，重試通過。
+- 最新 npm test 28/28、route-loading 1/1、lint/build 通過；實體手機、真實登入帳號與 GPU 仍需實機量測。
+
