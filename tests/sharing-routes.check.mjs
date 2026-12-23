@@ -52,5 +52,23 @@ try {
   await editor.waitForURL('**/#trip/'+fixture.id)
   await editor.locator('.trip-workspace').waitFor()
   assert.equal(await editor.locator('.planner-edit').count(),0)
-  console.log('PASS anonymous view, persistent Google member, duplicate notification, live view revoke and no viewer escalation')
+  const racer=await browser.newPage()
+  await login(racer,'Concurrent editor')
+  await racer.evaluate(async({base,fixture})=>{
+    const {acceptEditLink}=await import(base+'src/features/trips/tripCompanions.ts')
+    await Promise.all([acceptEditLink(fixture.id,fixture.editLinkToken),acceptEditLink(fixture.id,fixture.editLinkToken)])
+  },{base,fixture})
+  await owner.evaluate(async({base,fixture})=>{
+    const {connection}=await import(base+'src/services/sharedItinerary.ts')
+    const {firestore,db,auth}=await connection
+    const notes=await firestore.getDocs(firestore.collection(db,'tripNotifications',auth.currentUser.uid,'entries'))
+    if(notes.docs.filter(d=>d.data().tripId===fixture.id).length!==2)throw Error('Concurrent join duplicated notification')
+    const {changeShareSettings}=await import(base+'src/features/trips/tripSharing.ts')
+    await changeShareSettings(fixture.id,'rotateEdit')
+  },{base,fixture})
+  await editor.goto(edit)
+  await editor.getByRole('alert').filter({hasText:'連結已失效'}).waitFor()
+  await editor.goto(base+'#trip/'+fixture.id)
+  await editor.locator('.trip-workspace').waitFor()
+  console.log('PASS anonymous view, persistent Google member, duplicate/concurrent join notification, live revoke, viewer role and rotated token rejection')
 } finally { await browser.close() }

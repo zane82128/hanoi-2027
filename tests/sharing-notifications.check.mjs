@@ -67,5 +67,18 @@ try{
   },{base,stale})
   await editor.reload()
   await editor.locator('.trip-workspace').waitFor()
-  console.log('PASS notification unread, member focus, read persistence, remove, rejoin and stale-event isolation')
+  await owner.evaluate(async({base,fixture})=>{
+    const {connection}=await import(base+'src/services/sharedItinerary.ts')
+    const {firestore,db,auth}=await connection
+    const {parseTrip,deleteTrip}=await import(base+'src/features/trips/trips.ts')
+    const {removeNotifiedMember}=await import(base+'src/features/trips/tripNotifications.ts')
+    const root=await firestore.getDocFromServer(firestore.doc(db,'trips',fixture.id))
+    const member=(await firestore.getDocs(firestore.query(firestore.collection(db,'tripMembers'),firestore.where('tripId','==',fixture.id)))).docs[0].data()
+    const entry=firestore.doc(db,'tripNotifications',auth.currentUser.uid,'entries',member.joinEventId)
+    const note=(await firestore.getDocFromServer(entry)).data()
+    await deleteTrip(parseTrip(fixture.id,root.data()))
+    await removeNotifiedMember(auth.currentUser.uid,{...note,id:member.joinEventId})
+    if(!(await firestore.getDocFromServer(entry)).data().handledAt)throw Error('Deleted trip notification was not handled')
+  },{base,fixture})
+  console.log('PASS notification unread, member focus, read persistence, remove, rejoin, stale-event isolation and deleted-trip handling')
 }finally{await browser.close()}

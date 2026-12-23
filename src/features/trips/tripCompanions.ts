@@ -146,7 +146,7 @@ export async function acceptEditLink(tripId: string, token: string) {
   const name = (user.displayName || '旅伴').slice(0, 254)
   const photo = user.photoURL || ''
   const email = user.email
-  return firestore.runTransaction(db, async tx => {
+  const join = () => firestore.runTransaction(db, async tx => {
     const link = (await tx.get(firestore.doc(db, 'tripEditLinks', token))).data()
     if (!link || link.tripId !== tripId) throw new Error('INVALID_LINK')
     const member = firestore.doc(db, 'tripMembers', memberKey(tripId, user.uid))
@@ -159,6 +159,15 @@ export async function acceptEditLink(tripId: string, token: string) {
     tx.set(firestore.doc(db,'tripActivities',tripId,'entries',event),{actor:user.uid,name,summary:'加入旅程',revision:0,at})
     return tripId
   })
+  try {
+    return await join()
+  } catch (error) {
+    // A concurrent successful join can make the create rules reject this write
+    // before Firestore reports a transaction conflict. Recheck the live link
+    // and membership once; an invalid or rotated link still fails.
+    if (error && typeof error === 'object' && 'code' in error && error.code === 'permission-denied') return join()
+    throw error
+  }
 }
 
 

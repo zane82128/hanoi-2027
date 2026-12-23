@@ -90,3 +90,10 @@
 - 第二次獨立 review 指出的跨旅程投影測試、token 類型隔離、通知旅程識別、已刪除旅程處理及匿名列印已修正。
 - 已更新 UI Guide HTML/PDF，16 頁 PDF 末兩頁實際渲染查驗完成。
 - 正式遷移 dry-run 已證明 Firebase CLI 帳戶有讀取管理權限；正式切換尚待執行。
+
+## 正式切換進度
+- 2026-12-23 15:11 UTC 前已成功發布 brohonaitrip 過渡版 Firestore rules（legacySharingEnabled=true）。
+- 已 push main 8c8c6694040c070becf4256e8ea75c19fcedae1d。GitHub Pages workflow 等候上架；尚未執行正式 migration。
+
+- GitHub Pages run 51365215990 完成 success；正式 migration 暫待並行加入競態修正版。
+- 額外競態測試先重現 Firestore permission-denied，修正為一次重新確認有效 token 與成員的交易後，並行加入、重設舊 token、具名 viewer 仍可讀取全部通過；已刪除旅程通知處理與舊事件不誤刪新成員也通過。npm lint/build exit 0。
