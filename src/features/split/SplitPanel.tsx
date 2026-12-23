@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ReceiptText } from 'lucide-react'
+import { Plus, ReceiptText } from 'lucide-react'
 import type { Editor } from '../../services/sharedItinerary'
 import type { Trip } from '../trips/tripModels'
 import { watchCompanions, type TripMember } from '../trips/tripCompanions'
 import { computeBalances } from './splitMath'
 import { type Expense, type Ledger, type Participant, type Payment } from './splitModels'
 import { syncParticipant, watchExpenses, watchLedger, watchPayments } from './splitService'
+import { ExpenseEditor } from './ExpenseEditor'
 import { SplitOverview } from './SplitOverview'
 import { SplitMembersDialog } from './SplitMembersDialog'
 import './split.css'
 export default function SplitPanel({trip,account,canEdit}: {trip:Trip;account:Editor;canEdit:boolean}){
   const [ledger,setLedger]=useState<Ledger|null|undefined>(undefined),[expenses,setExpenses]=useState<Expense[]|null>(null),[payments,setPayments]=useState<Payment[]|null>(null)
+  const [editor,setEditor]=useState(false),[notice,setNotice]=useState('')
   const [companions,setCompanions]=useState<TripMember[]|null>(null),[settings,setSettings]=useState(false),[error,setError]=useState(''),[retry,setRetry]=useState(0)
   useEffect(()=>{const fail=()=>setError('無法讀取分帳，請確認網路或旅伴權限。');const stops=[watchLedger(trip.id,setLedger,fail),watchExpenses(trip.id,setExpenses,fail),watchPayments(trip.id,setPayments,fail),watchCompanions(trip.id,setCompanions,fail)];return ()=>stops.forEach(stop=>stop())},[trip.id,retry])
   const currentMembers=useMemo(()=>{
@@ -36,6 +38,9 @@ export default function SplitPanel({trip,account,canEdit}: {trip:Trip;account:Ed
   return <section className="split-panel">
     {error&&<div className="split-error" role="alert">{error}<button type="button" className="map" onClick={()=>{setError('');setRetry(value=>value+1)}}>重試</button></div>}
     {ledger===undefined||expenses===null||payments===null?<p role="status">正在載入分帳…</p>:ledger?<SplitOverview ledger={ledger} members={members} expenses={activeExpenses} balances={balances} uid={account.uid} canEdit={canEdit} onSettings={()=>setSettings(true)}/>:<div className="split-empty-hero"><ReceiptText size={46}/><h2>一起記錄旅程花費</h2><p>{canEdit?'先設定目的地幣別與時區，開始和旅伴分帳。':'等待旅程成員建立分帳。'}</p>{canEdit&&<button className="button" type="button" onClick={()=>setSettings(true)}>開始分帳</button>}</div>}
+    {notice&&<p role="status" className="split-notice">{notice}</p>}
+    {ledger&&canEdit&&<button type="button" className="button split-fab" disabled={!ledger.participants[account.uid]} onClick={()=>setEditor(true)}><Plus size={21}/>記一筆</button>}
+    {editor&&ledger&&canEdit&&<ExpenseEditor trip={trip} ledger={ledger} members={members} uid={account.uid} close={()=>setEditor(false)} onSaved={()=>setNotice('已儲存支出。')}/>}
     {settings&&canEdit&&<SplitMembersDialog tripId={trip.id} destination={trip.destination} ledger={ledger??null} members={members} isOwner={trip.owner===account.uid} close={()=>setSettings(false)}/>}
   </section>
 }

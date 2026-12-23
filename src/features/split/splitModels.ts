@@ -1,4 +1,4 @@
-﻿export const categories = ['餐飲', '交通', '住宿', '門票', '購物', '其他'] as const
+export const categories = ['餐飲', '交通', '住宿', '門票', '購物', '其他'] as const
 export type ExpenseCategory = typeof categories[number]
 export const maxParticipants = 16
 export const maxMoney = 1_000_000_000
@@ -37,6 +37,7 @@ export function currencyScale(currency: string): number {
 export function validCurrency(value: string) { return /^[A-Z]{3}$/.test(value) && Intl.supportedValuesOf('currency').includes(value) }
 export function validTimeZone(value: string) { try {new Intl.DateTimeFormat('en',{timeZone:value});return !!value} catch {return false} }
 export function formatMoney(amountMinor: number, currency = 'TWD') {
+  if(currency === 'TWD')return 'NT$'+new Intl.NumberFormat('zh-TW',{maximumFractionDigits:0}).format(amountMinor)
   const scale = currencyScale(currency)
   return new Intl.NumberFormat('zh-TW',{style:'currency',currency,maximumFractionDigits:scale,minimumFractionDigits:scale}).format(amountMinor / 10 ** scale)
 }
