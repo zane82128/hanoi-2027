@@ -1,11 +1,11 @@
-﻿# 旅行規劃產品文件
+# 旅行規劃產品文件
 
 本目錄以目前正式版介面為準，更新於 2026-12-23。
 
 | 文件 | 內容 |
 |---|---|
-| [UI Guide（HTML）](UI-Guide.html) | 互動介面命名圖鑑，16 個實際頁面與操作面板 |
-| [UI Guide（PDF）](UI-Guide.pdf) | 9 頁可列印版 |
+| [UI Guide（HTML）](UI-Guide.html) | 互動介面命名圖鑑，18 個實際頁面與操作面板 |
+| [UI Guide（PDF）](UI-Guide.pdf) | 10 頁可列印版 |
 | [Design System](misty-forest/DESIGN.md) | Misty Forest 現行設計規範 |
 | [Implementation Plan](misty-forest/implementation-plan.md) | 歷次實作、測試、效能與部署紀錄 |
 | [手機首頁](misty-forest/featured-dashboard-mobile.png) | 現行手機首頁實際畫面 |

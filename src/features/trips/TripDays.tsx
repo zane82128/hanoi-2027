@@ -1,8 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
 import { flushSync } from 'react-dom'
-import { ArrowDown, ArrowUp, Copy, CalendarDays, BedDouble, Check, ChevronDown, ChevronLeft, ChevronRight, X, Coffee, Info, Landmark, MapPin, Pencil, Plus, Settings2, ShoppingBag, StickyNote, Sunset, TrainFront, Trash2, Utensils, Plane } from 'lucide-react'
+import { ArrowDown, ArrowUp, GripVertical, Copy, CalendarDays, BedDouble, Check, ChevronDown, ChevronLeft, ChevronRight, X, Coffee, Info, Landmark, MapPin, Pencil, Plus, Settings2, ShoppingBag, StickyNote, Sunset, TrainFront, Trash2, Utensils, Plane } from 'lucide-react'
 import { animateRemoval, closeDialog, transitionView, useListMotion } from '../../shared/motion'
-import { actionWidth, useGesture, useSheetGesture } from '../../shared/gestures'
+import { actionWidth, useGesture } from '../../shared/gestures'
 import { MapLink } from '../../shared/components'
 import { guidePhotoExample, PlacePhoto } from '../guide/TripPlaces'
 import { splitScheduleNotes } from '../../shared/splitSchedule'
@@ -129,34 +129,152 @@ function StopThumbnail({ stop, place }: { stop: TripStop; place?: TripPlace }) {
   </figure>
 }
 
-export function DayNavigation({ shown, selected, choose }: { shown: Trip; selected: string; choose: (id: string) => void }) {
+type DayOrderDrag = {
+  list: HTMLOListElement; rows: HTMLElement[]; origin: number; target: number
+  startY: number; y: number; scrollTop: number; centers: number[]; frame: number; pointerId: number; ids: string[]
+}
+
+function resetDayOrderDrag(state: DayOrderDrag) {
+  cancelAnimationFrame(state.frame)
+  state.rows.forEach(row => { row.style.removeProperty('translate'); delete row.dataset.dateDragging;delete row.dataset.dateDropTarget })
+  delete state.list.dataset.sorting
+}
+
+function DayDateThumbnail({ day, places }: {day:TripDay; places:TripPlace[]}) {
+  const cover = dayCover(day, places)
+  const [failed, setFailed] = useState('')
+  return <span className="trip-date-thumbnail">{cover && cover.src !== failed
+    ? <img src={cover.src} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(cover.src)} />
+    : <CalendarDays size={20} aria-hidden="true" />}</span>
+}
+
+export function DayNavigation({ shown, selected, choose, reorder, editable = false, orderMessage, undoOrder, ordering = false }: {
+  shown:Trip; selected:string; choose:(id:string)=>void; reorder?:(ids:string[])=>void
+  editable?:boolean; orderMessage?:string; undoOrder?:()=>void; ordering?:boolean
+}) {
   const index = Math.max(0, shown.days.findIndex(day => day.id === selected))
   const dialog = useRef<HTMLDialogElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
-  function label(dayIndex: number) {
-    return dayDateLabel(shown.startDate, dayIndex)
+  const list = useListMotion(shown.id)
+  const drag = useRef<DayOrderDrag | null>(null)
+  const scrollLock = useRef<(() => void) | null>(null)
+  const restoreGrip = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    if (ordering || !reorder || !dialog.current?.open || !restoreGrip.current) return
+    const row = Array.from(list.current?.querySelectorAll<HTMLElement>('[data-day-id]') ?? []).find(item => item.dataset.dayId === restoreGrip.current)
+    row?.querySelector<HTMLButtonElement>('.trip-date-grip')?.focus({preventScroll:true})
+    restoreGrip.current = null
+  }, [ordering, reorder])
+  useEffect(() => () => {scrollLock.current?.()}, [])
+  function openDialog() {
+    if (!dialog.current || dialog.current.open) return
+    const body = document.body
+    const y = window.scrollY
+    const previous = {position:body.style.position,top:body.style.top,width:body.style.width}
+    Object.assign(body.style,{position:'fixed',top:`-${y}px`,width:'100%'})
+    scrollLock.current = () => {Object.assign(body.style,previous);window.scrollTo({top:y,behavior:'instant'});scrollLock.current=null}
+    dialog.current.showModal()
   }
+  const orderKey = shown.days.map(day => day.id).join(',')
+  useEffect(() => () => {
+    if (drag.current) { resetDayOrderDrag(drag.current); drag.current = null }
+  }, [orderKey, !!reorder])
+
+  function label(dayIndex: number) { return dayDateLabel(shown.startDate, dayIndex) }
   function select(dayIndex: number) {
+    if (drag.current || ordering) return
+    const id = shown.days[dayIndex]?.id
+    if (!id) return
     if (dialog.current?.open) {
       closeDialog(dialog.current, () => {
-        choose(shown.days[dayIndex].id)
+        choose(id)
         window.requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('.planner-day .trip-date-trigger')?.focus({ preventScroll: true }))
       })
-    } else transitionView(() => choose(shown.days[dayIndex].id), dayIndex > index ? 'forward' : 'back')
+    } else transitionView(() => choose(id), dayIndex > index ? 'forward' : 'back')
   }
-  const sheet = useSheetGesture(dialog, () => closeDialog(dialog.current))
+  function moveDay(origin:number,target:number) {
+    if (!reorder || target < 0 || target >= shown.days.length || origin === target) return
+    const ids = shown.days.map(day => day.id)
+    restoreGrip.current = ids[origin]
+    const [id] = ids.splice(origin,1)
+    ids.splice(target,0,id)
+    reorder(ids)
+  }
+  function updateDrag(state:DayOrderDrag, scroll = false) {
+    const bounds = state.list.getBoundingClientRect()
+    if (scroll) {
+      const edge = 44
+      const delta = state.y < bounds.top + edge ? -Math.min(12,(bounds.top + edge - state.y)/3)
+        : state.y > bounds.bottom - edge ? Math.min(12,(state.y - bounds.bottom + edge)/3) : 0
+      if (delta) state.list.scrollTop += delta
+    }
+    const scrollDelta = state.list.scrollTop - state.scrollTop
+    const offset = state.y - state.startY + scrollDelta
+    const height = state.rows[state.origin].offsetHeight
+    const originalTop = state.centers[state.origin] - height / 2 - scrollDelta
+    const topLimit = bounds.top - originalTop
+    const bottomLimit = Math.max(topLimit,bounds.bottom - originalTop - height)
+    state.rows[state.origin].style.translate = `0 ${Math.max(topLimit, Math.min(bottomLimit,offset))}px`
+    state.target = state.centers.filter((center, i) => i !== state.origin && state.centers[state.origin] + offset > center).length
+    state.rows.forEach((row,i) => {
+      if (i !== state.origin) row.style.translate = `0 ${i > state.origin && i <= state.target ? -height : i < state.origin && i >= state.target ? height : 0}px`
+      if (i === state.target && i !== state.origin) row.dataset.dateDropTarget = state.target < state.origin ? 'before' : 'after'
+      else delete row.dataset.dateDropTarget
+    })
+  }
+  function beginDrag(event:ReactPointerEvent<HTMLButtonElement>, origin:number) {
+    if (!reorder || drag.current || !list.current || !event.isPrimary || event.button !== 0) return
+    const rows = Array.from(list.current.querySelectorAll<HTMLElement>(':scope > li'))
+    if (!rows[origin]) return
+    rows.forEach(row => row.getAnimations().filter(animation=>animation.id === 'trip-layout').forEach(animation=>animation.cancel()))
+    event.preventDefault()
+    event.currentTarget.focus({preventScroll:true})
+    try { event.currentTarget.setPointerCapture(event.pointerId) } catch { return }
+    const state:DayOrderDrag = {list:list.current,rows,origin,target:origin,startY:event.clientY,y:event.clientY,
+      scrollTop:list.current.scrollTop,centers:rows.map(row => {const rect=row.getBoundingClientRect();return rect.top+rect.height/2}),
+      frame:0,pointerId:event.pointerId,ids:shown.days.map(day=>day.id)}
+    drag.current = state
+    state.list.dataset.sorting = 'true'
+    rows[origin].dataset.dateDragging = 'true'
+    const tick = () => {
+      if (drag.current !== state) return
+      updateDrag(state,true)
+      state.frame = requestAnimationFrame(tick)
+    }
+    state.frame = requestAnimationFrame(tick)
+  }
+  function finishDrag(cancelled:boolean, event?:ReactPointerEvent<HTMLButtonElement>) {
+    const state = drag.current
+    if (!state || (event && event.pointerId !== state.pointerId)) return false
+    if (event && !cancelled) {state.y=event.clientY;updateDrag(state)}
+    drag.current = null
+    resetDayOrderDrag(state)
+    if (!cancelled && state.ids.join(',') === orderKey) moveDay(state.origin,state.target)
+    return true
+  }
+  function dismiss() { finishDrag(true); closeDialog(dialog.current) }
   return <div className="planner-dates" role="group" aria-label="選擇旅程天數">
     <button type="button" aria-label="上一天" disabled={index === 0} onClick={() => select(index - 1)}><ChevronLeft size={22} /></button>
-    <button ref={trigger} className="trip-date-trigger" type="button" aria-haspopup="dialog" aria-label={`選擇日期：${label(index)}`} onClick={() => dialog.current?.showModal()}>{label(index)} <ChevronDown size={17} /></button>
+    <button ref={trigger} className="trip-date-trigger" type="button" aria-haspopup="dialog" aria-label={`選擇日期：${label(index)}`} onClick={openDialog}>{label(index)} <ChevronDown size={17} /></button>
     <button type="button" aria-label="下一天" disabled={index === shown.days.length - 1} onClick={() => select(index + 1)}><ChevronRight size={22} /></button>
-    <dialog ref={dialog} className="trip-date-dialog motion-dialog" onCancel={event => { event.preventDefault(); closeDialog(dialog.current) }} aria-label="選擇日期" onClose={() => trigger.current?.focus({ preventScroll: true })} onClick={event => {
-      if (event.target === event.currentTarget) closeDialog(event.currentTarget)
+    <dialog ref={dialog} className="trip-date-dialog motion-dialog date-order-dialog" onCancel={event => { event.preventDefault(); if (!finishDrag(true)) dismiss() }} aria-label="選擇日期" onClose={() => {finishDrag(true);restoreGrip.current=null;scrollLock.current?.();trigger.current?.focus({preventScroll:true})}} onClick={event => {
+      if (event.target === event.currentTarget) dismiss()
     }}>
       <div className="trip-date-sheet">
-        <header className="gesture-sheet-handle" {...sheet}><h2>選擇日期</h2><button type="button" aria-label="關閉日期選擇" onClick={() => closeDialog(dialog.current)}><X size={21} /></button></header>
-        <div className="trip-date-options">{shown.days.map((day, dayIndex) => <button key={day.id} type="button" aria-pressed={index === dayIndex} onClick={() => select(dayIndex)}>
-          <span>{label(dayIndex)}</span><small>{day.title.replace(/^\d{1,2}\/\d{1,2}\s*[（(][^）)]*[）)]\s*/u, '') || `Day ${dayIndex + 1}`}</small>{index === dayIndex && <Check size={19} aria-hidden="true" />}
-        </button>)}</div>
+        <header><h2>選擇日期</h2><button type="button" aria-label="關閉日期選擇" onClick={dismiss}><X size={21} /></button></header>
+        {editable && shown.days.length > 1 && <p className="trip-date-order-hint">{ordering ? '儲存中…' : reorder ? '拖曳左側圖示以調整順序，或使用上下方向鍵。' : '請先儲存當前修改再排序。'}</p>}
+        <ol ref={list} className="trip-date-options" aria-label="旅程日期">{shown.days.map((day, dayIndex) => <li key={day.id} className="trip-date-row" data-motion-id={day.id} data-day-id={day.id} data-selected={index === dayIndex}>
+          {editable && shown.days.length > 1 && <button className="trip-date-grip" type="button" aria-label={`調整 Day ${dayIndex+1} 順序`} title="拖曳或使用方向鍵排序" disabled={!reorder}
+            onPointerDown={event => beginDrag(event,dayIndex)} onPointerMove={event => {if(drag.current?.pointerId===event.pointerId)drag.current.y=event.clientY}}
+            onPointerUp={event=>finishDrag(false,event)} onPointerCancel={event=>finishDrag(true,event)} onLostPointerCapture={event=>finishDrag(true,event)}
+            onKeyDown={event=>{if(event.key==='ArrowUp'||event.key==='ArrowDown'){event.preventDefault();moveDay(dayIndex,dayIndex+(event.key==='ArrowUp'?-1:1))}}}><GripVertical size={22} aria-hidden="true"/></button>}
+          <button className="trip-date-option" type="button" aria-pressed={index === dayIndex} onClick={() => select(dayIndex)}>
+            <span className="trip-date-option-copy"><span>Day {dayIndex + 1}{shown.startDate && ` · ${label(dayIndex)}`}</span><strong>{day.title.replace(/^\d{1,2}\/\d{1,2}\s*[（(][^）)]*[）)]\s*/u, '') || `Day ${dayIndex + 1}`}</strong></span>
+            <DayDateThumbnail day={day} places={shown.places} />
+            <span className="trip-date-selected">{index === dayIndex && <Check size={17} aria-hidden="true" />}</span>
+          </button>
+        </li>)}</ol>
+        {orderMessage && <div className="trip-date-order-status" role="status"><span>{orderMessage}</span>{undoOrder && <button type="button" onClick={undoOrder}>復原</button>}</div>}
       </div>
     </dialog>
   </div>

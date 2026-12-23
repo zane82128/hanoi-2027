@@ -1,4 +1,4 @@
-﻿/* Misty Forest: semantic palette and shared visual language. */
+/* Misty Forest: semantic palette and shared visual language. */
 :root {
   --theme-bg:#f2f3ed;
   --theme-surface:#f8f9f3;
@@ -295,3 +295,39 @@ body:has(.trip-workspace) {background:var(--theme-bg);}
 .dashboard-card[data-featured=true] .dashboard-trip-copy small {max-width:calc(100% - 94px);}
 .dashboard-card[data-featured=true][data-photo=false] .dashboard-photo > svg {color:#d6e4d8;}
 @media(max-width:359px) { .dashboard-card[data-featured=true] .dashboard-trip-copy small {max-width:100%;} }
+/* Date Picker and whole-day reordering. The list scrolls inside the modal. */
+.trip-workspace .date-order-dialog {inset:0;margin:auto;width:min(calc(100% - 24px),29rem);max-height:min(86dvh,calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));border-radius:22px;overflow:hidden;--dialog-offset:translateY(8px) scale(.97);--dialog-duration:var(--motion-modal);--dialog-ease:var(--ease-out);}
+.trip-workspace .date-order-dialog .trip-date-sheet {display:flex;flex-direction:column;max-height:min(86dvh,calc(100dvh - 26px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));padding:14px 12px 12px;min-height:0;}
+.trip-workspace .date-order-dialog .trip-date-sheet header {flex:none;position:relative;justify-content:center;margin:0 0 8px;padding-inline:44px;min-height:44px;}
+.trip-workspace .date-order-dialog .trip-date-sheet header h2 {font-size:1.35rem;text-align:center;}
+.trip-workspace .date-order-dialog .trip-date-sheet header button {position:absolute;right:0;top:0;height:44px;background:transparent;color:var(--theme-text);}
+.trip-date-order-hint {flex:none;margin:0 4px 8px;color:var(--theme-text-muted);font-size:.76rem;line-height:1.45;}
+.trip-workspace .date-order-dialog .trip-date-options {position:relative;display:block;list-style:none;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;min-height:0;margin:0;padding:3px;touch-action:pan-y;}
+.trip-date-row {position:relative;display:flex;align-items:center;min-height:72px;padding:0;border-bottom:1px solid var(--theme-border);background:var(--theme-surface);border-radius:0;}
+.trip-date-row:last-child {border-bottom:0;}
+.trip-date-row[data-selected=true] {background:var(--theme-surface-muted);border-radius:9px;}
+.trip-workspace .trip-date-options .trip-date-grip {display:grid;grid-template-columns:1fr;place-items:center;flex:none;width:44px;height:48px;padding:0;gap:0;border:0;background:transparent;color:var(--theme-secondary);cursor:grab;touch-action:none;user-select:none;}
+.trip-workspace .trip-date-options .trip-date-grip:disabled {opacity:.35;cursor:default;}
+.trip-workspace .trip-date-options .trip-date-option {display:grid;grid-template-columns:minmax(0,1fr) 62px 23px;align-items:center;gap:8px;flex:1;min-width:0;min-height:72px;padding:8px 6px 8px 4px;border:0;border-radius:9px;background:transparent;color:var(--theme-text);font-weight:400;text-align:left;}
+.trip-workspace .trip-date-options .trip-date-option[aria-pressed=true] {background:transparent;border:0;}
+.trip-date-row:not(:has(.trip-date-grip)) .trip-date-option {padding-left:12px;}
+.trip-date-option-copy {min-width:0;display:grid;gap:3px;}
+.trip-date-option-copy > span {font-size:.78rem;line-height:1.3;color:var(--theme-text-muted);overflow-wrap:anywhere;}
+.trip-date-option-copy strong {font:650 .98rem/1.3 var(--theme-serif);color:var(--theme-text);overflow-wrap:anywhere;}
+.trip-date-thumbnail {width:62px;height:47px;border-radius:7px;overflow:hidden;background:var(--theme-fog);color:var(--theme-secondary);display:grid;place-items:center;}
+.trip-date-thumbnail img {width:100%;height:100%;object-fit:cover;display:block;}
+.trip-date-selected {width:22px;height:22px;display:grid;place-items:center;}
+.trip-date-row[data-selected=true] .trip-date-selected {background:var(--theme-primary);color:#fff;border-radius:50%;}
+.trip-date-options[data-sorting=true] .trip-date-row {transition:translate var(--motion-standard) var(--ease-out);pointer-events:none;}
+.trip-date-options[data-sorting=true] .trip-date-row[data-date-dragging=true] {z-index:3;transition:none;background:var(--theme-raised);border-radius:11px;box-shadow:var(--theme-shadow-lg);border:1px solid var(--theme-border);pointer-events:auto;}
+.trip-date-row[data-date-dragging=true] .trip-date-grip {cursor:grabbing;}
+.trip-date-options[data-sorting=true] .trip-date-row:not([data-date-dragging=true]) {opacity:.85;}
+.trip-date-order-status {flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;padding:6px 10px;min-height:42px;background:var(--theme-text);color:white;border-radius:12px;font-size:.8rem;}
+.trip-date-order-status button {min-height:44px;padding:0 12px;color:white;background:transparent;border:0;text-decoration:underline;}
+body:has(.date-order-dialog[open]) .day-order-toast {display:none;}
+@media(max-width:359px) {.trip-workspace .trip-date-options .trip-date-option {grid-template-columns:minmax(0,1fr) 48px 21px;gap:5px;}.trip-date-thumbnail {width:48px;height:40px;}.trip-date-option-copy strong {font-size:.9rem;}}
+@media(prefers-reduced-motion:reduce) {.trip-workspace .date-order-dialog {--dialog-offset:none;}.trip-date-options[data-sorting=true] .trip-date-row {transition:none;}}
+
+.trip-date-row[data-date-drop-target]::after {content:"";position:absolute;left:4px;right:4px;border-top:2px dashed var(--theme-primary);pointer-events:none;}
+.trip-date-row[data-date-drop-target=before]::after {top:0;}
+.trip-date-row[data-date-drop-target=after]::after {bottom:0;}

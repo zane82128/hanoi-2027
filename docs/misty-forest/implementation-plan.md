@@ -259,3 +259,13 @@
 
 - UI Guide 使用現行 c7dac99 本機實際瀏覽器畫面，更新 16 個頁面及操作區、8 個分類與 9 頁 PDF。舊設計圖片和過時原型移除；歷史已追蹤檔案可由清理前版本 [878eeb6](https://github.com/zane82128/hanoi-2027/tree/878eeb6/docs) 查閱。
 - 現行導覽入口：[文件索引](../README.md)。
+
+## 12. Date Picker 整天拖曳排序（2026-12-23）
+
+- [x] 日期選擇改為置中對話框：Day、日期、標題、縮圖、選取標記，保留選日功能；唯讀者隱藏拖曳圖示。
+- [x] `TripDays.tsx`：六點抓取、指標捕獲、垂直排序、選擇與 Escape 取消、鍵盤上下移動、長列表邊緣捲動、拖曳插入線、背景捲動鎖定、圖片 fallback。沿用 `useListMotion` 與 motion tokens；reduced motion 保留直接操作。
+- [x] `Planner.tsx`：依 ID 完整重排行程日、optimistic order、原 transaction 自動儲存、失敗復原、版本檢查與 7 秒限時復原。已有草稿請先儲存；避免意外儲存其他修改。原當日設定移動功能保留。
+- [x] Playwright MCP 測試 320/390/768/1440px 無溢出，實際操作交換 1/2 和 1/3、復原、關閉，並擷取三個狀態。獨立 code review 修正拖曳焦點、舊 FLIP 動畫中斷、抓取圖示對齊及頂部剪裁。
+- [x] `tests/day-order.check.mjs` 驗證 mouse、touch、鍵盤、取消、復原、離線失敗復原、自動捲動、重載後排序及唯讀訪客。完整 Day 物件不變。既有 28 個 Playwright、route-loading、AI Worker、guide-flow、lint/build 通過。
+- [x] UI Guide 18 個介面、9 分類、10 頁 PDF，新增日期排序拖曳與完成畫面。
+- [ ] 正式部署及唯讀驗證。

@@ -158,6 +158,10 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
   const [selected, setSelected] = useState(trip.days[0].id)
   const [saving, setSaving] = useState(false)
   const [autoSave, setAutoSave] = useState(false)
+  const [pendingDayOrder, setPendingDayOrder] = useState<TripDay[] | null>(null)
+  const [dayOrderMessage, setDayOrderMessage] = useState('')
+  const [dayOrderUndo, setDayOrderUndo] = useState<{ids:string[]; revision:number} | null>(null)
+  const dayOrderRequest = useRef(false)
   const [notice, setNotice] = useState('')
   const [shareLink, setShareLink] = useState('')
   const [placeView, setPlaceView] = useState<string | null>(savedGuide ? savedGuide.places[0]?.id ?? '' : null)
@@ -172,11 +176,18 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
   const current = committed && committed.revision > trip.revision ? committed : trip
   const isEditing = canEdit
   const activeDraft = isEditing ? draft : null
-  const shown = activeDraft ?? current
+  const shown = activeDraft ?? (pendingDayOrder ? { ...current, days: pendingDayOrder } : current)
   const dayIndex = Math.max(0, shown.days.findIndex(day => day.id === selected))
   const day = shown.days[dayIndex]
   const conflict = !!activeDraft && activeDraft.revision < current.revision
   const dirty = !!activeDraft
+  const canReorderDays = isEditing && !dirty && !saving && shown.days.length > 1
+  const canUndoDayOrder = canReorderDays && dayOrderUndo?.revision === current.revision
+  useEffect(() => {
+    if (!dayOrderMessage || saving) return
+    const timer = window.setTimeout(() => { setDayOrderMessage(''); setDayOrderUndo(null) }, 7000)
+    return () => window.clearTimeout(timer)
+  }, [dayOrderMessage, saving])
   let resumeGuide = false
   let guideRetryAt = 0
   try {
@@ -362,6 +373,37 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
     change({ days })
     if(!editMode && !dirty)setAutoSave(true)
   }
+  async function saveDayOrder(ids: string[], undo = false) {
+    if (!canReorderDays || dayOrderRequest.current) return
+    const byId = new Map(current.days.map(entry => [entry.id, entry]))
+    if (ids.length !== byId.size || new Set(ids).size !== ids.length || ids.some(id => !byId.has(id))) return
+    if (ids.every((id, index) => id === current.days[index].id)) return
+    if (undo && !canUndoDayOrder) return
+    const previousIds = current.days.map(entry => entry.id)
+    const days = ids.map(id => byId.get(id)!)
+    dayOrderRequest.current = true
+    setDayOrderUndo(null)
+    setDayOrderMessage('\u6b63\u5728\u5132\u5b58\u65e5\u671f\u9806\u5e8f\u2026')
+    setPendingDayOrder(days)
+    setSaving(true)
+    try {
+      const saved = await updateTrip({ ...current, days })
+      setCommitted(saved)
+      if (!undo) setDayOrderUndo({ ids: previousIds, revision: saved.revision })
+      setDayOrderMessage(undo ? '\u5df2\u5fa9\u539f\u884c\u7a0b\u9806\u5e8f' : '\u5df2\u8abf\u6574\u884c\u7a0b\u9806\u5e8f')
+    } catch (error) {
+      setDayOrderMessage(error instanceof Error && error.message === 'TRIP_CHANGED'
+        ? '\u65c5\u7a0b\u5df2\u88ab\u66f4\u65b0\uff0c\u8acb\u91cd\u8a66\u6392\u5e8f\u3002'
+        : '\u5132\u5b58\u5931\u6557\uff0c\u5df2\u6062\u5fa9\u539f\u9806\u5e8f\u3002')
+    } finally {
+      setPendingDayOrder(null)
+      setSaving(false)
+      dayOrderRequest.current = false
+    }
+  }
+  function undoDayOrder() {
+    if (dayOrderUndo && canUndoDayOrder) void saveDayOrder(dayOrderUndo.ids, true)
+  }
   function removeDay() {
     if (shown.days.length <= 1 || !window.confirm(`刪除 Day ${dayIndex + 1} 和當天內容？`)) return
     const days = shown.days.filter(item => item.id !== day.id)
@@ -466,6 +508,7 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
         </TripToolbarMenu>
       </nav>
     </header>
+    {dayOrderMessage && <div className="gesture-toast day-order-toast" role="status"><span>{dayOrderMessage}</span>{canUndoDayOrder && <button type="button" onClick={undoDayOrder}>復原</button>}</div>}
     {notice && !dirty && <p role="status" className="trip-toolbar-notice">{notice}</p>}
     {shareLink && <label className="planner-field">分享連結<input readOnly value={shareLink} onFocus={event => event.target.select()} /></label>}
     {isEditing && <fieldset disabled={saving} className="planner-edit">
@@ -503,7 +546,7 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
       </div></dialog>
       <section className="panel planner-day"><DaySwipeStage editable trip={shown} index={dayIndex} choose={swipeDay}>
         <DayCover day={day} index={dayIndex} startDate={shown.startDate} places={shown.places} total={shown.days.length} />
-        <DayEditor direct={!editMode} key={day.id} days={shown.days} transfer={transferStop} navigation={<DayNavigation shown={shown} selected={day.id} choose={setSelected} />} day={day} change={changeDay} places={shown.places} addPlace={addPlace} openPlace={openPlaces} editPlace={editPlaceFromStop} dayActions={<div className="actions planner-day-actions">
+        <DayEditor direct={!editMode} key={day.id} days={shown.days} transfer={transferStop} navigation={<DayNavigation shown={shown} selected={day.id} choose={setSelected} reorder={canReorderDays ? ids => void saveDayOrder(ids) : undefined} editable orderMessage={dayOrderMessage} undoOrder={canUndoDayOrder ? undoDayOrder : undefined} ordering={!!pendingDayOrder} />} day={day} change={changeDay} places={shown.places} addPlace={addPlace} openPlace={openPlaces} editPlace={editPlaceFromStop} dayActions={<div className="actions planner-day-actions">
           <button className="map planner-secondary" type="button" disabled={shown.days.length >= 60} onClick={() => addDay(shown.days.length)}><Plus size={16} />新增一天</button>
           <button className="map planner-secondary" type="button" disabled={shown.days.length >= 60} onClick={() => addDay(dayIndex + 1)}>在這天後插入</button>
           <button className="icon-button" type="button" aria-label="將這天往前移" disabled={dayIndex === 0} onClick={() => moveDay(-1)}><ArrowUp size={17} /></button>
