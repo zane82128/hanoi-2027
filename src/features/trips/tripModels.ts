@@ -77,7 +77,7 @@ export function detachPlace(stop: TripStop, place: TripPlace): TripStop {
 export interface TripDay { id: string; title: string; lodging: string; notes: string; stops: TripStop[] }
 export interface Trip {
   id: string; owner: string; title: string; destination: string; startDate: string
-  sharing: Sharing; days: TripDay[]; places: TripPlace[]; revision: number
+  sharing: Sharing; sharingVersion?: 2; activeViewToken?: string | null; days: TripDay[]; places: TripPlace[]; revision: number
 }
 export type TripSeed = Pick<Trip, 'title' | 'destination' | 'startDate' | 'days'>
 

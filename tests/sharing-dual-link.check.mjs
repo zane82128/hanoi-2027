@@ -1,0 +1,62 @@
+import assert from 'node:assert/strict'
+import { randomBytes } from 'node:crypto'
+import { initializeApp, deleteApp } from 'firebase/app'
+import { connectAuthEmulator, getAuth, GoogleAuthProvider, signInWithCredential } from 'firebase/auth'
+import { connectFirestoreEmulator, doc, getFirestore, getDocFromServer, getDocs, collection, writeBatch, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore'
+
+const projectId = 'demo-hanoi'
+const apps = []
+async function account(name, signedIn = true) {
+  const app = initializeApp({ projectId, apiKey: 'demo-key' }, name)
+  apps.push(app)
+  const auth = getAuth(app)
+  connectAuthEmulator(auth, 'http://127.0.0.1:9099')
+  const db = getFirestore(app)
+  connectFirestoreEmulator(db, '127.0.0.1',8080)
+  if (signedIn) {
+    const sub = randomBytes(16).toString('hex')
+    await signInWithCredential(auth, GoogleAuthProvider.credential(JSON.stringify({sub, email: sub+'@example.com', email_verified:true, name})))
+  }
+  return { db, uid: auth.currentUser?.uid }
+}
+const owner = await account('Owner')
+const guest = await account('Guest', false)
+const outsider = await account('Outsider')
+const tripId = randomBytes(10).toString('hex')
+const editToken = randomBytes(32).toString('base64url')
+const viewToken = randomBytes(32).toString('base64url')
+const data = { owner: owner.uid, title: 'Sharing fixture', destination:'', startDate:'', days:[{id:'d',title:'',lodging:'',notes:'',stops:[]}], sharing:'private', sharingVersion:2,activeViewToken:null,revision:1,updatedAt:serverTimestamp() }
+const projection = {tripId,title:data.title,destination:'',startDate:'',days:data.days,places:[],sourceRevision:1}
+const ref = (actor, path, id) => doc(actor.db,path,id)
+const denied = promise => assert.rejects(promise, {code:'permission-denied'})
+try {
+  const batch=writeBatch(owner.db)
+  batch.set(ref(owner,'trips',tripId),data)
+  batch.set(ref(owner,'tripShareSettings',tripId),{viewLinkToken:null,editLinkToken:editToken,revision:1,updatedAt:serverTimestamp(),migrationNoticeSeenAt:null})
+  batch.set(ref(owner,'tripEditLinks',editToken),{tripId,ownerUid:owner.uid,createdAt:serverTimestamp()})
+  await batch.commit()
+  await denied(getDocFromServer(ref(guest,'trips',tripId)))
+  await denied(getDocFromServer(ref(outsider,'tripShareSettings',tripId)))
+  await denied(getDocFromServer(ref(guest,'tripEditLinks',editToken)))
+  assert.equal((await getDocFromServer(ref(outsider,'tripEditLinks',editToken))).data().tripId,tripId)
+  const enable=writeBatch(owner.db)
+  enable.update(ref(owner,'trips',tripId),{activeViewToken:viewToken})
+  enable.update(ref(owner,'tripShareSettings',tripId),{viewLinkToken:viewToken,revision:2,updatedAt:serverTimestamp()})
+  enable.set(ref(owner,'tripViewLinks',viewToken),projection)
+  await enable.commit()
+  assert.deepEqual((await getDocFromServer(ref(guest,'tripViewLinks',viewToken))).data(),projection)
+  await denied(getDocFromServer(ref(guest,'trips',tripId)))
+  await denied(getDocs(collection(guest.db,'tripViewLinks')))
+  await denied(getDocs(collection(outsider.db,'tripEditLinks')))
+  await denied(setDoc(ref(outsider,'tripViewLinks',viewToken),{...projection,title:'tampered'}))
+  await denied(updateDoc(ref(owner,'trips',tripId),{title:'unsynced',revision:2,updatedAt:serverTimestamp()}))
+  const close=writeBatch(owner.db)
+  close.update(ref(owner,'trips',tripId),{activeViewToken:null})
+  close.update(ref(owner,'tripShareSettings',tripId),{viewLinkToken:null,revision:3,updatedAt:serverTimestamp()})
+  close.delete(ref(owner,'tripViewLinks',viewToken))
+  await close.commit()
+  await denied(getDocFromServer(ref(guest,'tripViewLinks',viewToken)))
+  console.log('PASS v2 owner settings, anonymous projection, private root, token lists, tampering, atomic projection and revoke')
+} finally {
+  await Promise.all(apps.map(deleteApp))
+}

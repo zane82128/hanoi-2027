@@ -1,3 +1,4 @@
+import { newShareToken, viewProjection } from './tripSharingModels'
 import { connection } from '../../services/sharedItinerary'
 import { activitySummary } from './tripCompanions'
 import { emptyDay, parseTrip, type Trip, type TripSeed } from './tripModels'
@@ -64,11 +65,17 @@ export async function createTrip(owner: string, title: string, seed?: TripSeed) 
   const client = await connection
   if (!client) throw new Error('UNAVAILABLE')
   const { firestore, db } = client
-  const ref = await firestore.addDoc(firestore.collection(db, 'trips'), {
+  const ref = firestore.doc(firestore.collection(db, 'trips'))
+  const token = newShareToken()
+  const batch = firestore.writeBatch(db)
+  batch.set(ref, {
     owner, title: title.trim(), destination: seed?.destination.trim() ?? '',
-    startDate: seed?.startDate ?? '', sharing: 'private',
+    startDate: seed?.startDate ?? '', sharing: 'private', sharingVersion: 2, activeViewToken: null,
     days: seed?.days ?? [emptyDay()], revision: 1, updatedAt: firestore.serverTimestamp(),
   })
+  batch.set(firestore.doc(db, 'tripShareSettings', ref.id), { viewLinkToken: null, editLinkToken: token, revision: 1, updatedAt: firestore.serverTimestamp(), migrationNoticeSeenAt: firestore.serverTimestamp() })
+  batch.set(firestore.doc(db, 'tripEditLinks', token), { tripId: ref.id, ownerUid: owner, createdAt: firestore.serverTimestamp() })
+  await batch.commit()
   return ref.id
 }
 
@@ -80,10 +87,14 @@ export async function updateTrip(trip: Trip): Promise<Trip> {
   return firestore.runTransaction(db, async transaction => {
     const before = await transaction.get(ref)
     if (before.data()?.revision !== trip.revision) throw new Error('TRIP_CHANGED')
-    const next = { ...trip, title: trip.title.trim(), destination: trip.destination.trim(), revision: trip.revision + 1 }
+    const current = before.data()!
+    const next = { ...trip, ...(current.sharingVersion === 2 ? { sharing: 'private' as const, sharingVersion: 2 as const, activeViewToken: current.activeViewToken } : {}), title: trip.title.trim(), destination: trip.destination.trim(), revision: trip.revision + 1 }
     const { title, destination, startDate, sharing, days, places, revision } = next
     const fields = { title, destination, startDate, sharing, days, revision, updatedAt: firestore.serverTimestamp() }
     transaction.update(ref, places.length || before.data()?.places ? { ...fields, places } : fields)
+    if (current.sharingVersion === 2 && current.activeViewToken) {
+      transaction.set(firestore.doc(db, 'tripViewLinks', current.activeViewToken), viewProjection(next, trip.id))
+    }
     const actor = auth.currentUser
     if (!actor) throw new Error('SIGN_IN')
     transaction.set(firestore.doc(db, 'tripActivities', trip.id, 'entries', String(revision)), {
@@ -103,6 +114,14 @@ export async function deleteTrip(trip: Trip) {
     const current = await transaction.get(ref)
     if (!current.exists()) return
     if (current.data().revision !== trip.revision) throw new Error('TRIP_CHANGED')
+    if (current.data().sharingVersion === 2) {
+      const settingsRef = firestore.doc(db, 'tripShareSettings', trip.id)
+      const settings = (await transaction.get(settingsRef)).data()
+      if (!settings) throw new Error('INVALID_TRIP')
+      if (settings.viewLinkToken) transaction.delete(firestore.doc(db, 'tripViewLinks', settings.viewLinkToken))
+      transaction.delete(firestore.doc(db, 'tripEditLinks', settings.editLinkToken))
+      transaction.delete(settingsRef)
+    }
     transaction.set(firestore.doc(db, 'deletedTrips', trip.id), {
       owner: current.data().owner, deletedAt: firestore.serverTimestamp(),
     })
