@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright'
+const base='http://127.0.0.1:4187/'
+const browser=await chromium.launch()
+try {
+  for(const width of [320,390,768,1440]){
+    const page=await browser.newPage({viewport:{width,height:844}})
+    await page.goto(base)
+    const id=await page.evaluate(async base=>{
+      const {connection}=await import(base+'src/services/sharedItinerary.ts')
+      const {auth,authModule}=await connection
+      if(!auth.emulatorConfig||auth.app.options.projectId!=='demo-hanoi')throw Error('demo only')
+      const sub=crypto.randomUUID()
+      await authModule.signInWithCredential(auth,authModule.GoogleAuthProvider.credential(JSON.stringify({sub,email:sub+'@example.com',email_verified:true,name:'Owner'})))
+      const {createTrip}=await import(base+'src/features/trips/trips.ts')
+      return createTrip(auth.currentUser.uid,'Responsive sharing fixture')
+    },base)
+    await page.goto(base+'#trip/'+id+'/settings')
+    const panel=page.getByRole('dialog',{name:'旅程設定'})
+    await panel.getByRole('heading',{name:'分享與權限'}).waitFor()
+    const enabled=panel.getByLabel('開啟查看連結')
+    await enabled.click()
+    const view=panel.getByLabel('查看連結',{exact:true})
+    await page.waitForFunction(()=>document.querySelector('input[aria-label="查看連結"]')?.value.includes('&view='))
+    const original=await view.inputValue()
+    const editor=panel.getByLabel('編輯連結',{exact:true})
+    const oldEdit=await editor.inputValue()
+    page.once('dialog',dialog=>dialog.accept())
+    await panel.getByRole('button',{name:'重設連結'}).click()
+    await page.waitForFunction(old=>document.querySelector('input[aria-label="編輯連結"]')?.value!==old,oldEdit)
+    await enabled.click()
+    await page.waitForFunction(()=>document.querySelector('input[aria-label="查看連結"]')?.value==='')
+    await enabled.click()
+    await page.waitForFunction(old=>{const value=document.querySelector('input[aria-label="查看連結"]')?.value;return value&&value!==old},original)
+    const size=await panel.evaluate(e=>({width:e.clientWidth,scroll:e.scrollWidth}))
+    assert.ok(size.scroll<=size.width+1,JSON.stringify({width,size}))
+    console.log('PASS sharing settings width '+width)
+    await page.close()
+  }
+}finally{await browser.close()}
+

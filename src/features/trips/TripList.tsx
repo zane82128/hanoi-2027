@@ -130,9 +130,9 @@ function TripCard({ trip, featured, now, onOpen, onDelete, onUnfavorite, deletin
     </a>
     {photo?.credit && <a className="dashboard-credit" href={photo.credit} aria-label={`${photo.subject}照片來源`} title="照片來源" target="_blank" rel="noreferrer"><span>ⓘ</span></a>}
     {(trip.sharing !== 'private' || onDelete || onUnfavorite) && <TripToolbarMenu label={`${trip.title} 更多操作`} icon={<Ellipsis size={24} />}>
-      {trip.sharing !== 'private' && <button type="button" onClick={async()=>{const link=tripShareLink(trip.id);try{await navigator.clipboard.writeText(link);setCopied(true)}catch{setShare(link)}}}><Share2 size={18}/>{copied?'已複製':'複製分享連結'}</button>}
+      {!trip.sharingVersion && trip.sharing !== 'private' && <button type="button" onClick={async()=>{const link=tripShareLink(trip.id);try{await navigator.clipboard.writeText(link);setCopied(true)}catch{setShare(link)}}}><Share2 size={18}/>{copied?'已複製':'複製分享連結'}</button>}
       {share && <label>分享連結<input readOnly value={share} onFocus={event=>event.target.select()}/></label>}
-      {onDelete && <a href={`${tripLink(trip.id)}/settings`}><Settings2 size={18}/>旅程設定</a>}
+      {onDelete && <a href={`${tripLink(trip.id)}/settings`}><Settings2 size={18}/>旅程設定與分享</a>}
       {(onDelete || onUnfavorite) && <button type="button" disabled={deleteDisabled} onClick={event => {const menu=event.currentTarget.closest('details'); if(menu)menu.open=false;if(onDelete)onDelete();else onUnfavorite?.()}}><Trash2 size={18} />{onDelete?(deleting?'刪除中':'刪除旅程'):'取消收藏'}</button>}</TripToolbarMenu>}
   </article>
 }

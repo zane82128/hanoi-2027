@@ -1,10 +1,11 @@
+import TripSharingSettings from './TripSharingSettings'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowLeft, ArrowUp, CalendarDays, Compass, BriefcaseBusiness, Check, Ellipsis, UserCircle, FileText, Lock, LogIn, LogOut, Plus, ReceiptText, Save, Settings2, Share2, Sparkles, Trash2, X } from 'lucide-react'
 import { sharedEnabled, signInEditor, signOutEditor, subscribeEditor, type Editor } from '../../services/sharedItinerary'
 import {
   detachPlace, emptyDay, emptyPlace, emptyStop, hanoiTripId, httpsLink, mapsLink, maxTripPlaces,
   placeLocation, sharingLabels, tripLink, tripShareLink, updateTrip, watchTrip,
-  type Sharing, type Trip, type TripDay, type TripPlace, type TripStop,
+  type Trip, type TripDay, type TripPlace, type TripStop,
 } from './trips'
 import { closeDialog, revealElement, transitionView } from '../../shared/motion'
 import { downloadTrip } from './tripExport'
@@ -510,10 +511,10 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
         <button type="button" className="map planner-secondary" aria-label="旅程背景資料" aria-pressed={!splitVisible && placeView !== null} onClick={() => switchTab(true)}><FileText size={19} aria-hidden="true" />資料</button>
         {accountControl.account?.allowed && (isOwner || member) && <button type="button" className="map planner-secondary split-nav-item" aria-label="分帳" aria-pressed={splitVisible} onClick={openSplit}><ReceiptText size={19} aria-hidden="true"/>分帳</button>}
         <TripToolbarMenu variant="more" label="更多旅程操作" icon={<><Ellipsis size={23} aria-hidden="true" /><span>更多</span></>}>
-            {current.sharing !== 'private' && <button type="button" onClick={event => runExport(event.currentTarget, () => void copyLink())}><Share2 size={22} />分享</button>}
+            {isOwner ? <button type="button" onClick={event=>runExport(event.currentTarget,()=>showEditorTool('settings',true))}><Share2 size={22}/>分享與權限</button> : !current.sharingVersion && current.sharing !== 'private' && <button type="button" onClick={event => runExport(event.currentTarget, () => void copyLink())}><Share2 size={22} />分享</button>}
             <TripExportChoices onText={button => runExport(button, () => downloadTrip(shown))} onPrint={button => runExport(button, () => window.print())}/>
             {shown.destination && <p className="trip-menu-meta">{shown.destination}</p>}
-            <p className="trip-menu-meta">{current.sharing === 'private' ? <Lock size={15} /> : <Share2 size={15} />}{sharingLabels[current.sharing]}</p>
+            <p className="trip-menu-meta">{current.sharing === 'private' ? <Lock size={15} /> : <Share2 size={15} />}{current.sharingVersion===2?'具名成員與查看連結':sharingLabels[current.sharing]}</p>
             {isEditing && aiImportEnabled && <button type="button" onClick={event=>runExport(event.currentTarget,()=>showEditorTool('ai'))}><Sparkles size={17}/>AI 安排地點</button>}
             {isOwner && (isEditing
               ? <button type="button" onClick={event => runExport(event.currentTarget, () => {
@@ -560,9 +561,8 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
         <label>旅程名稱<input maxLength={100} value={shown.title} onChange={event => change({ title: event.target.value })} /></label>
         <label>目的地<input maxLength={100} value={shown.destination} onChange={event => change({ destination: event.target.value })} /></label>
         <label>出發日期<input type="date" value={shown.startDate} onChange={event => change({ startDate: event.target.value })} /></label>
-        <label>分享權限<select id="trip-sharing" value={shown.sharing} onChange={event => change({ sharing: event.target.value as Sharing })}>{Object.entries(sharingLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-        {shown.sharing !== current.sharing && <p className="wide">儲存後會套用新的分享權限。</p>}
-      </div></section></div>}
+
+      </div>{accountControl.account && <TripSharingSettings trip={current} account={accountControl.account}/>}</section></div>}
       </div></dialog>
       <section className="panel planner-day"><DaySwipeStage editable trip={shown} index={dayIndex} choose={swipeDay}>
         <DayCover day={day} index={dayIndex} startDate={shown.startDate} places={shown.places} total={shown.days.length} />

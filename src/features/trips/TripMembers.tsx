@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, Clock3, Copy, Plus, UserCircle, Users, X } from 'lucide-react'
+import { Check, Clock3, UserCircle, Users, X } from 'lucide-react'
 import { closeDialog } from '../../shared/motion'
 import { signInEditor, subscribeEditor, type Editor } from '../../services/sharedItinerary'
-import { acceptInvite, changeMember, createInvite, heartbeat, readInvite, watchActivities, watchCompanions, watchPresence, type MemberRole, type TripActivity, type TripInvite, type TripMember, type TripPresence } from './tripCompanions'
+import { acceptInvite, changeMember, heartbeat, readInvite, watchActivities, watchCompanions, watchPresence, type MemberRole, type TripActivity, type TripInvite, type TripMember, type TripPresence } from './tripCompanions'
+import { connection } from '../../services/sharedItinerary'
 import { tripLink, type Trip } from './tripModels'
 import './tripCompanions.css'
 
@@ -21,12 +22,6 @@ export function TripCompanions({trip, account, owner, member}: {trip: Trip; acco
   const [opened, setOpened] = useState(false)
   const [activities, setActivities] = useState<TripActivity[]>([])
   const [history, setHistory] = useState(false)
-  const [invite, setInvite] = useState(false)
-  const [role, setRole] = useState<MemberRole>('edit')
-  const [email, setEmail] = useState('')
-  const [link, setLink] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   useEffect(() => watchCompanions(trip.id, setMembers, () => setError('無法讀取旅伴名單。')), [trip.id])
   useEffect(() => watchPresence(trip.id, setPresence), [trip.id])
@@ -43,28 +38,50 @@ export function TripCompanions({trip, account, owner, member}: {trip: Trip; acco
   const people = [{uid: trip.owner, name: ownerName, photo: owner ? account.photoURL || '' : ownerPresence?.photo || ''}, ...members]
   const events = activities.map(item=>({key:item.id,name:item.name,summary:item.summary,at:item.at?.toMillis()??0}))
   function online(uid: string) { return presence.some(entry=>entry.uid===uid && !!entry.at && now-entry.at.toMillis()<90000) }
-  function open() {setOpened(true);setError('');setNotice('');dialog.current?.showModal()}
-  async function action(run: ()=>Promise<void>) {
-    if (busy) return
-    setBusy(true);setError('');setNotice('')
-    try {await run()} catch {setError('操作未完成，請確認網路及權限後再試。')} finally {setBusy(false)}
-  }
+  function open() {setOpened(true);setError('');dialog.current?.showModal()}
   return <>
     <button className="companion-trigger trip-tool-icon" type="button" aria-label="旅伴管理" title="旅伴管理" onClick={open}>{people.length > 1 ? <span className="companion-stack">{people.slice(0,3).map(person=><Avatar key={person.uid} name={person.name} photo={person.photo} online={online(person.uid)}/>)}{people.length>3 && <small>+{people.length-3}</small>}</span>:<Users size={22}/>}</button>
-    <dialog className="trip-edit-dialog motion-dialog floating-editor companion-dialog" ref={dialog} aria-label="旅伴管理" onCancel={event=>{event.preventDefault();closeDialog(dialog.current)}} onClick={event=>{if(event.target===event.currentTarget)closeDialog(dialog.current)}} onClose={()=>{setOpened(false);setHistory(false);setInvite(false);setLink('')}}>
+    <dialog className="trip-edit-dialog motion-dialog floating-editor companion-dialog" ref={dialog} aria-label="旅伴管理" onCancel={event=>{event.preventDefault();closeDialog(dialog.current)}} onClick={event=>{if(event.target===event.currentTarget)closeDialog(dialog.current)}} onClose={()=>{setOpened(false);setHistory(false)}}>
       <div className="companion-content">
         <header><h2>旅伴管理</h2><button type="button" className="icon-button" aria-label="關閉旅伴管理" onClick={()=>closeDialog(dialog.current)}><X size={22}/></button></header>
         <div className="companion-tabs"><button type="button" aria-pressed={!history} onClick={()=>setHistory(false)}><Users size={17}/>成員 {people.length}</button><button type="button" aria-pressed={history} onClick={()=>setHistory(true)}><Clock3 size={17}/>活動紀錄</button></div>
         {history ? <div className="companion-history">{events.length ? events.map(item=><div key={item.key}><strong>{item.name}</strong><span>{item.summary}</span><small>{item.at ? new Date(item.at).toLocaleString('zh-TW') : '剛剛'}</small></div>) : <p>尚無活動紀錄</p>}</div> : <>
-          <ul className="companion-roster"><li><Avatar name={ownerName} photo={people[0].photo} online={online(trip.owner)}/><span><strong>{ownerName}</strong><small>{online(trip.owner)?'在線':'離線'}</small></span><small>建立者</small></li>{members.map(person=><li key={person.uid}><Avatar name={person.name} photo={person.photo} online={online(person.uid)}/><span><strong>{person.name}{person.uid===account.uid?'（你）':''}</strong><small>{online(person.uid)?'在線':'離線'}</small></span>{owner?<><select aria-label={`${person.name} 權限`} value={person.role} disabled={busy} onChange={event=>void action(()=>changeMember(person,event.target.value as MemberRole))}><option value="view">可查看</option><option value="edit">可編輯</option></select><button className="icon-button companion-remove" aria-label={`移除 ${person.name}`} disabled={busy} onClick={()=>{if(window.confirm(`移除 ${person.name} 的成員權限？`))void action(()=>changeMember(person,null))}}><X size={19}/></button></>:<small>{roleLabels[person.role]}</small>}</li>)}</ul>
-          {owner && <><button className="button companion-invite" type="button" onClick={()=>setInvite(!invite)}><Plus size={19}/>邀請旅伴</button>{invite && <form className="companion-invite-form" onSubmit={event=>{event.preventDefault();void action(async()=>{setLink(await createInvite(trip,role,email));setNotice('邀請連結已建立，7 天內可使用一次。')})}}><label>權限<select value={role} onChange={event=>setRole(event.target.value as MemberRole)}><option value="edit">可編輯</option><option value="view">可查看</option></select></label><label>限定 Google 帳號（選填）<input type="email" value={email} onChange={event=>setEmail(event.target.value)} placeholder="name@gmail.com" maxLength={254}/></label><button type="submit" className="button" disabled={busy}>產生邀請連結</button>{link && <label>邀請連結<div className="companion-link"><input value={link} readOnly onFocus={event=>event.target.select()}/><button type="button" className="icon-button" aria-label="複製邀請連結" onClick={()=>void action(async()=>{await navigator.clipboard.writeText(link);setNotice('已複製邀請連結')})}><Copy size={20}/></button></div></label>}</form>}</>}
+          <TripMemberRoster trip={trip} account={account} owner={owner} members={members} presence={presence} now={now}/>
+          {owner && <a className="button" href={tripLink(trip.id)+'/settings'} onClick={()=>closeDialog(dialog.current)}>分享與權限</a>}
           {!owner && member && <p className="companion-caption">你的權限：{roleLabels[member.role]}</p>}
-          {owner && trip.sharing !== 'private' && <p className="companion-caption">目前另有公開連結權限。若要僅限指定旅伴存取，請將旅程分享權限設為私人。</p>}
         </>}
-        {notice && <p role="status">{notice}</p>}{error && <p role="alert">{error}</p>}
+        {error && <p role="alert">{error}</p>}
       </div>
     </dialog>
   </>
+}
+
+
+export function TripMemberRoster({trip,account,owner,members:provided,presence=[],now=Date.now()}:{trip:Trip;account:Editor;owner:boolean;members?:TripMember[];presence?:TripPresence[];now?:number}) {
+  const [members,setMembers]=useState<TripMember[]>([])
+  const [contacts,setContacts]=useState<Record<string,string>>({})
+  const [error,setError]=useState('')
+  const [busy,setBusy]=useState(false)
+  useEffect(()=>provided?undefined:watchCompanions(trip.id,setMembers,()=>setError('無法讀取成員。')),[trip.id,provided])
+  useEffect(()=>{
+    if(!owner)return
+    let active=true,stop:(()=>void)|undefined
+    void connection?.then(({firestore,db})=>{
+      if(active)stop=firestore.onSnapshot(firestore.collection(db,'tripMemberContacts',trip.id,'members'),snapshot=>setContacts(Object.fromEntries(snapshot.docs.map(document=>[document.id,document.data().email as string]))),()=>setError('無法讀取成員聯絡資料。'))
+    })
+    return()=>{active=false;stop?.()}
+  },[trip.id,owner])
+  const online=(uid:string)=>presence.some(entry=>entry.uid===uid && !!entry.at && now-entry.at.toMillis()<90000)
+  const ownerPresence=presence.find(entry=>entry.uid===trip.owner)
+  const ownerName=owner?account.displayName||account.email:ownerPresence?.name||'旅程建立者'
+  async function action(person:TripMember,role:MemberRole|null){
+    if(busy)return
+    setBusy(true);setError('')
+    try{await changeMember(person,role)}catch{setError('操作未完成，請再試。')}finally{setBusy(false)}
+  }
+  return <><ul className="companion-roster"><li><Avatar name={ownerName} photo={owner?account.photoURL||'':ownerPresence?.photo} online={online(trip.owner)}/><span><strong>{ownerName}</strong>{owner&&<small>{account.email}</small>}</span><small>擁有者</small></li>
+    {(provided??members).map(person=><li id={`member-${person.uid}`} tabIndex={-1} key={person.uid}><Avatar name={person.name} photo={person.photo} online={online(person.uid)}/><span><strong>{person.name}{person.uid===account.uid?'（你）':''}</strong>{owner&&<small>{contacts[person.uid]||'未提供'}</small>}<small>{online(person.uid)?'在線':'離線'}</small></span>{owner?<><select aria-label={`${person.name} 權限`} value={person.role} disabled={busy} onChange={event=>{if(event.target.value==='remove'){if(window.confirm(`移除 ${person.name} 的存取權？`))void action(person,null);else event.target.value=person.role}else void action(person,event.target.value as MemberRole)}}><option value="view">只能查看</option><option value="edit">可編輯</option><option value="remove">移除存取權</option></select></>:<small>{roleLabels[person.role]}</small>}</li>)}
+    </ul>{error&&<p role="alert">{error}</p>}</>
 }
 
 export function InvitePage({id}: {id: string}) {
