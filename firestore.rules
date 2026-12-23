@@ -115,6 +115,137 @@ service cloud.firestore {
         && request.resource.data.photo is string && request.resource.data.photo.size() <= 2048;
       allow delete: if googleUser() && uid == request.auth.uid;
     }
+    function splitPath(tripId) { return /databases/$(database)/documents/tripSplit/$(tripId); }
+    function splitWriter(tripId) { return ownerOf(tripId) || editorOf(tripId); }
+    function splitExpensePath(tripId, id) { return /databases/$(database)/documents/tripSplit/$(tripId)/expenses/$(id); }
+    function splitPaymentPath(tripId, id) { return /databases/$(database)/documents/tripSplit/$(tripId)/payments/$(id); }
+    function splitReceiptPath(tripId, id) { return /databases/$(database)/documents/tripSplit/$(tripId)/receipts/$(id); }
+    function positiveMoney(n) { return n is int && n > 0 && n <= 1000000000; }
+    function optionalId(id) { return id == null || (id is string && id.size() <= 160); }
+    function validCurrency(code) { return code is string && code.matches('^[A-Z]{3}$'); }
+    function validSplitRate(rate) {
+      return rate is map && rate.keys().hasOnly(['numerator','denominator','source','quotedAt'])
+        && rate.numerator is int && rate.numerator > 0 && rate.numerator <= 100000000
+        && rate.denominator is int && rate.denominator > 0 && rate.denominator <= 100000000
+        && rate.source is string && rate.source.size() <= 80 && rate.quotedAt is int && rate.quotedAt >= 0;
+    }
+    function validSplitSettings(d) {
+      return d.keys().hasOnly(['schemaVersion','revision','currency','timeZone','rate','participants','lastMutation','updatedAt'])
+        && d.schemaVersion == 1 && d.revision is int && d.updatedAt == request.time
+        && validCurrency(d.currency) && d.timeZone is string && d.timeZone.size() > 0 && d.timeZone.size() <= 80
+        && (d.rate == null || validSplitRate(d.rate)) && d.participants is map && d.participants.size() <= 64
+        && d.lastMutation.keys().hasOnly(['kind','id','actor']) && d.lastMutation.actor == request.auth.uid;
+    }
+    function validParticipant(tripId, id, p) {
+      return p.keys().hasOnly(['kind','name','photo','archived']) && p.name is string && p.name.size() > 0 && p.name.size() <= 254
+        && p.photo is string && p.photo.size() <= 2048 && p.archived is bool
+        && ((p.kind == 'virtual' && id.matches('^virtual_[a-zA-Z0-9-]{20,64}$'))
+          || (p.kind == 'account' && (get(tripPath(tripId)).data.owner == id || exists(memberPath(tripId,id)))));
+    }
+    function ledgerMutation(tripId,id,kind) {
+      let d = getAfter(splitPath(tripId)).data;
+      return d.revision == get(splitPath(tripId)).data.revision + 1 && d.updatedAt == request.time
+        && d.lastMutation.id == id && d.lastMutation.kind == kind && d.lastMutation.actor == request.auth.uid;
+    }
+    // Firestore Rules cannot iterate lists. Fixed arity branches keep all 16 supported sizes below the expression limit.
+    function shares1(v,total) { return v[0] is int && v[0] >= 0 && v[0] == total; }
+    function shares2(v,total) { return v[0] is int && v[0] >= 0 && v[1] is int && v[1] >= 0 && v[0] + v[1] == total; }
+    function shares3(v,total) { return v[0] is int && v[0] >= 0 && v[1] is int && v[1] >= 0 && v[2] is int && v[2] >= 0 && v[0] + v[1] + v[2] == total; }
+    function shares4(v,total) { return v[0] is int && v[0] >= 0 && v[1] is int && v[1] >= 0 && v[2] is int && v[2] >= 0 && v[3] is int && v[3] >= 0 && v[0] + v[1] + v[2] + v[3] == total; }
+    function shares5(v,total) { return v[0] is int && v[0] >= 0 && v[1] is int && v[1] >= 0 && v[2] is int && v[2] >= 0 && v[3] is int && v[3] >= 0 && v[4] is int && v[4] >= 0 && v[0] + v[1] + v[2] + v[3] + v[4] == total; }
+    function shares6(v,total) { return v[0] is int && v[0] >= 0 && v[1] is int && v[1] >= 0 && v[2] is int && v[2] >= 0 && v[3] is int && v[3] >= 0 && v[4] is int && v[4] >= 0 && v[5] is int && v[5] >= 0 && v[0] + v[1] + v[2] + v[3] + v[4] + v[5] == total; }
+    function shares7(v,total) { return v[0] is int && v[0] >= 0 && v[1] is int && v[1] >= 0 && v[2] is int && v[2] >= 0 && v[3] is int && v[3] >= 0 && v[4] is int && v[4] >= 0 && v[5] is int && v[5] >= 0 && v[6] is int && v[6] >= 0 && v[0] + v[1] + v[2] + v[3] + v[4] + v[5] + v[6] == total; }
+    function shares8(v,total) { return v[0] is int && v[0] >= 0 && v[1] is int && v[1] >= 0 && v[2] is int && v[2] >= 0 && v[3] is int && v[3] >= 0 && v[4] is int && v[4] >= 0 && v[5] is int && v[5] >= 0 && v[6] is int && v[6] >= 0 && v[7] is int && v[7] >= 0 && v[0] + v[1] + v[2] + v[3] + v[4] + v[5] + v[6] + v[7] == total; }
+    function shares9(v,total) { return v[0] is int && v[0] >= 0 && v[1] is int && v[1] >= 0 && v[2] is int && v[2] >= 0 && v[3] is int && v[3] >= 0 && v[4] is int && v[4] >= 0 && v[5] is int && v[5] >= 0 && v[6] is int && v[6] >= 0 && v[7] is int && v[7] >= 0 && v[8] is int && v[8] >= 0 && v[0] + v[1] + v[2] + v[3] + v[4] + v[5] + v[6] + v[7] + v[8] == total; }
+    function shares10(v,total) { return v[0] is int && v[0] >= 0 && v[1] is int && v[1] >= 0 && v[2] is int && v[2] >= 0 && v[3] is int && v[3] >= 0 && v[4] is int && v[4] >= 0 && v[5] is int && v[5] >= 0 && v[6] is int && v[6] >= 0 && v[7] is int && v[7] >= 0 && v[8] is int && v[8] >= 0 && v[9] is int && v[9] >= 0 && v[0] + v[1] + v[2] + v[3] + v[4] + v[5] + v[6] + v[7] + v[8] + v[9] == total; }
+    function shares11(v,total) { return v[0] is int && v[0] >= 0 && v[1] is int && v[1] >= 0 && v[2] is int && v[2] >= 0 && v[3] is int && v[3] >= 0 && v[4] is int && v[4] >= 0 && v[5] is int && v[5] >= 0 && v[6] is int && v[6] >= 0 && v[7] is int && v[7] >= 0 && v[8] is int && v[8] >= 0 && v[9] is int && v[9] >= 0 && v[10] is int && v[10] >= 0 && v[0] + v[1] + v[2] + v[3] + v[4] + v[5] + v[6] + v[7] + v[8] + v[9] + v[10] == total; }
+    function shares12(v,total) { return v[0] is int && v[0] >= 0 && v[1] is int && v[1] >= 0 && v[2] is int && v[2] >= 0 && v[3] is int && v[3] >= 0 && v[4] is int && v[4] >= 0 && v[5] is int && v[5] >= 0 && v[6] is int && v[6] >= 0 && v[7] is int && v[7] >= 0 && v[8] is int && v[8] >= 0 && v[9] is int && v[9] >= 0 && v[10] is int && v[10] >= 0 && v[11] is int && v[11] >= 0 && v[0] + v[1] + v[2] + v[3] + v[4] + v[5] + v[6] + v[7] + v[8] + v[9] + v[10] + v[11] == total; }
+    function shares13(v,total) { return v[0] is int && v[0] >= 0 && v[1] is int && v[1] >= 0 && v[2] is int && v[2] >= 0 && v[3] is int && v[3] >= 0 && v[4] is int && v[4] >= 0 && v[5] is int && v[5] >= 0 && v[6] is int && v[6] >= 0 && v[7] is int && v[7] >= 0 && v[8] is int && v[8] >= 0 && v[9] is int && v[9] >= 0 && v[10] is int && v[10] >= 0 && v[11] is int && v[11] >= 0 && v[12] is int && v[12] >= 0 && v[0] + v[1] + v[2] + v[3] + v[4] + v[5] + v[6] + v[7] + v[8] + v[9] + v[10] + v[11] + v[12] == total; }
+    function shares14(v,total) { return v[0] is int && v[0] >= 0 && v[1] is int && v[1] >= 0 && v[2] is int && v[2] >= 0 && v[3] is int && v[3] >= 0 && v[4] is int && v[4] >= 0 && v[5] is int && v[5] >= 0 && v[6] is int && v[6] >= 0 && v[7] is int && v[7] >= 0 && v[8] is int && v[8] >= 0 && v[9] is int && v[9] >= 0 && v[10] is int && v[10] >= 0 && v[11] is int && v[11] >= 0 && v[12] is int && v[12] >= 0 && v[13] is int && v[13] >= 0 && v[0] + v[1] + v[2] + v[3] + v[4] + v[5] + v[6] + v[7] + v[8] + v[9] + v[10] + v[11] + v[12] + v[13] == total; }
+    function shares15(v,total) { return v[0] is int && v[0] >= 0 && v[1] is int && v[1] >= 0 && v[2] is int && v[2] >= 0 && v[3] is int && v[3] >= 0 && v[4] is int && v[4] >= 0 && v[5] is int && v[5] >= 0 && v[6] is int && v[6] >= 0 && v[7] is int && v[7] >= 0 && v[8] is int && v[8] >= 0 && v[9] is int && v[9] >= 0 && v[10] is int && v[10] >= 0 && v[11] is int && v[11] >= 0 && v[12] is int && v[12] >= 0 && v[13] is int && v[13] >= 0 && v[14] is int && v[14] >= 0 && v[0] + v[1] + v[2] + v[3] + v[4] + v[5] + v[6] + v[7] + v[8] + v[9] + v[10] + v[11] + v[12] + v[13] + v[14] == total; }
+    function shares16(v,total) { return v[0] is int && v[0] >= 0 && v[1] is int && v[1] >= 0 && v[2] is int && v[2] >= 0 && v[3] is int && v[3] >= 0 && v[4] is int && v[4] >= 0 && v[5] is int && v[5] >= 0 && v[6] is int && v[6] >= 0 && v[7] is int && v[7] >= 0 && v[8] is int && v[8] >= 0 && v[9] is int && v[9] >= 0 && v[10] is int && v[10] >= 0 && v[11] is int && v[11] >= 0 && v[12] is int && v[12] >= 0 && v[13] is int && v[13] >= 0 && v[14] is int && v[14] >= 0 && v[15] is int && v[15] >= 0 && v[0] + v[1] + v[2] + v[3] + v[4] + v[5] + v[6] + v[7] + v[8] + v[9] + v[10] + v[11] + v[12] + v[13] + v[14] + v[15] == total; }
+    function exactShares(v,n,total) { return (n <= 8 ? (n <= 4 ? (n <= 2 ? (n <= 1 ? shares1(v,total) : shares2(v,total)) : (n <= 3 ? shares3(v,total) : shares4(v,total))) : (n <= 6 ? (n <= 5 ? shares5(v,total) : shares6(v,total)) : (n <= 7 ? shares7(v,total) : shares8(v,total)))) : (n <= 12 ? (n <= 10 ? (n <= 9 ? shares9(v,total) : shares10(v,total)) : (n <= 11 ? shares11(v,total) : shares12(v,total))) : (n <= 14 ? (n <= 13 ? shares13(v,total) : shares14(v,total)) : (n <= 15 ? shares15(v,total) : shares16(v,total))))); }
+    function validShares(d, members) {
+      let v=d.sharesTwd;
+      let n=v.size();
+      return d.participantIds is list && v is list && n > 0 && n <= 16 && d.participantIds.size() == n
+        && d.participantIds.toSet().size() == n && d.participantIds.hasOnly(members.keys())
+        && exactShares(v,n,d.amountTwd);
+    }
+    function scaleFactor(scale) { return scale == 0 ? 1 : scale == 1 ? 10 : scale == 2 ? 100 : 1000; }
+    function validExpense(tripId, d) {
+      let members=get(splitPath(tripId)).data.participants;
+      return d.keys().hasOnly(['title','amountMinor','currency','currencyScale','rate','amountTwd','localCurrency','localAmountMinor','category','payerId','date','dayId','itineraryItemId','itineraryLabel','participantIds','sharesTwd','receiptId','createdBy','createdAt','updatedBy','updatedAt','version','deletedAt','deletedBy'])
+        && d.title is string && d.title.size() > 0 && d.title.size() <= 160
+        && positiveMoney(d.amountMinor) && positiveMoney(d.amountTwd) && validCurrency(d.currency) && validCurrency(d.localCurrency)
+        && d.currencyScale is int && d.currencyScale >= 0 && d.currencyScale <= 3 && validSplitRate(d.rate)
+        && (d.currency != 'TWD' || (d.currencyScale == 0 && d.rate.numerator == d.rate.denominator))
+        && d.amountMinor * d.rate.numerator * 2 >= (d.amountTwd * 2 - 1) * d.rate.denominator * scaleFactor(d.currencyScale)
+        && d.amountMinor * d.rate.numerator * 2 < (d.amountTwd * 2 + 1) * d.rate.denominator * scaleFactor(d.currencyScale)
+        && (d.localAmountMinor == null || (d.localAmountMinor is int && d.localAmountMinor >= 0 && d.localAmountMinor <= 1000000000))
+        && d.category in ['餐飲','交通','住宿','門票','購物','其他'] && d.payerId in members
+        && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && optionalId(d.dayId) && optionalId(d.itineraryItemId) && (d.itineraryLabel == null || (d.itineraryLabel is string && d.itineraryLabel.size() <= 350))
+        && optionalId(d.receiptId) && validShares(d,members)
+        && d.updatedBy == request.auth.uid && d.updatedAt == request.time && d.version is int;
+    }
+    match /tripSplit/{tripId} {
+      allow read: if collaborator(tripId);
+      allow create: if splitWriter(tripId) && validSplitSettings(request.resource.data) && request.resource.data.revision == 1
+        && request.resource.data.participants.size() == 0 && request.resource.data.lastMutation.kind == 'settings';
+      allow update: if splitWriter(tripId) && request.resource.data.updatedAt == request.time && request.resource.data.lastMutation.actor == request.auth.uid
+        && request.resource.data.revision == resource.data.revision + 1
+        && ((request.resource.data.lastMutation.kind == 'settings' && validSplitSettings(request.resource.data) && request.resource.data.participants == resource.data.participants)
+          || (request.resource.data.lastMutation.kind == 'participant'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['participants','revision','lastMutation','updatedAt'])
+            && request.resource.data.participants.diff(resource.data.participants).affectedKeys().hasOnly([request.resource.data.lastMutation.id])
+            && request.resource.data.participants.size() <= 64 && validParticipant(tripId,request.resource.data.lastMutation.id,request.resource.data.participants[request.resource.data.lastMutation.id]))
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revision','lastMutation','updatedAt'])
+            && ((request.resource.data.lastMutation.kind in ['expense','delete','restore']
+              && getAfter(splitExpensePath(tripId,request.resource.data.lastMutation.id)).data.updatedAt == request.time)
+            || (request.resource.data.lastMutation.kind == 'payment' && getAfter(splitPaymentPath(tripId,request.resource.data.lastMutation.id)).data.paidAt == request.time)
+            || (request.resource.data.lastMutation.kind == 'voidPayment' && getAfter(splitPaymentPath(tripId,request.resource.data.lastMutation.id)).data.voidedAt == request.time))));
+      match /expenses/{id} {
+        allow read: if collaborator(tripId);
+        allow create: if splitWriter(tripId) && ledgerMutation(tripId,id,'expense') && validExpense(tripId,request.resource.data)
+          && request.resource.data.createdBy == request.auth.uid && request.resource.data.createdAt == request.time && request.resource.data.version == 1
+          && request.resource.data.deletedAt == null && request.resource.data.deletedBy == null
+          && (request.resource.data.receiptId == null || getAfter(splitReceiptPath(tripId,request.resource.data.receiptId)).data.expenseId == id);
+        allow update: if splitWriter(tripId) && (ownerOf(tripId) || resource.data.createdBy == request.auth.uid)
+          && request.resource.data.createdBy == resource.data.createdBy && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.version == resource.data.version + 1 && request.resource.data.updatedAt == request.time && request.resource.data.updatedBy == request.auth.uid
+          && ((ledgerMutation(tripId,id,'expense') && validExpense(tripId,request.resource.data) && resource.data.deletedAt == null && request.resource.data.deletedAt == null && request.resource.data.deletedBy == null
+            && (request.resource.data.receiptId == null || request.resource.data.receiptId == resource.data.receiptId || getAfter(splitReceiptPath(tripId,request.resource.data.receiptId)).data.expenseId == id))
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deletedAt','deletedBy','updatedAt','updatedBy','version'])
+            && ((ledgerMutation(tripId,id,'delete') && resource.data.deletedAt == null && request.resource.data.deletedAt == request.time && request.resource.data.deletedBy == request.auth.uid)
+            || (ledgerMutation(tripId,id,'restore') && resource.data.deletedAt is timestamp && request.time <= resource.data.deletedAt + duration.value(7,'s')
+              && request.resource.data.deletedAt == null && request.resource.data.deletedBy == null))));
+      }
+      match /payments/{id} {
+        allow read: if collaborator(tripId);
+        allow create: if splitWriter(tripId) && ledgerMutation(tripId,id,'payment')
+          && request.resource.data.keys().hasOnly(['fromMemberId','toMemberId','amountTwd','createdBy','basisRevision','paidAt','voidedAt','voidedBy'])
+          && request.resource.data.fromMemberId != request.resource.data.toMemberId
+          && request.resource.data.fromMemberId in get(splitPath(tripId)).data.participants
+          && request.resource.data.toMemberId in get(splitPath(tripId)).data.participants
+          && positiveMoney(request.resource.data.amountTwd) && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.basisRevision == get(splitPath(tripId)).data.revision && request.resource.data.paidAt == request.time
+          && request.resource.data.voidedAt == null && request.resource.data.voidedBy == null;
+        allow update: if splitWriter(tripId) && (ownerOf(tripId) || resource.data.createdBy == request.auth.uid) && ledgerMutation(tripId,id,'voidPayment')
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['voidedAt','voidedBy'])
+          && resource.data.voidedAt == null && request.resource.data.voidedAt == request.time && request.resource.data.voidedBy == request.auth.uid;
+      }
+      match /receipts/{id} {
+        allow get: if collaborator(tripId) && get(splitExpensePath(tripId,resource.data.expenseId)).data.deletedAt == null
+          && get(splitExpensePath(tripId,resource.data.expenseId)).data.receiptId == id;
+        allow create: if splitWriter(tripId) && ledgerMutation(tripId,request.resource.data.expenseId,'expense')
+          && request.resource.data.keys().hasOnly(['expenseId','createdBy','mimeType','imageBase64','sizeBytes','createdAt'])
+          && request.resource.data.createdBy == request.auth.uid && request.resource.data.createdAt == request.time
+          && request.resource.data.mimeType == 'image/jpeg' && request.resource.data.sizeBytes is int && request.resource.data.sizeBytes > 0 && request.resource.data.sizeBytes <= 256000
+          && request.resource.data.imageBase64 is string && request.resource.data.imageBase64.size() <= 341336
+          && getAfter(splitExpensePath(tripId,request.resource.data.expenseId)).data.receiptId == id;
+      }
+    }
     match /tripFavorites/{uid}/trips/{tripId} {
       allow read, delete: if googleUser() && request.auth.uid == uid;
       allow create, update: if googleUser() && request.auth.uid == uid
