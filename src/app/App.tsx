@@ -1,3 +1,4 @@
+import { InvitePage } from '../features/trips/TripMembers'
 import { transitionView } from '../shared/motion'
 import { useEffect, useState } from 'react'
 import { ArrowDown, ArrowRight, CalendarDays, ChevronDown, Compass, Hotel, Menu, Pencil, Plane, Users, X } from 'lucide-react'
@@ -192,6 +193,8 @@ export default function App() {
     window.addEventListener('hashchange', updateRoute)
     return () => window.removeEventListener('hashchange', updateRoute)
   }, [])
+  const inviteRoute = hash.match(/^#invite\/([A-Za-z0-9]{20})$/)
+  if (inviteRoute) return <InvitePage key={inviteRoute[1]} id={inviteRoute[1]} />
   const tripRoute = hash.match(/^#trip\/([A-Za-z0-9]{20})(?:\/(edit|settings))?$/)
   const tripId = tripRoute?.[1] ?? null
   if (hash === '#invalid-trip-link') return <main className="shell planner-main">

@@ -1,4 +1,5 @@
 import { connection } from '../../services/sharedItinerary'
+import { activitySummary } from './tripCompanions'
 import { emptyDay, parseTrip, type Trip, type TripSeed } from './tripModels'
 
 export * from './tripModels'
@@ -74,7 +75,7 @@ export async function createTrip(owner: string, title: string, seed?: TripSeed) 
 export async function updateTrip(trip: Trip): Promise<Trip> {
   const client = await connection
   if (!client) throw new Error('UNAVAILABLE')
-  const { firestore, db } = client
+  const { firestore, db, auth } = client
   const ref = firestore.doc(db, 'trips', trip.id)
   return firestore.runTransaction(db, async transaction => {
     const before = await transaction.get(ref)
@@ -83,6 +84,12 @@ export async function updateTrip(trip: Trip): Promise<Trip> {
     const { title, destination, startDate, sharing, days, places, revision } = next
     const fields = { title, destination, startDate, sharing, days, revision, updatedAt: firestore.serverTimestamp() }
     transaction.update(ref, places.length || before.data()?.places ? { ...fields, places } : fields)
+    const actor = auth.currentUser
+    if (!actor) throw new Error('SIGN_IN')
+    transaction.set(firestore.doc(db, 'tripActivities', trip.id, 'entries', String(revision)), {
+      actor: actor.uid, name: (actor.displayName || actor.email || '旅伴').slice(0, 254),
+      summary: activitySummary(parseTrip(trip.id, before.data()), next), revision, at: firestore.serverTimestamp(),
+    })
     return next
   })
 }

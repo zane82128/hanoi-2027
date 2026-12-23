@@ -5,12 +5,14 @@ import { sharedEnabled, type Editor } from '../../services/sharedItinerary'
 import { createTrip, deleteTrip, tripLink, watchOwnedTrips, tripDate, tripShareLink, watchFavoriteIds, watchTrip, setTripFavorite, type Trip } from './trips'
 import AiTripImport from '../ai/AiTripImport'
 import { aiImportEnabled } from '../../services/aiImport'
+import { watchMemberships } from './tripCompanions'
 import TripToolbarMenu from './TripToolbarMenu'
 import { DayEditor, dayCover } from './TripDays'
 
 export default function TripList({ active, actionsTarget, onOpenOwned, account, signIn, authBusy }: { active:boolean; actionsTarget:HTMLDivElement|null; onOpenOwned:(trip:Trip)=>void; account: Editor | null; signIn:()=>Promise<void>; authBusy:boolean }) {
   const [trips, setTrips] = useState<Trip[] | null>(null)
   const [favoriteIds,setFavoriteIds]=useState<string[]>([])
+  const [memberIds,setMemberIds]=useState<string[]>([])
   const [favorites,setFavorites]=useState<Record<string,Trip>>({})
   const [error, setError] = useState('')
   const [creating, setCreating] = useState(false)
@@ -23,13 +25,14 @@ export default function TripList({ active, actionsTarget, onOpenOwned, account, 
   useEffect(() => { if (!active) { setPanel(null); setCreating(false); setTitle('') } }, [active])
   const uid = account?.allowed ? account.uid : null
   useEffect(() => uid ? watchOwnedTrips(uid, setTrips, () => {setTrips(null);setError('無法讀取旅程。')}) : undefined, [uid])
+  useEffect(()=>uid?watchMemberships(uid,members=>setMemberIds(members.map(member=>member.tripId))):undefined,[uid])
   useEffect(()=>uid?watchFavoriteIds(uid,ids=>setFavoriteIds(current=>current.length===ids.length && current.every(id=>ids.includes(id))?current:ids),()=>{setFavoriteIds([]);setFavorites({});setError('無法讀取收藏。')}):undefined,[uid])
   useEffect(()=>{
-    const stops=favoriteIds.map(id=>watchTrip(id,trip=>setFavorites(current=>{const next={...current};if(trip)next[id]=trip;else delete next[id];return next}),()=>setFavorites(current=>{const next={...current};delete next[id];return next})))
+    const stops=[...new Set([...favoriteIds,...memberIds])].map(id=>watchTrip(id,trip=>setFavorites(current=>{const next={...current};if(trip)next[id]=trip;else delete next[id];return next}),()=>setFavorites(current=>{const next={...current};delete next[id];return next})))
     return ()=>stops.forEach(stop=>stop())
-  },[favoriteIds])
+  },[favoriteIds,memberIds])
   if (!active) return null
-  const visibleTrips=[...new Map([...Object.values(favorites).filter(trip=>favoriteIds.includes(trip.id)),...(trips??[])].map(trip=>[trip.id,trip])).values()].sort((a,b)=>compareTrips(a,b,clockTime))
+  const visibleTrips=[...new Map([...Object.values(favorites).filter(trip=>(favoriteIds.includes(trip.id)||memberIds.includes(trip.id))),...(trips??[])].map(trip=>[trip.id,trip])).values()].sort((a,b)=>compareTrips(a,b,clockTime))
 
   const featured = visibleTrips.find(trip => tripStatus(trip, clockTime).rank < 2)
   const now = new Date(clockTime)
@@ -38,7 +41,7 @@ export default function TripList({ active, actionsTarget, onOpenOwned, account, 
   const today = new Intl.DateTimeFormat('zh-TW', {month:'long', day:'numeric'}).format(now) + ' · ' + new Intl.DateTimeFormat('zh-TW', {weekday:'long'}).format(now)
   const groups = ['進行中','即將出發','已結束','待安排'].map((label, rank) => ({label, trips:visibleTrips.filter(trip => trip.id !== featured?.id && tripStatus(trip,clockTime).rank === rank)}))
   function renderCard(trip:Trip, isFeatured=false) {
-    return <TripCard key={trip.id} trip={trip} featured={isFeatured} now={clockTime} onOpen={trip.owner===uid?()=>onOpenOwned(trip):undefined} onDelete={trip.owner===uid?()=>void remove(trip):undefined} onUnfavorite={uid && trip.owner!==uid?()=>void setTripFavorite(uid,trip.id,false).catch(()=>setError('\u53d6\u6d88\u6536\u85cf\u5931\u6557。')):undefined} deleting={deleting === trip.id} deleteDisabled={deleting !== null} />
+    return <TripCard key={trip.id} trip={trip} featured={isFeatured} now={clockTime} onOpen={trip.owner===uid?()=>onOpenOwned(trip):undefined} onDelete={trip.owner===uid?()=>void remove(trip):undefined} onUnfavorite={uid && trip.owner!==uid && favoriteIds.includes(trip.id)?()=>void setTripFavorite(uid,trip.id,false).catch(()=>setError('\u53d6\u6d88\u6536\u85cf\u5931\u6557。')):undefined} deleting={deleting === trip.id} deleteDisabled={deleting !== null} />
   }
 
   async function create(event: FormEvent<HTMLFormElement>) {
@@ -126,10 +129,10 @@ function TripCard({ trip, featured, now, onOpen, onDelete, onUnfavorite, deletin
       {featured ? <><span className="dashboard-countdown"><Clock3 size={16} aria-hidden="true"/>{status.label}</span><span className="dashboard-enter" aria-hidden="true"><ArrowRight size={22}/></span></> : <span className="dashboard-enter" aria-hidden="true"><ChevronRight size={18}/></span>}
     </a>
     {photo?.credit && <a className="dashboard-credit" href={photo.credit} aria-label={`${photo.subject}照片來源`} title="照片來源" target="_blank" rel="noreferrer"><span>ⓘ</span></a>}
-    <TripToolbarMenu label={`${trip.title} 更多操作`} icon={<Ellipsis size={24} />}>
+    {(trip.sharing !== 'private' || onDelete || onUnfavorite) && <TripToolbarMenu label={`${trip.title} 更多操作`} icon={<Ellipsis size={24} />}>
       {trip.sharing !== 'private' && <button type="button" onClick={async()=>{const link=tripShareLink(trip.id);try{await navigator.clipboard.writeText(link);setCopied(true)}catch{setShare(link)}}}><Share2 size={18}/>{copied?'已複製':'複製分享連結'}</button>}
       {share && <label>分享連結<input readOnly value={share} onFocus={event=>event.target.select()}/></label>}
       {onDelete && <a href={`${tripLink(trip.id)}/settings`}><Settings2 size={18}/>旅程設定</a>}
-      <button type="button" disabled={deleteDisabled} onClick={event => {const menu=event.currentTarget.closest('details'); if(menu)menu.open=false;if(onDelete)onDelete();else onUnfavorite?.()}}><Trash2 size={18} />{onDelete?(deleting?'刪除中':'刪除旅程'):'取消收藏'}</button></TripToolbarMenu>
+      {(onDelete || onUnfavorite) && <button type="button" disabled={deleteDisabled} onClick={event => {const menu=event.currentTarget.closest('details'); if(menu)menu.open=false;if(onDelete)onDelete();else onUnfavorite?.()}}><Trash2 size={18} />{onDelete?(deleting?'刪除中':'刪除旅程'):'取消收藏'}</button>}</TripToolbarMenu>}
   </article>
 }

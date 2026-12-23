@@ -7,6 +7,31 @@ service cloud.firestore {
         && request.auth.token.email is string
         && request.auth.token.firebase.sign_in_provider == 'google.com';
     }
+    function tripPath(tripId) { return /databases/$(database)/documents/trips/$(tripId); }
+    function memberPath(tripId, uid) { return /databases/$(database)/documents/tripMembers/$(tripId + '_' + uid); }
+    function ownerOf(tripId) { return googleUser() && exists(tripPath(tripId)) && get(tripPath(tripId)).data.owner == request.auth.uid; }
+    function memberOf(tripId) { return googleUser() && exists(tripPath(tripId)) && exists(memberPath(tripId, request.auth.uid)); }
+    function collaborator(tripId) { return ownerOf(tripId) || memberOf(tripId); }
+    function editorOf(tripId) { return memberOf(tripId) && get(memberPath(tripId, request.auth.uid)).data.role == 'edit'; }
+    function validActorName(name) { return name is string && name.size() <= 254 && (name == request.auth.token.email || name == request.auth.token.get('name', request.auth.token.email)); }
+    function validRole(role) { return role in ['view', 'edit']; }
+    function invitePath(id) { return /databases/$(database)/documents/tripInvites/$(id); }
+    function validInvite(data) {
+      return data.keys().hasOnly(['tripId', 'title', 'role', 'email', 'acceptedBy', 'expiresAt'])
+        && data.tripId is string && data.title is string && data.title.size() <= 100 && validRole(data.role)
+        && data.email is string && data.email.size() <= 254 && data.acceptedBy == ''
+        && data.expiresAt is int && data.expiresAt > request.time.toMillis()
+        && data.expiresAt <= request.time.toMillis() + 605000000;
+    }
+    function inviteRecipient(data) {
+      return googleUser() && (data.email == '' || request.auth.token.email.lower() == data.email);
+    }
+    function validMember(data, id) {
+      return data.keys().hasOnly(['tripId', 'uid', 'role', 'name', 'photo', 'inviteId', 'joinedAt'])
+        && id == data.tripId + '_' + data.uid && data.uid == request.auth.uid
+        && validRole(data.role) && validActorName(data.name)
+        && data.photo is string && data.photo.size() <= 2048 && data.inviteId is string && data.joinedAt == request.time;
+    }
     function validTrip(data) {
       return data.keys().hasOnly(['owner', 'title', 'destination', 'startDate', 'sharing', 'days', 'places', 'revision', 'updatedAt'])
         && data.owner is string
@@ -20,7 +45,7 @@ service cloud.firestore {
     }
     match /trips/{tripId} {
       allow get: if (googleUser() && request.auth.uid == resource.data.owner)
-        || resource.data.sharing in ['view', 'edit'];
+        || resource.data.sharing in ['view', 'edit'] || memberOf(tripId);
       allow list: if googleUser() && request.auth.uid == resource.data.owner;
       allow delete: if googleUser() && request.auth.uid == resource.data.owner
         && getAfter(/databases/$(database)/documents/deletedTrips/$(tripId)).data.owner == request.auth.uid;
@@ -31,9 +56,64 @@ service cloud.firestore {
       allow update: if googleUser() && validTrip(request.resource.data)
         && request.resource.data.revision == resource.data.revision + 1
         && request.resource.data.owner == resource.data.owner
+        && (!memberOf(tripId) || getAfter(/databases/$(database)/documents/tripActivities/$(tripId)/entries/$(string(request.resource.data.revision))).data.actor == request.auth.uid)
         && (request.auth.uid == resource.data.owner
-          || (resource.data.sharing == 'edit'
+          || ((editorOf(tripId) || (!memberOf(tripId) && resource.data.sharing == 'edit'))
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['days', 'places', 'revision', 'updatedAt'])));
+
+    }
+    match /tripMembers/{id} {
+      allow get: if googleUser() && (id.matches('^[A-Za-z0-9]{20}_' + request.auth.uid + '$') || collaborator(resource.data.tripId));
+      allow list: if googleUser() && (resource.data.uid == request.auth.uid || collaborator(resource.data.tripId));
+      allow create: if googleUser() && validMember(request.resource.data, id)
+        && exists(tripPath(request.resource.data.tripId)) && !ownerOf(request.resource.data.tripId)
+        && exists(invitePath(request.resource.data.inviteId))
+        && inviteRecipient(get(invitePath(request.resource.data.inviteId)).data)
+        && get(invitePath(request.resource.data.inviteId)).data.acceptedBy == ''
+        && get(invitePath(request.resource.data.inviteId)).data.expiresAt > request.time.toMillis()
+        && get(invitePath(request.resource.data.inviteId)).data.tripId == request.resource.data.tripId
+        && get(invitePath(request.resource.data.inviteId)).data.role == request.resource.data.role
+        && getAfter(invitePath(request.resource.data.inviteId)).data.acceptedBy == request.auth.uid;
+      allow update: if ownerOf(resource.data.tripId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role']) && validRole(request.resource.data.role);
+      allow delete: if ownerOf(resource.data.tripId);
+    }
+    match /tripInvites/{id} {
+      allow get: if ownerOf(resource.data.tripId) || inviteRecipient(resource.data);
+      allow list: if ownerOf(resource.data.tripId);
+      allow create: if validInvite(request.resource.data) && ownerOf(request.resource.data.tripId);
+      allow update: if inviteRecipient(resource.data) && resource.data.acceptedBy == ''
+        && resource.data.expiresAt > request.time.toMillis()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['acceptedBy'])
+        && request.resource.data.acceptedBy == request.auth.uid
+        && !exists(memberPath(resource.data.tripId, request.auth.uid))
+        && getAfter(memberPath(resource.data.tripId, request.auth.uid)).data.inviteId == id
+        && getAfter(/databases/$(database)/documents/tripActivities/$(resource.data.tripId)/entries/$(id)).data.actor == request.auth.uid;
+      allow delete: if ownerOf(resource.data.tripId);
+    }
+    match /tripActivities/{tripId}/entries/{id} {
+      allow read: if collaborator(tripId);
+      allow create: if googleUser() && exists(tripPath(tripId))
+        && request.resource.data.keys().hasOnly(['actor', 'name', 'summary', 'revision', 'at'])
+        && request.resource.data.actor == request.auth.uid && request.resource.data.at == request.time
+        && validActorName(request.resource.data.name)
+        && request.resource.data.summary is string && request.resource.data.summary.size() <= 500
+        && ((request.resource.data.revision == getAfter(tripPath(tripId)).data.revision
+        && request.resource.data.revision == get(tripPath(tripId)).data.revision + 1
+        && id == string(request.resource.data.revision))
+        || (request.resource.data.revision == 0 && request.resource.data.summary == '加入旅程'
+          && exists(invitePath(id)) && get(invitePath(id)).data.tripId == tripId
+          && get(invitePath(id)).data.acceptedBy == ''
+          && getAfter(invitePath(id)).data.acceptedBy == request.auth.uid
+          && getAfter(memberPath(tripId, request.auth.uid)).data.inviteId == id));
+    }
+    match /tripPresence/{tripId}/users/{uid} {
+      allow read: if collaborator(tripId);
+      allow create, update: if collaborator(tripId) && uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'name', 'photo', 'at'])
+        && request.resource.data.uid == uid && request.resource.data.at == request.time
+        && validActorName(request.resource.data.name)
+        && request.resource.data.photo is string && request.resource.data.photo.size() <= 2048;
+      allow delete: if googleUser() && uid == request.auth.uid;
     }
     match /tripFavorites/{uid}/trips/{tripId} {
       allow read, delete: if googleUser() && request.auth.uid == uid;

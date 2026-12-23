@@ -6,7 +6,7 @@ const appId = import.meta.env.VITE_FIREBASE_APP_ID
 
 export type SharedContent = Pick<Day, 'destination' | 'summary' | 'notes' | 'stops' | 'lodging'> & { reservation: string }
 export interface SharedDay { revision: number; content: SharedContent | null }
-export interface Editor { uid: string; email: string; photoURL?: string | null; allowed: boolean }
+export interface Editor { uid: string; email: string; displayName?: string | null; photoURL?: string | null; allowed: boolean }
 export const sharedEnabled = Boolean(projectId && apiKey && appId)
 
 const authConnection = sharedEnabled
@@ -44,11 +44,11 @@ export function subscribeEditor(onEditor: (editor: Editor | null) => void, onErr
       onPending?.()
       void user.getIdTokenResult().then(token => {
         if (active && auth.currentUser === user) {
-          onEditor({ uid: user.uid, email, photoURL: user.photoURL, allowed: user.emailVerified && token.signInProvider === 'google.com' })
+          onEditor({ uid: user.uid, email, displayName: user.displayName, photoURL: user.photoURL, allowed: user.emailVerified && token.signInProvider === 'google.com' })
         }
       }).catch(() => {
         if (active && auth.currentUser === user) {
-          onEditor({ uid: user.uid, email, photoURL: user.photoURL, allowed: false })
+          onEditor({ uid: user.uid, email, displayName: user.displayName, photoURL: user.photoURL, allowed: false })
           onError()
         }
       })

@@ -272,3 +272,12 @@
 
 - [x] 正式部署 8cfbc6e，GitHub Actions 成功：https://github.com/zane82128/hanoi-2027/actions/runs/51276244786
 - [x] 正式網站 Playwright MCP 390/768/1440px：新版日期視窗、六天資料、單一選取標記、訪客無排序控制、日期切換正確、無橫向溢出。寫入、離線復原及版本衝突使用本機 Firebase emulator 驗證。
+
+## 13. 旅伴管理（2026-12-23）
+- [x] Firestore 成員、邀請、活動、在線狀態集合與安全規則；私人旅程可供指定成員存取，明確成員權限優先於舊公開編輯權限。保留既有公開連結行為。一次性邀請 7 天有效，可指定 Google 電子郵件，接受時原子寫入成員與加入活動。
+- [x] `TripMembers.tsx` 與 `tripCompanions.ts`／CSS：頭像群組、成員角色、邀請、撤銷、活動紀錄、加入邀請頁；30 秒心跳、90 秒在線判定。舊連結的非成員不加入旅伴名單及在線狀態；要完整撤銷存取須使用私人分享權限。限定電子郵件邀請由建立者複製連結傳送。
+- [x] `Planner.tsx` 訂閱伺服器確認成員權限、撤銷私人旅程存取；`TripList.tsx` 合併加入旅程與收藏；`trips.ts` 行程寫入與 actor/revision 活動紀錄同一 transaction。明確成員強制原子活動紀錄，舊版建立者及公開連結客戶端保留規則相容性。歷史修改內容摘要由客戶端產生，Google 身分及 revision/time 由規則驗證。
+- [x] `tests/companions.check.mjs` 三帳號真實 Emulator 驗證：建立者、編輯者、唯讀者；邀請接受、共編、成員登入首頁、活動紀錄、權限變更與撤銷、繞過活動寫入拒絕、重用邀請拒絕、錯誤 email 拒絕。既有 28 Playwright、日期排序、route-loading、guide-flow、AI worker、lint/build 通過。
+- [x] Playwright MCP 320/390/768/1440px 實際瀏覽與操作邀請、成員、活動視窗，無溢出；接受邀請亦實測。UI Guide 22 個截圖、11 分類、12 頁 PDF。
+- [x] 正式 Firebase `brohonaitrip` Firestore rules 編譯成功並發布。
+- [ ] 正式網站部署與唯讀驗證。

@@ -15,6 +15,8 @@ import { FavoriteTripButton } from './TripFavorites'
 import { PlacesPanel } from '../guide/TripPlaces'
 import { useSheetGesture } from '../../shared/gestures'
 import { DayCover, DayDetails, DayEditor, DayNavigation, DaySwipeStage } from './TripDays'
+import { watchMember, type TripMember } from './tripCompanions'
+import { TripCompanions } from './TripMembers'
 import TripToolbarMenu from './TripToolbarMenu'
 import { TripExportChoices } from './TripToolbarMenu'
 import './plannerLayout.css'
@@ -98,6 +100,8 @@ function TripRoute({ active, seed, id, editMode, openSettings, account, accountC
   const [trip, setTrip] = useState<Trip | null | undefined>(() => seed?.id === id && account?.allowed && seed.owner === account.uid ? seed : undefined)
   const [error, setError] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  const [member,setMember]=useState<TripMember|null|undefined>(undefined)
+  useEffect(()=>account?.allowed?watchMember(id,account.uid,setMember):undefined,[id,account?.uid,account?.allowed])
   useEffect(() => {
     const timeout = window.setTimeout(() => setError(true), 10000)
     const stop = watchTrip(id, value => {
@@ -130,10 +134,11 @@ function TripRoute({ active, seed, id, editMode, openSettings, account, accountC
   </>
   if (!trip) return <div className="trip-loading" role="status"><p>正在載入旅程…</p><div aria-hidden="true" className="trip-loading-cover" />{[1,2,3].map(row => <div aria-hidden="true" className="trip-loading-row" key={row} />)}</div>
   const isOwner = !!account?.allowed && account.uid === trip.owner
-  return <TripWorkspace trip={trip} isOwner={isOwner} uid={account?.allowed ? account.uid : null} editMode={editMode} openSettings={openSettings} canEdit={isOwner || (!!account?.allowed && trip.sharing === 'edit')} accountControl={accountControl} onDirty={onDirty} />
+  if (!isOwner && trip.sharing === 'private' && !member) return <><h1>旅程存取權限已撤銷</h1><a className="map" href="#trips">回我的旅程</a></>
+  return <TripWorkspace trip={trip} isOwner={isOwner} uid={account?.allowed ? account.uid : null} editMode={editMode} openSettings={openSettings} canEdit={isOwner || (!!account?.allowed && (member ? member.role === 'edit' : member === null && trip.sharing === 'edit'))} member={member ?? null} accountControl={accountControl} onDirty={onDirty} />
 }
 
-function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, accountControl, onDirty }: { trip: Trip; isOwner: boolean; uid: string | null; editMode: boolean; openSettings:boolean; canEdit: boolean; accountControl: AccountControl; onDirty: (value: boolean) => void }) {
+function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, accountControl, onDirty, member }: { trip: Trip; member: TripMember | null; isOwner: boolean; uid: string | null; editMode: boolean; openSettings:boolean; canEdit: boolean; accountControl: AccountControl; onDirty: (value: boolean) => void }) {
   const guideKey = `trip-guide:${uid}:${trip.id}`
   const [savedGuide] = useState(() => {
     if (!canEdit || !uid) return null
@@ -484,6 +489,7 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
         }}><ArrowLeft size={22} aria-hidden="true" /></a>
         <h1 title={shown.title || current.title}>{shown.title || current.title}</h1>
         <div className="trip-toolbar-actions">
+          {accountControl.account?.allowed && (isOwner || member) && <TripCompanions trip={current} account={accountControl.account} owner={isOwner} member={member}/>}
           <AccountMenu {...accountControl} />
         </div>
       </div>
