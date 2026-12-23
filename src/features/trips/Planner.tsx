@@ -177,10 +177,11 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
   const [editorTool, setEditorTool] = useState<'ai' | 'settings' | null>(openSettings && isOwner ? 'settings' : null)
   const editorDialog = useRef<HTMLDialogElement>(null)
   const editorSheet = useSheetGesture(editorDialog, () => closeDialog(editorDialog.current))
-  useEffect(()=>{if(openSettings && isOwner){setPlaceView(null);setEditorTool('settings');const frame=requestAnimationFrame(()=>{if(editorDialog.current&&!editorDialog.current.open)editorDialog.current.showModal()});return()=>cancelAnimationFrame(frame)}},[openSettings,isOwner])
+  useEffect(()=>{if(openSettings && isOwner){setSplitOpen(false);setPlaceView(null);setEditorTool('settings');const frame=requestAnimationFrame(()=>{if(editorDialog.current&&!editorDialog.current.open)editorDialog.current.showModal()});return()=>cancelAnimationFrame(frame)}},[openSettings,isOwner])
   const tabScroll = useRef({ itinerary: 0, guide: 0, split: 0 })
   const [lastPlacement, setLastPlacement] = useState<{ dayId: string; stopId: string; createdPlace?: TripPlace; reason: string } | null>(null)
   const current = committed && committed.revision > trip.revision ? committed : trip
+  const splitVisible=splitOpen && !!accountControl.account?.allowed && (isOwner || !!member)
   const isEditing = canEdit
   useEffect(()=>{if(!isOwner&&!member)setSplitOpen(false)},[isOwner,member])
   const activeDraft = isEditing ? draft : null
@@ -471,6 +472,7 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
     }
   }
   function showEditorTool(tool: 'ai' | 'settings', focusSharing = false) {
+    setSplitOpen(false)
     setPlaceView(null)
     setEditorTool(tool)
     window.requestAnimationFrame(() => {
@@ -503,9 +505,9 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
         </div>
       </div>
       <nav className="trip-section-nav" aria-label="旅程內容">
-        <button type="button" className="map planner-secondary" aria-label="每日行程" aria-pressed={!splitOpen && placeView === null} onClick={() => switchTab(false)}><CalendarDays size={19} aria-hidden="true" />行程</button>
-        <button type="button" className="map planner-secondary" aria-label="旅程背景資料" aria-pressed={!splitOpen && placeView !== null} onClick={() => switchTab(true)}><FileText size={19} aria-hidden="true" />資料</button>
-        {accountControl.account?.allowed && (isOwner || member) && <button type="button" className="map planner-secondary split-nav-item" aria-label="分帳" aria-pressed={splitOpen} onClick={openSplit}><ReceiptText size={19} aria-hidden="true"/>分帳</button>}
+        <button type="button" className="map planner-secondary" aria-label="每日行程" aria-pressed={!splitVisible && placeView === null} onClick={() => switchTab(false)}><CalendarDays size={19} aria-hidden="true" />行程</button>
+        <button type="button" className="map planner-secondary" aria-label="旅程背景資料" aria-pressed={!splitVisible && placeView !== null} onClick={() => switchTab(true)}><FileText size={19} aria-hidden="true" />資料</button>
+        {accountControl.account?.allowed && (isOwner || member) && <button type="button" className="map planner-secondary split-nav-item" aria-label="分帳" aria-pressed={splitVisible} onClick={openSplit}><ReceiptText size={19} aria-hidden="true"/>分帳</button>}
         <TripToolbarMenu variant="more" label="更多旅程操作" icon={<><Ellipsis size={23} aria-hidden="true" /><span>更多</span></>}>
             {current.sharing !== 'private' && <button type="button" onClick={event => runExport(event.currentTarget, () => void copyLink())}><Share2 size={22} />分享</button>}
             <TripExportChoices onText={button => runExport(button, () => downloadTrip(shown))} onPrint={button => runExport(button, () => window.print())}/>
@@ -527,8 +529,8 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
     {dayOrderMessage && <div className="gesture-toast day-order-toast" role="status"><span>{dayOrderMessage}</span>{canUndoDayOrder && <button type="button" onClick={undoDayOrder}>復原</button>}</div>}
     {notice && !dirty && <p role="status" className="trip-toolbar-notice">{notice}</p>}
     {shareLink && <label className="planner-field">分享連結<input readOnly value={shareLink} onFocus={event => event.target.select()} /></label>}
-    {splitOpen && accountControl.account?.allowed && (isOwner || member) && <SplitPanel trip={current} account={accountControl.account} canEdit={isOwner || member?.role=== 'edit'}/>}
-    {!splitOpen && isEditing && <fieldset disabled={saving} className="planner-edit">
+    {splitVisible && accountControl.account && <SplitPanel trip={current} account={accountControl.account} canEdit={isOwner || member?.role=== 'edit'}/>}
+    {!splitVisible && isEditing && <fieldset disabled={saving} className="planner-edit">
       <div hidden={placeView === null}><PlacesPanel focusRequest={guideFocusRequest} editRequest={placeEditRequest} places={shown.places} selected={placeView ?? ''} days={shown.days} showStop={showGuideStop} select={setPlaceView} destination={shown.destination}
         editing={{ add: () => addPlace(), change: changePlace, remove: removePlace, count: placeUses, addRecommendation,
           guideRun: { active: resumeGuide, retryAt: guideRetryAt, set: guideRunning },
@@ -584,7 +586,7 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
         </div>
       </div>}
     </fieldset>}
-    {!splitOpen && !isEditing && <>
+    {!splitVisible && !isEditing && <>
 
       {placeView !== null ? <PlacesPanel focusRequest={guideFocusRequest} places={shown.places} selected={placeView} days={shown.days} showStop={showGuideStop} select={setPlaceView} /> : <>
         <div className="panel planner-day"><DaySwipeStage trip={shown} index={dayIndex} choose={swipeDay}><DayDetails day={day} index={dayIndex} startDate={shown.startDate} places={shown.places} total={shown.days.length} openPlace={openPlaces} navigation={<DayNavigation shown={shown} selected={day.id} choose={setSelected} />} /></DaySwipeStage></div>

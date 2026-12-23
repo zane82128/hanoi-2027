@@ -1,4 +1,4 @@
-﻿import { integer, maxMoney, maxParticipants, validRate, type Expense, type Payment, type Rate, type Transfer } from './splitModels'
+import { integer, maxMoney, maxParticipants, validRate, type Expense, type Payment, type Rate, type Transfer } from './splitModels'
 
 function rounded(numerator: bigint, denominator: bigint) {
   const result = Number((2n * numerator + denominator) / (2n * denominator))
@@ -59,6 +59,7 @@ function pair(entries: [string,number][]): Transfer[] {
 export function suggestTransfers(balances: Map<string,number>): {transfers:Transfer[];exact:boolean} {
   const entries=[...balances].filter(([,value])=>value!==0).sort(([a],[b])=>a.localeCompare(b))
   if(entries.some(([,v])=>!Number.isSafeInteger(v))||entries.reduce((sum,[,v])=>sum+v,0)!==0)throw new Error('UNBALANCED')
+  if(!Number.isSafeInteger(entries.reduce((sum,[,value])=>sum+Math.max(0,value),0)))throw new Error('BALANCE_OVERFLOW')
   if(entries.length>16)return {transfers:pair(entries),exact:false}
   const size=1<<entries.length, sums=new Float64Array(size), groups=new Int8Array(size), previous=new Uint8Array(size)
   // A maximum partition into zero-sum groups minimizes the number of edges in a settlement.

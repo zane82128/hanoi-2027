@@ -281,3 +281,8 @@
 - [x] Playwright MCP 320/390/768/1440px 實際瀏覽與操作邀請、成員、活動視窗，無溢出；接受邀請亦實測。UI Guide 22 個截圖、11 分類、12 頁 PDF。
 - [x] 正式 Firebase `brohonaitrip` Firestore rules 編譯成功並發布。
 - [x] 正式網站部署 a0256fb，GitHub Pages build/deploy 成功：https://github.com/zane82128/hanoi-2027/actions/runs/51291944400。Playwright MCP 390/768/1440px 正式站驗證邀請登入入口、公開旅程六個日期可正常操作、訪客不可查看旅伴名單、無版面溢出。真實 Google 登入及正式旅程寫入未進行，三帳號資料寫入均於 Emulator 測試。
+
+## 14. 旅程分帳（2026-12-23）
+- 詳細已確認的資料表、四介面與分階段測試見 [分帳功能實作計畫](../prototype/分帳功能-實作計畫.md)。`tripSplit` 獨立帳本、虛擬成員、記帳鎖匯率、整數分攤、私有收據、付款結清與復原。
+- [x] 五階段 main 本機 commits，逐階段 build。40/40 Playwright，lint/build，Emulator 三分帳測試及既有回歸皆通過。Playwright MCP 四尺寸、四介面實際截圖及 UI Guide（26 畫面、14 頁 PDF）。
+- [ ] Firebase rules 與正式 Pages 部署及唯讀驗證。

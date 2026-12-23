@@ -4,9 +4,10 @@ import type { Editor } from '../../services/sharedItinerary'
 import type { Trip } from '../trips/tripModels'
 import { watchCompanions, type TripMember } from '../trips/tripCompanions'
 import { transitionView } from '../../shared/motion'
-import { computeBalances } from './splitMath'
-import { type Expense, type Ledger, type Participant, type Payment } from './splitModels'
-import { changeExpenseDeletion, syncParticipant, watchExpenses, watchLedger, watchPayments } from './splitService'
+import { computeBalances, suggestTransfers } from './splitMath'
+import { type Expense, type Ledger, type Participant, type Payment, type Transfer } from './splitModels'
+import { changeExpenseDeletion, markPayment, voidPayment, syncParticipant, watchExpenses, watchLedger, watchPayments } from './splitService'
+import SplitSettlement from './SplitSettlement'
 import ExpenseHistory from './ExpenseHistory'
 import { ExpenseEditor } from './ExpenseEditor'
 import { SplitOverview } from './SplitOverview'
@@ -15,7 +16,7 @@ import './split.css'
 export default function SplitPanel({trip,account,canEdit}: {trip:Trip;account:Editor;canEdit:boolean}){
   const [ledger,setLedger]=useState<Ledger|null|undefined>(undefined),[expenses,setExpenses]=useState<Expense[]|null>(null),[payments,setPayments]=useState<Payment[]|null>(null)
   const [editor,setEditor]=useState<Expense|true|null>(null),[notice,setNotice]=useState('')
-  const [tab,setTab]=useState<'overview'|'history'>('overview'),[focusId,setFocusId]=useState<string|null>(null),[deleteBusy,setDeleteBusy]=useState(false),[undo,setUndo]=useState<{id:string;version:number}|null>(null)
+  const [tab,setTab]=useState<'overview'|'history'|'settlement'>('overview'),[focusId,setFocusId]=useState<string|null>(null),[deleteBusy,setDeleteBusy]=useState(false),[undo,setUndo]=useState<{id:string;version:number}|null>(null)
   const [companions,setCompanions]=useState<TripMember[]|null>(null),[settings,setSettings]=useState(false),[error,setError]=useState(''),[retry,setRetry]=useState(0)
   useEffect(()=>{const fail=()=>setError('無法讀取分帳，請確認網路或旅伴權限。');const stops=[watchLedger(trip.id,setLedger,fail),watchExpenses(trip.id,setExpenses,fail),watchPayments(trip.id,setPayments,fail),watchCompanions(trip.id,setCompanions,fail)];return ()=>stops.forEach(stop=>stop())},[trip.id,retry])
   const currentMembers=useMemo(()=>{
@@ -30,16 +31,17 @@ export default function SplitPanel({trip,account,canEdit}: {trip:Trip;account:Ed
   },[ledger,currentMembers,companions,trip.owner,account.uid])
   useEffect(()=>{
     if(!ledger||!companions||!canEdit)return
-    const missing=Object.entries(currentMembers).filter(([id])=>!ledger.participants[id])
+    const missing=Object.entries(currentMembers).filter(([id,member])=>!ledger.participants[id]||(id===account.uid&&id===trip.owner&&(ledger.participants[id].name!==member.name||ledger.participants[id].photo!==member.photo)))
     if(!missing.length)return
     let active=true
     void (async()=>{try{for(const [id,member] of missing){if(!active)return;await syncParticipant(trip.id,id,member)}}catch{if(active)setError('無法同步分帳成員，請重試。')}})()
     return ()=>{active=false}
-  },[ledger,companions,canEdit,currentMembers,trip.id])
+  },[ledger,companions,canEdit,currentMembers,trip.id,trip.owner,account.uid])
   const activeExpenses=(expenses??[]).filter(expense=>!expense.deletedAt).sort((a,b)=>b.date.localeCompare(a.date)||(b.createdAt?.toMillis()??0)-(a.createdAt?.toMillis()??0))
   const balances=computeBalances(activeExpenses,payments??[],Object.keys(members))
+  const settlement=suggestTransfers(balances)
   useEffect(()=>{if(!undo)return;const timer=window.setTimeout(()=>setUndo(null),7000);return()=>window.clearTimeout(timer)},[undo])
-  function go(next:'overview'|'history',id:string|null=null){setFocusId(id);if(tab===next)return;transitionView(()=>setTab(next),undefined,'content',()=>window.scrollTo({top:0,behavior:'instant'}))}
+  function go(next:'overview'|'history'|'settlement',id:string|null=null){setFocusId(id);if(tab===next)return;transitionView(()=>setTab(next),undefined,'content',()=>window.scrollTo({top:0,behavior:'instant'}))}
   async function removeExpense(expense:Expense){
     if(!ledger||deleteBusy||!window.confirm(`刪除「${expense.title}」？可在 7 秒內復原。`))return
     setDeleteBusy(true);setError('')
@@ -50,12 +52,22 @@ export default function SplitPanel({trip,account,canEdit}: {trip:Trip;account:Ed
     setDeleteBusy(true);setError('')
     try{await changeExpenseDeletion(trip.id,undo.id,ledger.revision,undo.version,true);setUndo(null);setNotice('已復原支出。')}catch{setError('無法復原，可能已超時或帳目已有更新。')}finally{setDeleteBusy(false)}
   }
+  async function pay(transfer:Transfer){
+    if(!ledger||deleteBusy||!window.confirm('確認已完成這筆轉帳？'))return
+    setDeleteBusy(true);setError('')
+    try{await markPayment(trip.id,ledger.revision,transfer,crypto.randomUUID());setNotice('已記錄付款。')}catch{setError('付款未記錄，帳目可能已有更新，請確認最新結清建議。')}finally{setDeleteBusy(false)}
+  }
+  async function undoPayment(payment:Payment){
+    if(!ledger||deleteBusy||!window.confirm('撤銷這筆付款標記？'))return
+    setDeleteBusy(true);setError('')
+    try{await voidPayment(trip.id,ledger.revision,payment.id);setNotice('已撤銷付款標記。')}catch{setError('撤銷未完成，請確認最新帳目。')}finally{setDeleteBusy(false)}
+  }
   return <section className="split-panel">
     {error&&<div className="split-error" role="alert">{error}<button type="button" className="map" onClick={()=>{setError('');setRetry(value=>value+1)}}>重試</button></div>}
-    {ledger&&<div className="split-page-tabs split-segments"><button type="button" aria-pressed={tab==='overview'} onClick={()=>go('overview')}>總覽</button><button type="button" aria-pressed={tab==='history'} onClick={()=>go('history')}>明細</button></div>}
-    {ledger===undefined||expenses===null||payments===null?<p role="status">正在載入分帳…</p>:ledger?(tab==='history'?<ExpenseHistory trip={trip} expenses={activeExpenses} members={members} uid={account.uid} isOwner={trip.owner===account.uid} canEdit={canEdit} focusId={focusId} onEdit={setEditor} onDelete={expense=>void removeExpense(expense)} deleteBusy={deleteBusy}/>:<SplitOverview ledger={ledger} members={members} expenses={activeExpenses} balances={balances} uid={account.uid} canEdit={canEdit} onSettings={()=>setSettings(true)} onHistory={()=>go('history')} onExpense={id=>go('history',id)}/>):<div className="split-empty-hero"><ReceiptText size={46}/><h2>一起記錄旅程花費</h2><p>{canEdit?'先設定目的地幣別與時區，開始和旅伴分帳。':'等待旅程成員建立分帳。'}</p>{canEdit&&<button className="button" type="button" onClick={()=>setSettings(true)}>開始分帳</button>}</div>}
+    {ledger&&<div className="split-page-tabs split-segments"><button type="button" aria-pressed={tab==='overview'} onClick={()=>go('overview')}>總覽</button><button type="button" aria-pressed={tab==='history'} onClick={()=>go('history')}>明細</button><button type="button" aria-pressed={tab==='settlement'} onClick={()=>go('settlement')}>結清</button></div>}
+    {ledger===undefined||expenses===null||payments===null?<p role="status">正在載入分帳…</p>:ledger?(tab==='settlement'?<SplitSettlement title={trip.title} members={members} transfers={settlement.transfers} exact={settlement.exact} payments={payments} uid={account.uid} canEdit={canEdit} isOwner={trip.owner===account.uid} busy={deleteBusy} onPay={transfer=>void pay(transfer)} onVoid={payment=>void undoPayment(payment)}/>:tab==='history'?<ExpenseHistory trip={trip} expenses={activeExpenses} members={members} uid={account.uid} isOwner={trip.owner===account.uid} canEdit={canEdit} focusId={focusId} onEdit={setEditor} onDelete={expense=>void removeExpense(expense)} deleteBusy={deleteBusy}/>:<SplitOverview ledger={ledger} members={members} expenses={activeExpenses} balances={balances} uid={account.uid} canEdit={canEdit} onSettings={()=>setSettings(true)} onHistory={()=>go('history')} onSettle={()=>go('settlement')} onExpense={id=>go('history',id)}/>):<div className="split-empty-hero"><ReceiptText size={46}/><h2>一起記錄旅程花費</h2><p>{canEdit?'先設定目的地幣別與時區，開始和旅伴分帳。':'等待旅程成員建立分帳。'}</p>{canEdit&&<button className="button" type="button" onClick={()=>setSettings(true)}>開始分帳</button>}</div>}
     {notice&&<div role="status" className={undo?'gesture-toast split-undo':'split-notice'}>{notice}{undo&&<button type="button" disabled={deleteBusy} onClick={()=>void restoreExpense()}>復原</button>}</div>}
-    {ledger&&canEdit&&<button type="button" className="button split-fab" disabled={!ledger.participants[account.uid]} onClick={()=>setEditor(true)}><Plus size={21}/>記一筆</button>}
+    {ledger&&canEdit&&tab!=='settlement'&&<button type="button" className="button split-fab" disabled={!ledger.participants[account.uid]} onClick={()=>setEditor(true)}><Plus size={21}/>記一筆</button>}
     {editor&&ledger&&canEdit&&<ExpenseEditor trip={trip} ledger={ledger} members={members} uid={account.uid} expense={editor===true?undefined:editor} close={()=>setEditor(null)} onSaved={id=>{setNotice('已儲存支出。');go('history',id)}}/>}
     {settings&&canEdit&&<SplitMembersDialog tripId={trip.id} destination={trip.destination} ledger={ledger??null} members={members} isOwner={trip.owner===account.uid} close={()=>setSettings(false)}/>}
   </section>

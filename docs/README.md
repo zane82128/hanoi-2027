@@ -4,8 +4,8 @@
 
 | 文件 | 內容 |
 |---|---|
-| [UI Guide（HTML）](UI-Guide.html) | 互動介面命名圖鑑，22 個實際頁面與操作面板 |
-| [UI Guide（PDF）](UI-Guide.pdf) | 12 頁可列印版 |
+| [UI Guide（HTML）](UI-Guide.html) | 互動介面命名圖鑑，26 個實際頁面與操作面板 |
+| [UI Guide（PDF）](UI-Guide.pdf) | 14 頁可列印版 |
 | [Design System](misty-forest/DESIGN.md) | Misty Forest 現行設計規範 |
 | [Implementation Plan](misty-forest/implementation-plan.md) | 歷次實作、測試、效能與部署紀錄 |
 | [手機首頁](misty-forest/featured-dashboard-mobile.png) | 現行手機首頁實際畫面 |

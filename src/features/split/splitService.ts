@@ -1,6 +1,6 @@
-﻿import { connection } from '../../services/sharedItinerary'
+import { connection } from '../../services/sharedItinerary'
 import { emptyLedger, integer, validCurrency, validRate, validTimeZone, undoMilliseconds, type Expense, type ExpenseInput, type Ledger, type Participant, type Payment, type Rate, type Receipt, type Transfer } from './splitModels'
-import { convertToTwd, validateShares } from './splitMath'
+import { computeBalances, convertToTwd, suggestTransfers, validateShares } from './splitMath'
 import type { DocumentData, DocumentSnapshot } from 'firebase/firestore'
 async function client(){const value=await connection;if(!value)throw new Error('UNAVAILABLE');return value}
 const data=(snapshot:DocumentSnapshot<DocumentData>)=>snapshot.data()
@@ -66,6 +66,14 @@ export async function markPayment(tripId:string,expected:number,transfer:Transfe
   const {firestore,db,auth}=await client(),actor=auth.currentUser?.uid;if(!actor)throw new Error('SIGN_IN')
   if(!integer(transfer.amountTwd,1)||transfer.fromMemberId===transfer.toMemberId)throw new Error('INVALID_PAYMENT')
   const root=firestore.doc(db,'tripSplit',tripId),ref=firestore.doc(root,'payments',id)
+  if((await firestore.getDocFromServer(ref)).exists())return
+  const ledgerBefore=data(await firestore.getDocFromServer(root)) as Ledger|undefined
+  if(!ledgerBefore||ledgerBefore.revision!==expected)throw new Error('LEDGER_CHANGED')
+  const [expenseSnapshot,paymentSnapshot]=await Promise.all([firestore.getDocsFromServer(firestore.collection(root,'expenses')),firestore.getDocsFromServer(firestore.collection(root,'payments'))])
+  const latest=data(await firestore.getDocFromServer(root)) as Ledger|undefined
+  if(!latest||latest.revision!==expected)throw new Error('LEDGER_CHANGED')
+  const currentTransfers=suggestTransfers(computeBalances(expenseSnapshot.docs.map(doc=>({...doc.data(),id:doc.id}) as Expense),paymentSnapshot.docs.map(doc=>({...doc.data(),id:doc.id}) as Payment),Object.keys(latest.participants))).transfers
+  if(!currentTransfers.some(item=>item.fromMemberId===transfer.fromMemberId&&item.toMemberId===transfer.toMemberId&&item.amountTwd===transfer.amountTwd))throw new Error('LEDGER_CHANGED')
   await firestore.runTransaction(db,async tx=>{
     const ledger=data(await tx.get(root)) as Ledger|undefined,prior=await tx.get(ref)
     if(prior.exists())return

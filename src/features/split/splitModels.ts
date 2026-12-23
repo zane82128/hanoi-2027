@@ -51,7 +51,7 @@ export function parseRate(input: string, source = '手動輸入', quotedAt = Dat
   const rate = {numerator,denominator,source,quotedAt}
   return validRate(rate) ? rate : null
 }
-export const rateText = (rate: Rate) => String(rate.numerator / rate.denominator)
+export const rateText = (rate: Rate) => (rate.numerator / rate.denominator).toFixed(8).replace(/\.?0+$/,'')
 export const twdRate = (): Rate => ({numerator:1,denominator:1,source:'TWD',quotedAt:Date.now()})
 export function parseAmount(input: string, scale: number): number | null {
   if (!/^\d+(?:\.\d+)?$/.test(input.trim())) return null
