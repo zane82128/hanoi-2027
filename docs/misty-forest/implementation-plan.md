@@ -256,6 +256,10 @@
 - [x] `theme.css` 清晰圓角主圖、局部深綠漸層、大標題、倒數膠囊、箭頭及暖霧白精簡列表。保留照片來源、更多操作和無照片綠色 fallback。
 - [x] Playwright MCP 本機 demo 320/390/768/1440px 五筆旅程無橫向溢出；單一進行中無照片及長名稱、更多（含桌面主圖）、新增、AI 面板、日期切換、資料及更多均操作通過。修正長標題空間、圖示對比及選單堆疊。
 - [x] 最新 npm test 28/28、lint/build、route-loading 1/1、AI worker 2/2、guide-flow 1/1 通過。維持原權限、資料與即時訂閱，未新增套件。獨立 Code Review 已處理發現事項。
-- [ ] 正式部署及公開網站確認。
+- [x] 正式部署及公開網站確認。
 
 實際 demo 截圖：[手機](featured-dashboard-mobile.png)、[桌面](featured-dashboard-desktop.png)、[單一](featured-dashboard-single.png)。正式帳號首頁無法以真實 Google 登入測試；採 Firebase demo 驗證。照片沿用實際素材，因此和示意圖的構圖色澤會因旅程照片不同。
+
+- 補充 demo 驗證空首頁及僅有已結束/待安排行程，正確分組且沒有主封面。
+- 正式版本 c7dac99：GitHub Actions build/deploy 成功 https://github.com/zane82128/hanoi-2027/actions/runs/51267947982。Playwright MCP 390/768/1440px 確認新版 CSS/JS、公開旅程往返無 loader、無溢出。
+
