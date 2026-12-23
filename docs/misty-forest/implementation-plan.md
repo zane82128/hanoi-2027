@@ -268,4 +268,7 @@
 - [x] Playwright MCP 測試 320/390/768/1440px 無溢出，實際操作交換 1/2 和 1/3、復原、關閉，並擷取三個狀態。獨立 code review 修正拖曳焦點、舊 FLIP 動畫中斷、抓取圖示對齊及頂部剪裁。
 - [x] `tests/day-order.check.mjs` 驗證 mouse、touch、鍵盤、取消、復原、離線失敗復原、自動捲動、重載後排序及唯讀訪客。完整 Day 物件不變。既有 28 個 Playwright、route-loading、AI Worker、guide-flow、lint/build 通過。
 - [x] UI Guide 18 個介面、9 分類、10 頁 PDF，新增日期排序拖曳與完成畫面。
-- [ ] 正式部署及唯讀驗證。
+- [x] 正式部署及唯讀驗證。
+
+- [x] 正式部署 8cfbc6e，GitHub Actions 成功：https://github.com/zane82128/hanoi-2027/actions/runs/51276244786
+- [x] 正式網站 Playwright MCP 390/768/1440px：新版日期視窗、六天資料、單一選取標記、訪客無排序控制、日期切換正確、無橫向溢出。寫入、離線復原及版本衝突使用本機 Firebase emulator 驗證。
