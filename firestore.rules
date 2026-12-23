@@ -122,9 +122,55 @@ service cloud.firestore {
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['days', 'places', 'revision', 'updatedAt'])));
 
     }
+    function contactPath(id, uid) { return /databases/$(database)/documents/tripMemberContacts/$(id)/members/$(uid); }
+    function notificationPath(owner, event) { return /databases/$(database)/documents/tripNotifications/$(owner)/entries/$(event); }
+    function activityPath(id,event) { return /databases/$(database)/documents/tripActivities/$(id)/entries/$(event); }
+    function freshJoin(tripId, uid, event) {
+      return googleUser() && uid == request.auth.uid && !ownerOf(tripId)
+        && !exists(memberPath(tripId,uid))
+        && getAfter(memberPath(tripId,uid)).data.joinEventId == event
+        && getAfter(memberPath(tripId,uid)).data.joinedAt == request.time;
+    }
+    function validLinkMember(d,id) {
+      let contact = getAfter(contactPath(d.tripId,d.uid)).data;
+      let note = getAfter(notificationPath(get(tripPath(d.tripId)).data.owner,d.joinEventId)).data;
+      return d.keys().hasOnly(['tripId','uid','role','name','photo','joinedVia','joinEventId','joinedAt'])
+        && id == d.tripId + '_' + d.uid && d.uid == request.auth.uid && d.role == 'edit'
+        && d.joinedVia == 'edit_link' && d.joinedAt == request.time && validActorName(d.name)
+        && d.photo is string && d.photo.size() <= 2048 && d.joinEventId.matches('^[A-Za-z0-9]{20}$')
+        && v2(get(tripPath(d.tripId)).data) && !ownerOf(d.tripId)
+        && contact.email == request.auth.token.email && contact.joinEventId == d.joinEventId
+        && get(settingsPath(d.tripId)).data.editLinkToken == contact.token
+        && getAfter(settingsPath(d.tripId)).data.editLinkToken == contact.token
+        && get(editPath(contact.token)).data.tripId == d.tripId
+        && note.actorUserId == d.uid && note.createdAt == request.time
+        && getAfter(activityPath(d.tripId,d.joinEventId)).data.actor == d.uid;
+    }
+    match /tripMemberContacts/{id}/members/{uid} {
+      allow get: if ownerOf(id) || (googleUser() && request.auth.uid == uid);
+      allow list: if ownerOf(id);
+      allow create, update: if freshJoin(id,uid,request.resource.data.joinEventId)
+        && request.resource.data.keys().hasOnly(['email','joinEventId','token'])
+        && request.resource.data.email == request.auth.token.email
+        && get(settingsPath(id)).data.editLinkToken == request.resource.data.token;
+      allow delete: if ownerOf(id);
+    }
+    match /tripNotifications/{owner}/entries/{event} {
+      allow read: if googleUser() && request.auth.uid == owner;
+      allow create: if freshJoin(request.resource.data.tripId,request.resource.data.actorUserId,event)
+        && owner == get(tripPath(request.resource.data.tripId)).data.owner
+        && request.resource.data.keys().hasOnly(['type','tripId','actorUserId','actorName','actorEmail','actorPhoto','joinedVia','createdAt','readAt','handledAt','joinEventId'])
+        && request.resource.data.type == 'member_joined' && request.resource.data.joinedVia == 'edit_link'
+        && request.resource.data.joinEventId == event && request.resource.data.createdAt == request.time
+        && request.resource.data.readAt == null && request.resource.data.handledAt == null
+        && request.resource.data.actorEmail == request.auth.token.email
+        && request.resource.data.actorName == getAfter(memberPath(request.resource.data.tripId,request.auth.uid)).data.name
+        && request.resource.data.actorPhoto == getAfter(memberPath(request.resource.data.tripId,request.auth.uid)).data.photo;
+    }
     match /tripMembers/{id} {
       allow get: if googleUser() && (id.matches('^[A-Za-z0-9]{20}_' + request.auth.uid + '$') || collaborator(resource.data.tripId));
       allow list: if googleUser() && (resource.data.uid == request.auth.uid || collaborator(resource.data.tripId));
+      allow create: if googleUser() && validLinkMember(request.resource.data,id);
       allow create: if googleUser() && validMember(request.resource.data, id)
         && exists(tripPath(request.resource.data.tripId)) && !ownerOf(request.resource.data.tripId)
         && !v2(get(tripPath(request.resource.data.tripId)).data)
@@ -139,9 +185,9 @@ service cloud.firestore {
       allow delete: if ownerOf(resource.data.tripId);
     }
     match /tripInvites/{id} {
-      allow get: if ownerOf(resource.data.tripId) || inviteRecipient(resource.data);
+      allow get: if !v2(get(tripPath(resource.data.tripId)).data) && (ownerOf(resource.data.tripId) || inviteRecipient(resource.data));
       allow list: if ownerOf(resource.data.tripId);
-      allow create: if validInvite(request.resource.data) && ownerOf(request.resource.data.tripId);
+      allow create: if validInvite(request.resource.data) && ownerOf(request.resource.data.tripId) && !v2(get(tripPath(request.resource.data.tripId)).data);
       allow update: if inviteRecipient(resource.data) && resource.data.acceptedBy == ''
         && resource.data.expiresAt > request.time.toMillis()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['acceptedBy'])
@@ -165,7 +211,8 @@ service cloud.firestore {
           && exists(invitePath(id)) && get(invitePath(id)).data.tripId == tripId
           && get(invitePath(id)).data.acceptedBy == ''
           && getAfter(invitePath(id)).data.acceptedBy == request.auth.uid
-          && getAfter(memberPath(tripId, request.auth.uid)).data.inviteId == id));
+          && getAfter(memberPath(tripId, request.auth.uid)).data.inviteId == id)
+        || (request.resource.data.revision == 0 && request.resource.data.summary == '加入旅程' && freshJoin(tripId,request.auth.uid,id)));
     }
     match /tripPresence/{tripId}/users/{uid} {
       allow read: if collaborator(tripId);
@@ -327,7 +374,7 @@ service cloud.firestore {
         && tripId.matches('[A-Za-z0-9]{20}')
         && request.resource.data.keys().hasOnly(['addedAt'])
         && request.resource.data.addedAt == request.time
-        && get(/databases/$(database)/documents/trips/$(tripId)).data.sharing in ['view', 'edit'];
+        && (collaborator(tripId) || (!v2(get(tripPath(tripId)).data) && get(tripPath(tripId)).data.sharing in ['view','edit']));
     }
     match /deletedTrips/{tripId} {
       allow create: if googleUser()

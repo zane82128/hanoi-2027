@@ -1,3 +1,5 @@
+import TripSharedView from '../features/trips/TripSharedView'
+import TripEditLinkLanding from '../features/trips/TripEditLinkLanding'
 import { InvitePage } from '../features/trips/TripMembers'
 import { transitionView } from '../shared/motion'
 import { useEffect, useState } from 'react'
@@ -193,6 +195,12 @@ export default function App() {
     window.addEventListener('hashchange', updateRoute)
     return () => window.removeEventListener('hashchange', updateRoute)
   }, [])
+  const sharedRoute = hash.match(/^#shared\/([A-Za-z0-9]{20})\/(view|edit)\/([A-Za-z0-9_-]{43})$/)
+  const legacyRoute = hash.match(/^#shared\/([A-Za-z0-9]{20})\/legacy$/)
+  if (sharedRoute) return sharedRoute[2] === 'edit'
+    ? <TripEditLinkLanding key={hash} id={sharedRoute[1]} token={sharedRoute[3]} />
+    : <TripSharedView key={hash} id={sharedRoute[1]} token={sharedRoute[3]} />
+  if (legacyRoute) return <TripSharedView key={hash} id={legacyRoute[1]} token={legacyRoute[1]} legacy />
   const inviteRoute = hash.match(/^#invite\/([A-Za-z0-9]{20})$/)
   if (inviteRoute) return <InvitePage key={inviteRoute[1]} id={inviteRoute[1]} />
   const tripRoute = hash.match(/^#trip\/([A-Za-z0-9]{20})(?:\/(edit|settings))?$/)

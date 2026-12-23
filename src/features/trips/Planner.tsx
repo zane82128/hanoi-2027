@@ -135,8 +135,9 @@ function TripRoute({ active, seed, id, editMode, openSettings, account, accountC
   </>
   if (!trip) return <div className="trip-loading" role="status"><p>正在載入旅程…</p><div aria-hidden="true" className="trip-loading-cover" />{[1,2,3].map(row => <div aria-hidden="true" className="trip-loading-row" key={row} />)}</div>
   const isOwner = !!account?.allowed && account.uid === trip.owner
+  if (!isOwner && account?.allowed && member === undefined) return <p role="status">正在確認旅程權限…</p>
   if (!isOwner && trip.sharing === 'private' && !member) return <><h1>旅程存取權限已撤銷</h1><a className="map" href="#trips">回我的旅程</a></>
-  return <TripWorkspace trip={trip} isOwner={isOwner} uid={account?.allowed ? account.uid : null} editMode={editMode} openSettings={openSettings} canEdit={isOwner || (!!account?.allowed && (member ? member.role === 'edit' : member === null && trip.sharing === 'edit'))} member={member ?? null} accountControl={accountControl} onDirty={onDirty} />
+  return <TripWorkspace trip={trip} isOwner={isOwner} uid={account?.allowed ? account.uid : null} editMode={editMode} openSettings={openSettings} canEdit={isOwner || (!!account?.allowed && (member ? member.role === 'edit' : member === null && !trip.sharingVersion && trip.sharing === 'edit'))} member={member ?? null} accountControl={accountControl} onDirty={onDirty} />
 }
 
 function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, accountControl, onDirty, member }: { trip: Trip; member: TripMember | null; isOwner: boolean; uid: string | null; editMode: boolean; openSettings:boolean; canEdit: boolean; accountControl: AccountControl; onDirty: (value: boolean) => void }) {
@@ -519,7 +520,7 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
                 showEditorTool('settings', true)
               })}><Settings2 size={17} />旅程設定</button>
               : <a href={tripLink(current.id, true)}><Settings2 size={17} />編輯分享權限</a>)}
-            {!isOwner && uid && current.sharing !== 'private' && <FavoriteTripButton uid={uid} id={current.id} />}
+            {!isOwner && uid && (member || current.sharing !== 'private') && <FavoriteTripButton uid={uid} id={current.id} />}
             {current.id === hanoiTripId && <a href="#trip-info"><FileText size={17} />河內旅遊資料</a>}
 
 

@@ -1,8 +1,9 @@
+import { validShareToken, validTripId } from './tripSharingModels'
 import { connection } from '../../services/sharedItinerary'
 import type { Trip } from './tripModels'
 
 export type MemberRole = 'view' | 'edit'
-export interface TripMember { tripId: string; uid: string; role: MemberRole; name: string; photo: string; inviteId: string; joinedAt?: { toMillis(): number } }
+export interface TripMember { tripId: string; uid: string; role: MemberRole; name: string; photo: string; inviteId?: string; joinedVia?: 'edit_link'; joinEventId?: string; joinedAt?: { toMillis(): number } }
 export interface TripInvite { tripId: string; title: string; role: MemberRole; email: string; acceptedBy: string; expiresAt: number }
 export interface TripActivity { id: string; actor: string; name: string; summary: string; revision: number; at?: { toMillis(): number } }
 export interface TripPresence { uid: string; name: string; photo: string; at?: { toMillis(): number } }
@@ -128,4 +129,29 @@ export function activitySummary(before: Trip, after: Trip) {
   if (JSON.stringify(before.places) !== JSON.stringify(after.places)) changes.push('更新地點資料')
   if (before.sharing !== after.sharing) changes.push('修改分享權限')
   return (changes.join('、') || '更新旅程內容').slice(0, 500)
+}
+
+
+export async function acceptEditLink(tripId: string, token: string) {
+  if (!validTripId(tripId) || !validShareToken(token)) throw new Error('INVALID_LINK')
+  const { firestore, db, auth } = await client()
+  const user = auth.currentUser
+  if (!user?.email || !user.emailVerified) throw new Error('SIGN_IN')
+  const event = firestore.doc(firestore.collection(db, 'tripActivities', tripId, 'entries')).id
+  const name = (user.displayName || user.email).slice(0, 254)
+  const photo = user.photoURL || ''
+  const email = user.email
+  return firestore.runTransaction(db, async tx => {
+    const link = (await tx.get(firestore.doc(db, 'tripEditLinks', token))).data()
+    if (!link || link.tripId !== tripId) throw new Error('INVALID_LINK')
+    const member = firestore.doc(db, 'tripMembers', memberKey(tripId, user.uid))
+    const existing = await tx.get(member)
+    if (link.ownerUid === user.uid || existing.exists()) return tripId
+    const at = firestore.serverTimestamp()
+    tx.set(member, {tripId, uid:user.uid, role:'edit', name, photo, joinedVia:'edit_link', joinEventId:event, joinedAt:at})
+    tx.set(firestore.doc(db,'tripMemberContacts',tripId,'members',user.uid),{email, joinEventId:event, token})
+    tx.set(firestore.doc(db,'tripNotifications',link.ownerUid,'entries',event),{type:'member_joined',tripId,actorUserId:user.uid,actorName:name,actorEmail:email,actorPhoto:photo,joinedVia:'edit_link',createdAt:at,readAt:null,handledAt:null,joinEventId:event})
+    tx.set(firestore.doc(db,'tripActivities',tripId,'entries',event),{actor:user.uid,name,summary:'加入旅程',revision:0,at})
+    return tripId
+  })
 }

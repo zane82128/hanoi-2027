@@ -3,7 +3,7 @@
 ## 狀態與授權
 使用者已確認計畫並多次明確授權：立即在 main 完成四階段實作、個別可 build 的 commits、測試、lint、build、Code Review、正式部署及部署後驗證。執行時不需再次詢問或等待。這次 handoff turn 僅新增本文件，沒有修改產品程式碼。
 
-**目前實作進度：1/4。** 先前已完成盤點、研究原型程式與設計計畫；開始實作的回合只讀取原始碼後提前結束。沒有雙連結產品程式碼、資料庫遷移、相關 commit、測試結果或部署。下一 Session 應立即開始 Phase 1 的實際修改。
+**目前實作進度：2/4。** 先前已完成盤點、研究原型程式與設計計畫；開始實作的回合只讀取原始碼後提前結束。沒有雙連結產品程式碼、資料庫遷移、相關 commit、測試結果或部署。下一 Session 應立即開始 Phase 1 的實際修改。
 
 ## 目標與規格來源
 - [原始交接規格](../prototype/分享權限雙連結-Codex實作交接.md)：需求及八項驗收的權威來源。
@@ -64,4 +64,10 @@
 - 編輯 token 對照額外保存 ownerUid，供後續受規則驗證的原子通知使用。
 - Demo Emulator 已啟動，sharing-migration.check.mjs、sharing-dual-link.check.mjs、npm run lint、npm run build 均 exit 0。build 有既有 chunk size warning。尚未部署。
 - 後續 Phase 2–4、完整回歸、review、部署仍待完成。
+
+
+## Phase 2 實作紀錄
+- 新增 view/edit/legacy 路由、唯讀頁面、Google 登入自動加入、原子成員/聯絡資料/活動/通知交易。
+- Emulator sharing-dual-link.check.mjs 及 Playwright sharing-routes.check.mjs 成功；匿名唯讀、通知去重、降級不可升權、關閉即時生效。npm run lint、npm run build exit 0。
+- 尚待 Phase 3 設定介面、Phase 4 通知操作、完整回歸與部署。
 
