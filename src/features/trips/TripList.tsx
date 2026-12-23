@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { CalendarDays, Ellipsis, Share2, Settings2, Plus, Sparkles, Trash2 } from 'lucide-react'
+import { createPortal } from 'react-dom'
+import { ArrowRight, ChevronRight, Clock3, MapPin, CalendarDays, Ellipsis, Share2, Settings2, Plus, Sparkles, Trash2 } from 'lucide-react'
 import { sharedEnabled, type Editor } from '../../services/sharedItinerary'
 import { createTrip, deleteTrip, tripLink, watchOwnedTrips, tripDate, tripShareLink, watchFavoriteIds, watchTrip, setTripFavorite, type Trip } from './trips'
 import AiTripImport from '../ai/AiTripImport'
@@ -7,7 +8,7 @@ import { aiImportEnabled } from '../../services/aiImport'
 import TripToolbarMenu from './TripToolbarMenu'
 import { DayEditor, dayCover } from './TripDays'
 
-export default function TripList({ active, onOpenOwned, account, signIn, authBusy }: { active:boolean; onOpenOwned:(trip:Trip)=>void; account: Editor | null; signIn:()=>Promise<void>; authBusy:boolean }) {
+export default function TripList({ active, actionsTarget, onOpenOwned, account, signIn, authBusy }: { active:boolean; actionsTarget:HTMLDivElement|null; onOpenOwned:(trip:Trip)=>void; account: Editor | null; signIn:()=>Promise<void>; authBusy:boolean }) {
   const [trips, setTrips] = useState<Trip[] | null>(null)
   const [favoriteIds,setFavoriteIds]=useState<string[]>([])
   const [favorites,setFavorites]=useState<Record<string,Trip>>({})
@@ -30,7 +31,15 @@ export default function TripList({ active, onOpenOwned, account, signIn, authBus
   if (!active) return null
   const visibleTrips=[...new Map([...Object.values(favorites).filter(trip=>favoriteIds.includes(trip.id)),...(trips??[])].map(trip=>[trip.id,trip])).values()].sort((a,b)=>compareTrips(a,b,clockTime))
 
-  const featuredId = visibleTrips.find(trip => tripStatus(trip, clockTime).rank < 2)?.id
+  const featured = visibleTrips.find(trip => tripStatus(trip, clockTime).rank < 2)
+  const now = new Date(clockTime)
+  const hour = now.getHours()
+  const greeting = hour >= 5 && hour < 11 ? '早安' : hour >= 11 && hour < 18 ? '午安' : '晚安'
+  const today = new Intl.DateTimeFormat('zh-TW', {month:'long', day:'numeric'}).format(now) + ' · ' + new Intl.DateTimeFormat('zh-TW', {weekday:'long'}).format(now)
+  const groups = ['進行中','即將出發','已結束','待安排'].map((label, rank) => ({label, trips:visibleTrips.filter(trip => trip.id !== featured?.id && tripStatus(trip,clockTime).rank === rank)}))
+  function renderCard(trip:Trip, isFeatured=false) {
+    return <TripCard key={trip.id} trip={trip} featured={isFeatured} now={clockTime} onOpen={trip.owner===uid?()=>onOpenOwned(trip):undefined} onDelete={trip.owner===uid?()=>void remove(trip):undefined} onUnfavorite={uid && trip.owner!==uid?()=>void setTripFavorite(uid,trip.id,false).catch(()=>setError('\u53d6\u6d88\u6536\u85cf\u5931\u6557。')):undefined} deleting={deleting === trip.id} deleteDisabled={deleting !== null} />
+  }
 
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -61,13 +70,13 @@ export default function TripList({ active, onOpenOwned, account, signIn, authBus
     }
   }
   return <>
-    <div className="planner-list-header">
-      {(uid || !sharedEnabled) && <h1>我的旅程</h1>}
-      {uid && <div className="actions">
-        <button className="button dashboard-add" type="button" aria-label="新增旅程" title="新增旅程" aria-expanded={panel === 'create'} aria-controls="new-trip-panel" onClick={() => setPanel(panel === 'create' ? null : 'create')}><Plus size={24} aria-hidden="true"/></button>
-        {aiImportEnabled && <button className="map planner-secondary" type="button" aria-label="AI 匯入行程" title="AI 匯入行程" aria-expanded={panel === 'import'} aria-controls="import-trip-panel" onClick={() => setPanel(panel === 'import' ? null : 'import')}><Sparkles size={19} aria-hidden="true"/>AI</button>}
-      </div>}
+    <div className="planner-list-header" data-home-greeting={!!uid}>
+      {uid ? <div className="dashboard-greeting"><h1>{greeting}，準備好出發了嗎？</h1><time dateTime={now.toLocaleDateString('sv-SE')}>{today}</time></div> : !sharedEnabled && <h1>我的旅程</h1>}
     </div>
+    {uid && actionsTarget && createPortal(<div className="dashboard-actions">
+        <button className="button dashboard-add" type="button" aria-label="新增旅程" title="新增旅程" aria-expanded={panel === 'create'} aria-controls="new-trip-panel" onClick={() => setPanel(panel === 'create' ? null : 'create')}><Plus size={24} aria-hidden="true"/></button>
+        {aiImportEnabled && <button className="map planner-secondary" type="button" aria-label="AI 匯入行程" title="AI 匯入行程" aria-expanded={panel === 'import'} aria-controls="import-trip-panel" onClick={() => setPanel(panel === 'import' ? null : 'import')}><Sparkles size={19} aria-hidden="true"/></button>}
+      </div>,actionsTarget)}
     {uid ? <div id="new-trip-panel" className="motion-panel" data-expanded={panel === 'create'} inert={panel !== 'create'} aria-hidden={panel !== 'create'}><div><form className="panel planner-create" onSubmit={create}>
       <label>旅程名稱<input value={title} onChange={event => setTitle(event.target.value)} placeholder="例如：東京自由行" maxLength={100} required /></label>
       <button className="button" disabled={creating || !title.trim()}>{creating ? '建立中' : '建立旅程'}</button>
@@ -78,7 +87,8 @@ export default function TripList({ active, onOpenOwned, account, signIn, authBus
       <AiTripImport uid={uid} close={()=>setPanel(null)} renderDay={(day, change) => <DayEditor key={day.id} day={day} change={change} />} />
     </div></div>}
     <div className="planner-list">
-      {uid && visibleTrips.map((trip, index) => <TripCard key={trip.id} trip={trip} featured={trip.id === featuredId} reverse={(index - (featuredId ? 1 : 0)) % 2 === 1} now={clockTime} onOpen={trip.owner===uid?()=>onOpenOwned(trip):undefined} onDelete={trip.owner===uid?()=>void remove(trip):undefined} onUnfavorite={trip.owner!==uid?()=>void setTripFavorite(uid,trip.id,false).catch(()=>setError('取消收藏失敗。')):undefined} deleting={deleting === trip.id} deleteDisabled={deleting !== null} />)}
+      {uid && featured && renderCard(featured,true)}
+      {uid && groups.some(group=>group.trips.length) && <div className="dashboard-groups">{groups.filter(group=>group.trips.length).map(group=><section className="dashboard-group" key={group.label}><h2>{group.label}</h2><div className="dashboard-group-list">{group.trips.map(trip=>renderCard(trip))}</div></section>)}</div>}
       {uid && trips && visibleTrips.length === 0 && <p>還沒有旅程，建立你的第一趟旅行吧。</p>}
       {!sharedEnabled && <a className="panel planner-card" href="#itinerary"><CalendarDays size={24} />HANOI 2027 · 河內旅遊手冊</a>}
     </div>
@@ -99,7 +109,7 @@ function compareTrips(a: Trip, b: Trip, now:number) {
   const first = tripStatus(a,now), second = tripStatus(b,now)
   return first.rank-second.rank || first.distance-second.distance || a.title.localeCompare(b.title,'zh-TW')
 }
-function TripCard({ trip, featured, reverse, now, onOpen, onDelete, onUnfavorite, deleting, deleteDisabled }: {trip: Trip; featured:boolean; reverse:boolean; now:number; onOpen?:()=>void; onDelete?: () => void; onUnfavorite?:()=>void; deleting: boolean; deleteDisabled: boolean}) {
+function TripCard({ trip, featured, now, onOpen, onDelete, onUnfavorite, deleting, deleteDisabled }: {trip: Trip; featured:boolean; now:number; onOpen?:()=>void; onDelete?: () => void; onUnfavorite?:()=>void; deleting: boolean; deleteDisabled: boolean}) {
   const status = tripStatus(trip,now)
   const [copied,setCopied]=useState(false)
   const [share,setShare]=useState('')
@@ -109,10 +119,11 @@ function TripCard({ trip, featured, reverse, now, onOpen, onDelete, onUnfavorite
   const endDate = tripDate(trip.startDate, trip.days.length - 1)
   const startYear = new Date(trip.startDate).getUTCFullYear()
   const formatDate = (date: string, referenceYear: number) => date && Number.isFinite(Date.parse(date)) ? new Intl.DateTimeFormat('zh-TW',{month:'long',day:'numeric',timeZone:'UTC',...(new Date(date).getUTCFullYear() !== referenceYear ? {year:'numeric'} : {})}).format(new Date(date)) : ''
-  return <article className="panel planner-card dashboard-card" data-active={status.rank === 0} data-featured={featured} data-reverse={reverse} data-ended={status.rank === 2} data-photo={!!photo}>
+  return <article className="panel planner-card dashboard-card" data-active={status.rank === 0} data-featured={featured} data-ended={status.rank === 2} data-photo={!!photo}>
     <a className="planner-card-view" href={tripLink(trip.id)} onClick={event=>{if(!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey)onOpen?.()}}>
       <span className="dashboard-photo">{photo ? <img src={photo.src} alt={photo.subject} loading={featured?'eager':'lazy'} fetchPriority={featured?'high':'auto'} decoding="async" referrerPolicy="no-referrer" onError={()=>setFailed(photo.src)}/> : <CalendarDays size={36} aria-hidden="true"/>}</span>
-      <span className="dashboard-trip-copy"><strong>{trip.title}</strong><small>{[trip.startDate && [formatDate(trip.startDate,new Date(now).getFullYear()),formatDate(endDate,startYear)].filter(Boolean).join(' – '), `${trip.days.length} 天`].filter(Boolean).join(' · ')}</small>{trip.destination && <small>{trip.destination}</small>}<span className="planner-sharing">{status.label}</span></span>
+      <span className="dashboard-trip-copy"><strong>{trip.title}</strong><small>{[trip.startDate && [formatDate(trip.startDate,new Date(now).getFullYear()),formatDate(endDate,startYear)].filter(Boolean).join(' – '), `${trip.days.length} 天`].filter(Boolean).join(' · ')}</small>{trip.destination && <small className="dashboard-destination">{featured && <MapPin size={15} aria-hidden="true"/>}{trip.destination}</small>}{!featured && status.rank !== 1 && <span className="planner-sharing">{status.label}</span>}</span>
+      {featured ? <><span className="dashboard-countdown"><Clock3 size={16} aria-hidden="true"/>{status.label}</span><span className="dashboard-enter" aria-hidden="true"><ArrowRight size={22}/></span></> : <span className="dashboard-enter" aria-hidden="true"><ChevronRight size={18}/></span>}
     </a>
     {photo?.credit && <a className="dashboard-credit" href={photo.credit} aria-label={`${photo.subject}照片來源`} title="照片來源" target="_blank" rel="noreferrer"><span>ⓘ</span></a>}
     <TripToolbarMenu label={`${trip.title} 更多操作`} icon={<Ellipsis size={24} />}>

@@ -31,6 +31,7 @@ export default function Planner({ tripId, editMode, openSettings = false }: { tr
   const [authBusy, setAuthBusy] = useState(false)
   const [authError, setAuthError] = useState('')
   const [hasDraft, setHasDraft] = useState(false)
+  const [dashboardActions, setDashboardActions] = useState<HTMLDivElement | null>(null)
   // Retain one server-confirmed trip listener and the dashboard listener during navigation.
   const [lastTripId, setLastTripId] = useState(tripId)
   const [ownedSeed, setOwnedSeed] = useState<Trip | null>(null)
@@ -71,12 +72,12 @@ export default function Planner({ tripId, editMode, openSettings = false }: { tr
   return <>
     <header className="site-header planner-header"><div className="shell header-inner">
       <a className="brand" href="#trips" aria-label="我的旅程"><span className="planner-brand-mark" aria-hidden="true"><BriefcaseBusiness size={34} strokeWidth={1.5}/><Compass size={17} strokeWidth={1.5}/></span></a>
-      <AccountMenu account={account} busy={authBusy} change={changeAccount} />
+      <div className="dashboard-header-tools"><div className="dashboard-header-actions" ref={setDashboardActions} /><AccountMenu account={account} busy={authBusy} change={changeAccount} /></div>
     </div></header>
     <main className="shell planner-main">
       {authError && <p role="alert">{authError}</p>}
       {!authReady ? <p role="status">正在確認登入狀態…</p> : <>
-        {dashboardVisited && <TripList key={`dashboard:${accountKey}`} active={!tripId} onOpenOwned={setOwnedSeed} account={account} signIn={changeAccount} authBusy={authBusy} />}
+        {dashboardVisited && <TripList key={`dashboard:${accountKey}`} active={!tripId} actionsTarget={dashboardActions} onOpenOwned={setOwnedSeed} account={account} signIn={changeAccount} authBusy={authBusy} />}
         {lastTripId && <TripRoute key={`${lastTripId}:${accountKey}`} active={tripId === lastTripId} seed={ownedSeed} id={lastTripId} editMode={editMode} openSettings={openSettings} account={account} accountControl={{ account, busy: authBusy, change: changeAccount }} onDirty={setHasDraft} />}
       </>}
     </main>

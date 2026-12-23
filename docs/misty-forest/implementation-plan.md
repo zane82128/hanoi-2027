@@ -248,3 +248,14 @@
 - 正式公開旅程返回首頁再開啟三次，內容出現時間25/27/16ms，均未產生 loader，原本約2173/382/267ms loader；既有過場結束約280ms。資料/日期切換仍無 loader。首次測試連線重置，重試通過。
 - 最新 npm test 28/28、route-loading 1/1、lint/build 通過；實體手機、真實登入帳號與 GPU 仍需實機量測。
 
+
+## 10. 首頁主旅程儀表板
+
+- [x] `Planner.tsx`：首頁上方操作 slot，`TripList.tsx` 以 portal 保留原新增/AI 回呼與面板。
+- [x] 依當地時間問候及日期；沿用原旅程排序、主旅程條件、出發倒數及進行中狀態。其他旅程四類分組，空類別不渲染。
+- [x] `theme.css` 清晰圓角主圖、局部深綠漸層、大標題、倒數膠囊、箭頭及暖霧白精簡列表。保留照片來源、更多操作和無照片綠色 fallback。
+- [x] Playwright MCP 本機 demo 320/390/768/1440px 五筆旅程無橫向溢出；單一進行中無照片及長名稱、更多（含桌面主圖）、新增、AI 面板、日期切換、資料及更多均操作通過。修正長標題空間、圖示對比及選單堆疊。
+- [x] 最新 npm test 28/28、lint/build、route-loading 1/1、AI worker 2/2、guide-flow 1/1 通過。維持原權限、資料與即時訂閱，未新增套件。獨立 Code Review 已處理發現事項。
+- [ ] 正式部署及公開網站確認。
+
+實際 demo 截圖：[手機](featured-dashboard-mobile.png)、[桌面](featured-dashboard-desktop.png)、[單一](featured-dashboard-single.png)。正式帳號首頁無法以真實 Google 登入測試；採 Firebase demo 驗證。照片沿用實際素材，因此和示意圖的構圖色澤會因旅程照片不同。
