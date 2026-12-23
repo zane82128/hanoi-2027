@@ -73,9 +73,9 @@ export async function acceptInvite(id: string) {
       return invite.tripId
     }
     if (existing.exists()) throw new Error('ALREADY_MEMBER')
-    tx.set(member, {tripId: invite.tripId, uid: user.uid, role: invite.role, name: user.displayName || user.email || '旅伴', photo: user.photoURL || '', inviteId: id, joinedAt: firestore.serverTimestamp()})
+    tx.set(member, {tripId: invite.tripId, uid: user.uid, role: invite.role, name: user.displayName || '旅伴', photo: user.photoURL || '', inviteId: id, joinedAt: firestore.serverTimestamp()})
     tx.update(ref, {acceptedBy: user.uid})
-    tx.set(firestore.doc(db, 'tripActivities', invite.tripId, 'entries', id), {actor:user.uid, name:(user.displayName || user.email || '旅伴').slice(0,254), summary:'加入旅程', revision:0, at:firestore.serverTimestamp()})
+    tx.set(firestore.doc(db, 'tripActivities', invite.tripId, 'entries', id), {actor:user.uid, name:(user.displayName || '旅伴').slice(0,254), summary:'加入旅程', revision:0, at:firestore.serverTimestamp()})
     return invite.tripId
   })
 }
@@ -84,7 +84,12 @@ export async function changeMember(member: TripMember, role: MemberRole | null) 
   const {firestore, db} = await client()
   const ref = firestore.doc(db, 'tripMembers', memberKey(member.tripId, member.uid))
   if (role) await firestore.updateDoc(ref, {role})
-  else await firestore.deleteDoc(ref)
+  else {
+    const batch=firestore.writeBatch(db)
+    batch.delete(ref)
+    batch.delete(firestore.doc(db,'tripMemberContacts',member.tripId,'members',member.uid))
+    await batch.commit()
+  }
 }
 
 export function watchActivities(tripId: string, loaded: (items: TripActivity[]) => void, failed: () => void) {
@@ -109,7 +114,7 @@ export async function heartbeat(tripId: string) {
   const {firestore, db, auth} = await client()
   const user = auth.currentUser
   if (!user || document.visibilityState !== 'visible') return
-  await firestore.setDoc(firestore.doc(db, 'tripPresence', tripId, 'users', user.uid), {uid: user.uid, name: user.displayName || user.email || '旅伴', photo: user.photoURL || '', at: firestore.serverTimestamp()})
+  await firestore.setDoc(firestore.doc(db, 'tripPresence', tripId, 'users', user.uid), {uid: user.uid, name: user.displayName || '旅伴', photo: user.photoURL || '', at: firestore.serverTimestamp()})
 }
 
 export function activitySummary(before: Trip, after: Trip) {
@@ -138,7 +143,7 @@ export async function acceptEditLink(tripId: string, token: string) {
   const user = auth.currentUser
   if (!user?.email || !user.emailVerified) throw new Error('SIGN_IN')
   const event = firestore.doc(firestore.collection(db, 'tripActivities', tripId, 'entries')).id
-  const name = (user.displayName || user.email).slice(0, 254)
+  const name = (user.displayName || '旅伴').slice(0, 254)
   const photo = user.photoURL || ''
   const email = user.email
   return firestore.runTransaction(db, async tx => {
@@ -153,5 +158,16 @@ export async function acceptEditLink(tripId: string, token: string) {
     tx.set(firestore.doc(db,'tripNotifications',link.ownerUid,'entries',event),{type:'member_joined',tripId,actorUserId:user.uid,actorName:name,actorEmail:email,actorPhoto:photo,joinedVia:'edit_link',createdAt:at,readAt:null,handledAt:null,joinEventId:event})
     tx.set(firestore.doc(db,'tripActivities',tripId,'entries',event),{actor:user.uid,name,summary:'加入旅程',revision:0,at})
     return tripId
+  })
+}
+
+
+export async function backfillMemberContact(tripId:string,uid:string) {
+  const {firestore,db,auth}=await client()
+  const user=auth.currentUser
+  if(!user?.email || !user.emailVerified || user.uid!==uid)return
+  const ref=firestore.doc(db,'tripMemberContacts',tripId,'members',uid)
+  await firestore.runTransaction(db,async tx=>{
+    if(!(await tx.get(ref)).exists())tx.set(ref,{email:user.email})
   })
 }

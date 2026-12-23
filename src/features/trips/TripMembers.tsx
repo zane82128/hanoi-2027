@@ -58,6 +58,7 @@ export function TripCompanions({trip, account, owner, member}: {trip: Trip; acco
 
 
 export function TripMemberRoster({trip,account,owner,members:provided,presence=[],now=Date.now()}:{trip:Trip;account:Editor;owner:boolean;members?:TripMember[];presence?:TripPresence[];now?:number}) {
+  const roster=useRef<HTMLUListElement>(null)
   const [members,setMembers]=useState<TripMember[]>([])
   const [contacts,setContacts]=useState<Record<string,string>>({})
   const [error,setError]=useState('')
@@ -71,6 +72,22 @@ export function TripMemberRoster({trip,account,owner,members:provided,presence=[
     })
     return()=>{active=false;stop?.()}
   },[trip.id,owner])
+  useEffect(()=>{
+    if(provided)return
+    const dialog=roster.current?.closest('dialog')
+    const focusMember=()=>{
+      if(!dialog?.open)return
+      const member=new URLSearchParams(window.location.hash.split('?')[1]).get('member')
+      const target=Array.from(roster.current?.querySelectorAll<HTMLLIElement>('[data-member]')??[]).find(row=>row.dataset.member===member)
+      target?.focus({preventScroll:true})
+      target?.scrollIntoView({block:'nearest'})
+    }
+    const observer=new MutationObserver(focusMember)
+    if(dialog)observer.observe(dialog,{attributes:true,attributeFilter:['open']})
+    window.addEventListener('hashchange',focusMember)
+    focusMember()
+    return()=>{observer.disconnect();window.removeEventListener('hashchange',focusMember)}
+  },[members,provided])
   const online=(uid:string)=>presence.some(entry=>entry.uid===uid && !!entry.at && now-entry.at.toMillis()<90000)
   const ownerPresence=presence.find(entry=>entry.uid===trip.owner)
   const ownerName=owner?account.displayName||account.email:ownerPresence?.name||'旅程建立者'
@@ -79,8 +96,8 @@ export function TripMemberRoster({trip,account,owner,members:provided,presence=[
     setBusy(true);setError('')
     try{await changeMember(person,role)}catch{setError('操作未完成，請再試。')}finally{setBusy(false)}
   }
-  return <><ul className="companion-roster"><li><Avatar name={ownerName} photo={owner?account.photoURL||'':ownerPresence?.photo} online={online(trip.owner)}/><span><strong>{ownerName}</strong>{owner&&<small>{account.email}</small>}</span><small>擁有者</small></li>
-    {(provided??members).map(person=><li id={`member-${person.uid}`} tabIndex={-1} key={person.uid}><Avatar name={person.name} photo={person.photo} online={online(person.uid)}/><span><strong>{person.name}{person.uid===account.uid?'（你）':''}</strong>{owner&&<small>{contacts[person.uid]||'未提供'}</small>}<small>{online(person.uid)?'在線':'離線'}</small></span>{owner?<><select aria-label={`${person.name} 權限`} value={person.role} disabled={busy} onChange={event=>{if(event.target.value==='remove'){if(window.confirm(`移除 ${person.name} 的存取權？`))void action(person,null);else event.target.value=person.role}else void action(person,event.target.value as MemberRole)}}><option value="view">只能查看</option><option value="edit">可編輯</option><option value="remove">移除存取權</option></select></>:<small>{roleLabels[person.role]}</small>}</li>)}
+  return <><ul ref={roster} className="companion-roster"><li><Avatar name={ownerName} photo={owner?account.photoURL||'':ownerPresence?.photo} online={online(trip.owner)}/><span><strong>{ownerName}</strong>{owner&&<small>{account.email}</small>}</span><small>擁有者</small></li>
+    {(provided??members).map(person=><li data-member={person.uid} tabIndex={-1} key={person.uid}><Avatar name={person.name} photo={person.photo} online={online(person.uid)}/><span><strong>{person.name}{person.uid===account.uid?'（你）':''}</strong>{owner&&<small>{contacts[person.uid]||'未提供'}</small>}<small>{online(person.uid)?'在線':'離線'}</small></span>{owner?<><select aria-label={`${person.name} 權限`} value={person.role} disabled={busy} onChange={event=>{if(event.target.value==='remove'){if(window.confirm(`移除 ${person.name} 的存取權？`))void action(person,null);else event.target.value=person.role}else void action(person,event.target.value as MemberRole)}}><option value="view">只能查看</option><option value="edit">可編輯</option><option value="remove">移除存取權</option></select></>:<small>{roleLabels[person.role]}</small>}</li>)}
     </ul>{error&&<p role="alert">{error}</p>}</>
 }
 

@@ -12,12 +12,14 @@ try {
     if (!auth.emulatorConfig || !auth.app.options.projectId.startsWith('demo-')) throw Error('Use a demo emulator')
     const key = `day-order-${crypto.randomUUID()}`
     const uid = (await authModule.signInWithCredential(auth,authModule.GoogleAuthProvider.credential(JSON.stringify({sub:key,email:`${key}@example.com`,email_verified:true})))).user.uid
-    const { createTrip, emptyDay, emptyStop, watchTrip, updateTrip } = await import(base + 'src/features/trips/trips.ts')
+    const { createTrip, emptyDay, emptyStop } = await import(base + 'src/features/trips/trips.ts')
     const days = Array.from({length:12},(_,index)=>({...emptyDay(),title:`Day location ${index+1}`,lodging:`Hotel ${index+1}`,notes:`Note ${index+1}`,stops:[{...emptyStop(),title:`Activity ${index+1}`,time:'09:30'}]}))
     const id = await createTrip(uid,'Day order test',{destination:'Ninh Binh',startDate:'2027-01-02',days})
-    const trip = await new Promise(resolve=>{const off=watchTrip(id,t=>{off();resolve(t)},()=>{})})
-    await updateTrip({...trip,sharing:'view'})
-    return {id,days}
+    const {changeShareSettings}=await import(base+'src/features/trips/tripSharing.ts')
+    await changeShareSettings(id,'enableView')
+    const {firestore,db}=await connection
+    const token=(await firestore.getDocFromServer(firestore.doc(db,'tripShareSettings',id))).data().viewLinkToken
+    return {id,days,token}
   },base)
   await page.locator(`a[href='#trip/${fixture.id}']`).click()
   await page.locator('.trip-workspace').waitFor()
@@ -109,7 +111,7 @@ try {
   assert.equal(staleWrite,'TRIP_CHANGED')
   assert.deepEqual(await getIds(),finalOrder)
   const guest=await browser.newPage({viewport:{width:390,height:844}})
-  await guest.goto(`${base}#trip/${fixture.id}`)
+  await guest.goto(`${base}?trip=${fixture.id}&view=${fixture.token}`)
   await guest.locator('.trip-date-trigger:visible').click()
   assert.equal(await guest.locator('.trip-date-grip').count(),0)
   await guest.locator('.trip-date-option').nth(1).click()

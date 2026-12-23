@@ -44,7 +44,9 @@ try {
     const trip = await new Promise((resolve, reject) => {
       const stop = watchTrip(id, trip => { stop(); resolve(trip) }, reject)
     })
-    await updateTrip({...trip, sharing: 'edit'})
+    await updateTrip(trip)
+    const {changeShareSettings}=await import(base+'src/features/trips/tripSharing.ts')
+    await changeShareSettings(id,'enableView')
     return id
   }, {base, uid, snapshot})
 
@@ -190,15 +192,14 @@ try {
   await page.getByText('旅程已儲存。',{exact:true}).waitFor()
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390)
   const guest = (await actor()).page
-  await guest.goto(base + '#trip/' + id)
+  const token=await page.evaluate(async({base,id})=>{const {connection}=await import(base+'src/services/sharedItinerary.ts');const {firestore,db}=await connection;return (await firestore.getDocFromServer(firestore.doc(db,'tripShareSettings',id))).data().viewLinkToken},{base,id})
+  await guest.goto(base+'?trip='+id+'&view='+token)
   const firstStop = guest.locator('.planner-timeline:visible li').first()
   await firstStop.locator('.timeline-marker').waitFor()
   assert.equal(await firstStop.getAttribute('data-category'), 'leisure')
   assert.equal(await firstStop.locator('.timeline-marker .sr-only').textContent(), '自由活動')
   const more = guest.locator('summary[aria-label="更多旅程操作"]')
-  await guest.getByLabel('帳戶選單').filter({visible:true}).click()
-  await guest.getByRole('button',{name:'使用 Google 登入'}).filter({visible:true}).waitFor()
-  await guest.keyboard.press('Escape')
+  assert.equal(await guest.getByLabel('帳戶選單').count(),0)
   assert.equal(await more.evaluate(element=>element.parentElement.open), false)
   await more.click()
   await guest.getByRole('button',{name:'匯出',exact:true}).click()

@@ -1,3 +1,5 @@
+import { createRequire } from 'node:module'
+import { resolve } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { applicationDefault, initializeApp } from 'firebase-admin/app'
 import { FieldValue, getFirestore } from 'firebase-admin/firestore'
@@ -11,7 +13,17 @@ const app = initializeApp({
   projectId,
   ...(process.env.FIRESTORE_EMULATOR_HOST ? {} : { credential: applicationDefault() }),
 })
-const db = getFirestore(app)
+const cliPath = process.argv.find(arg => arg.startsWith('--firebase-cli='))?.slice(15)
+let db
+if (cliPath && !process.env.FIRESTORE_EMULATOR_HOST) {
+  const require = createRequire(import.meta.url)
+  const cliAuth = require(resolve(cliPath, 'auth.js'))
+  const cliApi = require(resolve(cliPath, 'api.js'))
+  const account = cliAuth.getGlobalDefaultAccount()
+  if (!account?.tokens?.refresh_token) throw Error('Firebase CLI session unavailable')
+  const { Firestore } = require('@google-cloud/firestore')
+  db = new Firestore({projectId,credentials:{type:'authorized_user',client_id:cliApi.clientId(),client_secret:cliApi.clientSecret(),refresh_token:account.tokens.refresh_token}})
+} else db = getFirestore(app)
 const count = { private: 0, view: 0, edit: 0, migrated: 0, missing: 0 }
 for (const ref of await db.collection('trips').listDocuments()) {
   const result = await db.runTransaction(async tx => {

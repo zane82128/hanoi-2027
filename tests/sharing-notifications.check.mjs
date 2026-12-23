@@ -1,0 +1,51 @@
+import { chromium } from 'playwright'
+import assert from 'node:assert/strict'
+const base='http://127.0.0.1:4187/'
+const browser=await chromium.launch()
+try{
+  const owner=await browser.newPage({viewport:{width:390,height:844}})
+  const editor=await browser.newPage()
+  async function login(page,name){
+    await page.goto(base)
+    await page.evaluate(async({base,name})=>{
+      const {connection}=await import(base+'src/services/sharedItinerary.ts')
+      const {auth,authModule}=await connection
+      if(!auth.emulatorConfig||auth.app.options.projectId!=='demo-hanoi')throw Error('Demo only')
+      const sub=crypto.randomUUID()
+      await authModule.signInWithCredential(auth,authModule.GoogleAuthProvider.credential(JSON.stringify({sub,email:sub+'@example.com',email_verified:true,name})))
+    },{base,name})
+  }
+  await login(owner,'Owner')
+  await login(editor,'New member')
+  const fixture=await owner.evaluate(async base=>{
+    const {connection}=await import(base+'src/services/sharedItinerary.ts')
+    const {createTrip}=await import(base+'src/features/trips/trips.ts')
+    const {auth,firestore,db}=await connection
+    const id=await createTrip(auth.currentUser.uid,'Notification fixture')
+    const token=(await firestore.getDocFromServer(firestore.doc(db,'tripShareSettings',id))).data().editLinkToken
+    return {id,token}
+  },base)
+  const link=base+'?trip='+fixture.id+'&edit='+fixture.token
+  await editor.goto(link)
+  await editor.waitForURL('**/#trip/'+fixture.id)
+  await owner.getByRole('button',{name:'通知（1 則未讀）'}).click()
+  let dialog=owner.getByRole('dialog',{name:'通知'})
+  await dialog.getByText('New member 加入旅程').waitFor()
+  await dialog.getByRole('button',{name:'查看成員'}).click()
+  let settings=owner.getByRole('dialog',{name:'旅程設定'})
+  await settings.getByText('New member',{exact:true}).waitFor()
+  await owner.waitForFunction(()=>!!document.activeElement?.hasAttribute('data-member'))
+  await settings.getByRole('button',{name:'關閉編輯工具'}).click()
+  await owner.getByRole('button',{name:'通知',exact:true}).click()
+  dialog=owner.getByRole('dialog',{name:'通知'})
+  owner.once('dialog',popup=>popup.accept())
+  await dialog.getByRole('button',{name:'移除',exact:true}).click()
+  await dialog.getByText('已處理').waitFor()
+  await editor.getByRole('heading',{name:/旅程存取權限已撤銷|無法開啟旅程/}).waitFor()
+  await editor.goto(link)
+  await editor.waitForURL('**/#trip/'+fixture.id)
+  await dialog.getByText('New member 加入旅程').nth(1).waitFor()
+  assert.equal(await dialog.getByRole('button',{name:'移除',exact:true}).count(),1)
+  assert.equal(await dialog.getByText('已處理').count(),1)
+  console.log('PASS notification unread, member focus, read persistence, remove, rejoin and historical event')
+}finally{await browser.close()}

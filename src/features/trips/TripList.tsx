@@ -5,7 +5,7 @@ import { sharedEnabled, type Editor } from '../../services/sharedItinerary'
 import { createTrip, deleteTrip, tripLink, watchOwnedTrips, tripDate, tripShareLink, watchFavoriteIds, watchTrip, setTripFavorite, type Trip } from './trips'
 import AiTripImport from '../ai/AiTripImport'
 import { aiImportEnabled } from '../../services/aiImport'
-import { watchMemberships } from './tripCompanions'
+import { backfillMemberContact, watchMemberships } from './tripCompanions'
 import TripToolbarMenu from './TripToolbarMenu'
 import { DayEditor, dayCover } from './TripDays'
 
@@ -13,6 +13,7 @@ export default function TripList({ active, actionsTarget, onOpenOwned, account, 
   const [trips, setTrips] = useState<Trip[] | null>(null)
   const [favoriteIds,setFavoriteIds]=useState<string[]>([])
   const [memberIds,setMemberIds]=useState<string[]>([])
+  const [unavailableFavorites,setUnavailableFavorites]=useState<string[]>([])
   const [favorites,setFavorites]=useState<Record<string,Trip>>({})
   const [error, setError] = useState('')
   const [creating, setCreating] = useState(false)
@@ -25,10 +26,10 @@ export default function TripList({ active, actionsTarget, onOpenOwned, account, 
   useEffect(() => { if (!active) { setPanel(null); setCreating(false); setTitle('') } }, [active])
   const uid = account?.allowed ? account.uid : null
   useEffect(() => uid ? watchOwnedTrips(uid, setTrips, () => {setTrips(null);setError('無法讀取旅程。')}) : undefined, [uid])
-  useEffect(()=>uid?watchMemberships(uid,members=>setMemberIds(members.map(member=>member.tripId))):undefined,[uid])
+  useEffect(()=>uid?watchMemberships(uid,members=>{setMemberIds(members.map(member=>member.tripId));for(const member of members)void backfillMemberContact(member.tripId,uid).catch(()=>{})}):undefined,[uid])
   useEffect(()=>uid?watchFavoriteIds(uid,ids=>setFavoriteIds(current=>current.length===ids.length && current.every(id=>ids.includes(id))?current:ids),()=>{setFavoriteIds([]);setFavorites({});setError('無法讀取收藏。')}):undefined,[uid])
   useEffect(()=>{
-    const stops=[...new Set([...favoriteIds,...memberIds])].map(id=>watchTrip(id,trip=>setFavorites(current=>{const next={...current};if(trip)next[id]=trip;else delete next[id];return next}),()=>setFavorites(current=>{const next={...current};delete next[id];return next})))
+    const stops=[...new Set([...favoriteIds,...memberIds])].map(id=>watchTrip(id,trip=>{setUnavailableFavorites(previous=>trip?previous.filter(value=>value!==id):[...new Set([...previous,id])]);setFavorites(current=>{const next={...current};if(trip)next[id]=trip;else delete next[id];return next})},()=>{setUnavailableFavorites(previous=>[...new Set([...previous,id])]);setFavorites(current=>{const next={...current};delete next[id];return next})}))
     return ()=>stops.forEach(stop=>stop())
   },[favoriteIds,memberIds])
   if (!active) return null
@@ -89,6 +90,7 @@ export default function TripList({ active, actionsTarget, onOpenOwned, account, 
     {uid && aiImportEnabled && <div id="import-trip-panel" className="motion-panel" data-expanded={panel === 'import'} inert={panel !== 'import'} aria-hidden={panel !== 'import'}><div>
       <AiTripImport uid={uid} close={()=>setPanel(null)} renderDay={(day, change) => <DayEditor key={day.id} day={day} change={change} />} />
     </div></div>}
+    {uid && unavailableFavorites.filter(id=>favoriteIds.includes(id)).length>0 && <button type="button" className="map" onClick={()=>void Promise.all(unavailableFavorites.filter(id=>favoriteIds.includes(id)).map(id=>setTripFavorite(uid,id,false))).catch(()=>setError('取消收藏失敗。'))}>取消已無法存取的收藏</button>}
     <div className="planner-list">
       {uid && featured && renderCard(featured,true)}
       {uid && groups.some(group=>group.trips.length) && <div className="dashboard-groups">{groups.filter(group=>group.trips.length).map(group=><section className="dashboard-group" key={group.label}><h2>{group.label}</h2><div className="dashboard-group-list">{group.trips.map(trip=>renderCard(trip))}</div></section>)}</div>}

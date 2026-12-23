@@ -107,9 +107,9 @@ test('countdown uses actual instants and Vietnam trip days', async ({ page }) =>
 
 test('invites without a URL fragment open the trip route and survive reload', async ({ page }) => {
   await page.goto('./?trip=Hanoi2027PublicTrip1')
-  await expect(page).toHaveURL(/#trip\/Hanoi2027PublicTrip1$/)
+  await expect(page).toHaveURL(/#shared\/Hanoi2027PublicTrip1\/legacy$/)
   await page.reload()
-  await expect(page.getByRole('heading', { name: '無法開啟旅程' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '連結已失效' })).toBeVisible()
   await page.getByRole('link', { name: '回我的旅程', exact: true }).click()
   await page.reload()
   await expect(page.getByRole('heading', { name: '我的旅程' })).toBeVisible()

@@ -14,3 +14,11 @@
 @media (max-width: 390px) {
   .trip-sharing-settings .companion-roster li { flex-wrap: wrap; }
 }
+.notification-trigger { position: relative; min-width: 44px; min-height: 44px; }
+.notification-badge { position: absolute; top: 0; right: 0; min-width: 19px; padding: 2px 4px; border-radius: 20px; font-size: .72rem; line-height: 1.25; background: #994536; color: white; }
+.notification-list { list-style: none; padding: 0; display: grid; gap: 1rem; }
+.notification-list li { display: flex; gap: .75rem; align-items: flex-start; border-bottom: 1px solid var(--line, #c9d2c6); padding-bottom: .8rem; }
+.notification-list li > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.notification-list small { display: block; }
+.notification-list .map { min-height: 44px; }
+.companion-roster li:focus { outline: 2px solid currentColor; outline-offset: 3px; border-radius: 6px; }

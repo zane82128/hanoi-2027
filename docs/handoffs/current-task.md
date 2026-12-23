@@ -3,7 +3,7 @@
 ## 狀態與授權
 使用者已確認計畫並多次明確授權：立即在 main 完成四階段實作、個別可 build 的 commits、測試、lint、build、Code Review、正式部署及部署後驗證。執行時不需再次詢問或等待。這次 handoff turn 僅新增本文件，沒有修改產品程式碼。
 
-**目前實作進度：3/4。** 先前已完成盤點、研究原型程式與設計計畫；開始實作的回合只讀取原始碼後提前結束。沒有雙連結產品程式碼、資料庫遷移、相關 commit、測試結果或部署。下一 Session 應立即開始 Phase 1 的實際修改。
+**目前實作進度：4/4（實作完成，最終回歸與部署待完成）。** 先前已完成盤點、研究原型程式與設計計畫；開始實作的回合只讀取原始碼後提前結束。沒有雙連結產品程式碼、資料庫遷移、相關 commit、測試結果或部署。下一 Session 應立即開始 Phase 1 的實際修改。
 
 ## 目標與規格來源
 - [原始交接規格](../prototype/分享權限雙連結-Codex實作交接.md)：需求及八項驗收的權威來源。
@@ -76,4 +76,11 @@
 - 旅程設定內完成雙連結、關閉/重開、編輯重設確認、遷移提示、複製及選取 fallback，整合具名成員與 owner-only email。
 - 更多、首頁及旅伴視窗入口導向設定；取消 v2 email 邀請入口。
 - Playwright sharing-settings.check.mjs 通過 320/390/768/1440px 實際開關、重設及無水平溢出，npm run lint、npm run build exit 0。
+
+
+## Phase 4 實作紀錄
+- 通知鈴鐺、未讀、已讀、定位成員、依 joinEventId 原子移除及已處理狀態完成。
+- 獨立 Code Review 已發現跨旅程 projection 覆寫、加入通知綁定、legacy 撤銷等問題，已修正並重新驗證直接 SDK 權限。
+- Playwright sharing-notifications.check.mjs 通過。npm test 40/40、lint/build、companions、route-loading、split-permissions、split-collaboration、AI worker 與 dual-link/route checks 已通過。其餘回歸繼續執行。
+- 正式 migration dry-run：brohonaitrip，private=0/view=0/edit=2/migrated=0。尚未執行任何正式寫入或部署。正式切換必須遵守已確認順序；firestore.rules 預設 legacySharingEnabled=false。
 

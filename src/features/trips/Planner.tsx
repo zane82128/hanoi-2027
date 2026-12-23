@@ -1,3 +1,4 @@
+import TripSharingNotifications from './TripSharingNotifications'
 import TripSharingSettings from './TripSharingSettings'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowLeft, ArrowUp, CalendarDays, Compass, BriefcaseBusiness, Check, Ellipsis, UserCircle, FileText, Lock, LogIn, LogOut, Plus, ReceiptText, Save, Settings2, Share2, Sparkles, Trash2, X } from 'lucide-react'
@@ -76,7 +77,7 @@ export default function Planner({ tripId, editMode, openSettings = false }: { tr
   return <>
     <header className="site-header planner-header"><div className="shell header-inner">
       <a className="brand" href="#trips" aria-label="我的旅程"><span className="planner-brand-mark" aria-hidden="true"><BriefcaseBusiness size={34} strokeWidth={1.5}/><Compass size={17} strokeWidth={1.5}/></span></a>
-      <div className="dashboard-header-tools"><div className="dashboard-header-actions" ref={setDashboardActions} /><AccountMenu account={account} busy={authBusy} change={changeAccount} /></div>
+      <div className="dashboard-header-tools"><div className="dashboard-header-actions" ref={setDashboardActions} />{!tripId && account?.allowed && <TripSharingNotifications key={account.uid} uid={account.uid}/>}<AccountMenu account={account} busy={authBusy} change={changeAccount} /></div>
     </div></header>
     <main className="shell planner-main">
       {authError && <p role="alert">{authError}</p>}
@@ -502,6 +503,7 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
         }}><ArrowLeft size={22} aria-hidden="true" /></a>
         <h1 title={shown.title || current.title}>{shown.title || current.title}</h1>
         <div className="trip-toolbar-actions">
+          {accountControl.account?.allowed && <TripSharingNotifications key={accountControl.account.uid} uid={accountControl.account.uid}/>} 
           {accountControl.account?.allowed && (isOwner || member) && <TripCompanions trip={current} account={accountControl.account} owner={isOwner} member={member}/>}
           <AccountMenu {...accountControl} />
         </div>

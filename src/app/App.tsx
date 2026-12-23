@@ -203,9 +203,9 @@ export default function App() {
   if (legacyRoute) return <TripSharedView key={hash} id={legacyRoute[1]} token={legacyRoute[1]} legacy />
   const inviteRoute = hash.match(/^#invite\/([A-Za-z0-9]{20})$/)
   if (inviteRoute) return <InvitePage key={inviteRoute[1]} id={inviteRoute[1]} />
-  const tripRoute = hash.match(/^#trip\/([A-Za-z0-9]{20})(?:\/(edit|settings))?$/)
+  const tripRoute = hash.match(/^#trip\/([A-Za-z0-9]{20})(?:\/(edit|settings)(?:\?member=[^#]+)?)?$/)
   const tripId = tripRoute?.[1] ?? null
-  if (hash === '#invalid-trip-link') return <main className="shell planner-main">
+  if (hash === '#invalid-trip-link' || hash.startsWith('#shared/') || hash.startsWith('#invite/')) return <main className="shell planner-main">
     <h1>邀請連結不完整</h1><p>請向旅程建立者索取完整的分享連結。</p><a className="map" href="#trips">回我的旅程</a>
   </main>
   if (!hash || hash === '#home' || hash === '#trips' || (sharedEnabled && hash === '#itinerary') || tripId) return <Planner tripId={tripId} editMode={tripRoute?.[2] === 'edit'} openSettings={tripRoute?.[2] === 'settings'} />
