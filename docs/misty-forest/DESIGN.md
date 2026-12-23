@@ -1,8 +1,8 @@
 # Misty Forest Design — 全站視覺規範
 
-> 2026-12-22｜提案，等待使用者確認。畫面是設計示意，正式程式碼尚未修改。
+> 2026-12-23｜現行正式版設計規範。首頁以已確認的主旅程儀表板為準。
 
-[六頁靜態預覽](preview.html) · [並排圖](overview.png) · [現況稽核](current-audit.jpg) · [實作計畫](implementation-plan.md)
+[現行 UI Guide](../UI-Guide.html) · [手機首頁](featured-dashboard-mobile.png) · [桌面首頁](featured-dashboard-desktop.png) · [實作與驗收紀錄](implementation-plan.md)
 
 ## 1. 設計目標
 
@@ -39,7 +39,7 @@
 
 ### Playwright Design Audit
 
-本機現有 Vite 4187、Firebase Demo Emulator 8080/9099。由既有 Playwright MCP CLI 經 MCP browser_run_code_unsafe 操作 Chrome，無安裝新工具。透過測試帳號建立 HANOI / TOKYO 示範旅程，手機390×844 實際操作登入狀態、首頁、帳號選單、AI Import、每日行程、日期選擇、雙擊編輯、取消、當日設定、更多、旅程設定、AI 安排、資料頁、地點詳情與編輯；1280×900 實際開啟首頁、行程和資料頁。截圖保存為 current-audit.jpg。正式網址首次開啟出現 ERR_CONNECTION_RESET，重試後390px與1280px均確認登入頁可見且無橫向溢出；需要登入的功能以同一repo的本機版本與測試帳號為依據。未對正式旅程寫入資料。真實 OAuth、AI 實際回應、刪除與共編衝突等功能的完整回歸列入實作驗收。
+本機現有 Vite 4187、Firebase Demo Emulator 8080/9099。由既有 Playwright MCP CLI 經 MCP browser_run_code_unsafe 操作 Chrome，無安裝新工具。透過測試帳號建立 HANOI / TOKYO 示範旅程，手機390×844 實際操作登入狀態、首頁、帳號選單、AI Import、每日行程、日期選擇、雙擊編輯、取消、當日設定、更多、旅程設定、AI 安排、資料頁、地點詳情與編輯；1280×900 實際開啟首頁、行程和資料頁。舊版截圖保留在清理前的 Git 歷史。正式網址首次開啟出現 ERR_CONNECTION_RESET，重試後390px與1280px均確認登入頁可見且無橫向溢出；需要登入的功能以同一repo的本機版本與測試帳號為依據。未對正式旅程寫入資料。真實 OAuth、AI 實際回應、刪除與共編衝突等功能的完整回歸列入實作驗收。
 
 | 現況元件 | 已觀察問題或設計機會 |
 |---|---|
@@ -90,7 +90,7 @@ CSS 層級使用語意名稱，預設主題 forest。未來其他自然主題只
 
 ## 4. 背景與素材
 
-[獨立山林背景](misty-background.webp) 是 ImageGen 原創自然景觀提案，無 UI 或文字。原始生成 PNG 不當作成品背景；目前壓縮 WebP 約40KB，900px以下寬度。畫面中央有暖霧白負空間，上部遠山與邊緣枝葉有層次。生成景觀屬主題視覺，不能標作實際景點照片。示意中的旅程照片來自專案現有 public/images WebP；實作沿用 image-credits.html、既有 photoCreditUrl 與菜色示意標記。禁止擷取或複用整張 UI 截圖當背景。
+[獨立山林背景](../../public/images/misty-forest.webp) 是 ImageGen 原創自然景觀提案，無 UI 或文字。原始生成 PNG 不當作成品背景；目前壓縮 WebP 約40KB，900px以下寬度。畫面中央有暖霧白負空間，上部遠山與邊緣枝葉有層次。生成景觀屬主題視覺，不能標作實際景點照片。示意中的旅程照片來自專案現有 public/images WebP；實作沿用 image-credits.html、既有 photoCreditUrl 與菜色示意標記。禁止擷取或複用整張 UI 截圖當背景。
 
 正式產品採單獨背景 layer 或 CSS pseudo-element，自然漸層遮罩、pointer-events:none，不參與捲動高度計算。不同頁調整裁切與霧區，長內容底色續接。避免固定巨大圖片、全屏 blur、大面積 backdrop-filter 或長時間動畫。桌面可使用同圖裁切並在兩側淡出，必要時另生成橫版；首屏使用同一個可快取 WebP，其他圖片按內容 lazy-load。背景載入失敗、離線、關閉圖片或 reduced motion 時仍有正確的實色底。主題背景不與目的地名稱混為一談，全球任何行程均可運作。
 
@@ -98,7 +98,7 @@ CSS 層級使用語意名稱，預設主題 forest。未來其他自然主題只
 
 ### Trip Dashboard / Login Page
 
-首頁使用唯一「我的旅程」標題，右側 AI 和新增；進行中/最近旅程優先，照片大封面與日期明確，其他用縮圖＋平面分隔列。無照片以通用旅程 icon 與霧灰底。行程排序、金色/語意提醒、收藏去重、擁有者選單、建立、分享、刪除保留。登入頁只保留產品名稱、必要引導和 Google 登入 CTA，背景不暗示網站只支援山林或越南。所有載入、錯誤、未啟用、未登入與離線 fallback 保留。
+首頁使用依本地時間更新的問候語及日期；新增、AI 匯入、帳戶入口置於右側。進行中或最近未來旅程作為主封面，保留清晰照片、24px 圓角、局部深綠漸層，右上倒數及右下更多、進入旅程箭頭。其餘旅程以暖霧白橫向卡片分組，空分類不顯示。無照片使用通用圖示和自然底色。原旅程排序、收藏去重、建立、分享、刪除及權限保留。登入頁保留產品名稱及 Google 登入。所有載入、錯誤、未啟用、未登入及離線狀態沿用。
 
 ### Itinerary Page
 
@@ -148,26 +148,10 @@ CSS 層級使用語意名稱，預設主題 forest。未來其他自然主題只
 | Press / focus | 100–160ms 最小幅度狀態，鍵盤 focus 清楚，無動畫阻止輸入 |
 | Reduced motion | tokens 降為0或僅短 opacity，跳過平移/FLIP/視差，狀態一致 |
 
-## 8. 示意稿與限制
+## 8. 實際畫面與驗證
 
-預覽是可離線開啟的獨立 HTML/CSS，六張 PNG 由 Chrome 以390×844、2x 像素渲染。已檢視總覽並修正底部閱讀區、登入重複品牌文字、表單 icon 對齊與菜色示意標示；再次渲染確認六張未超出高度。所有示意地點/天數均是可視化範例，部分首頁旅程是示範資料。完整功能及權限驗證在正式實作階段進行。
-
-使用了 brainstorming、frontend-design、ui-ux-pro-max（design-system）、Design MCP、Playwright MCP、animate/choreograph 與 verification-before-completion 的相關指引；以 writing-plans 撰寫後續計畫。requesting-code-review Skill 在目前已安裝清單及 repo skills 中未找到，使用現有 AI 自我審查替代，後續實作安排獨立程式碼審查。
-
-設計方向已獲確認，正式實作與部署完成，詳見 implementation-plan.md 最終驗收紀錄。
+現行介面以 UI Guide 的實際瀏覽器截圖為準。過時的靜態示意圖已清理，歷史設計及驗收記錄請參考 Git 和 Implementation Plan。
 
 ### 行程縮圖霧化邊緣
 
 每日行程縮圖擴為約88×72px，使用水平及垂直 CSS mask 漸層交集，四周約21–23%羽化、中央圖像清楚，透明邊自然融入主題霧氣。保持原圖片、圖說與來源，資料頁縮圖及詳情大圖仍使用原清楚裁切。
-
-
-## ???????????????
-
-- ?? B+C????????????????????????????????????????????????????????????????????????????????
-- ?? Logo ??? Icon Library ?????????????? AI ??? 44px ??????
-- ?????????? A ???????????????????????????????????????????????????????? sticky????????????
-- ????????? mask ??????????????????????????????????? motion tokens???? reduced-motion ???
-
-## 首頁主旅程儀表板（2026-12-23 確認）
-
-本節更新首頁的 B+C 方案。透明導覽使用原線條 Logo，新增、AI 和帳戶入口在右側；使用本地時間顯示問候及日期。主旅程保留清楚的照片、24px 圓角、下方局部深綠漸層及右上倒數，右下更多與箭頭。其餘旅程使用暖霧白橫向卡片，依進行中、即將出發、已結束、待安排分組；無項目的分類不顯示。手機單欄、桌面可雙欄。共用色彩、真實照片與權限資料流沿用，原有首圖優先和其他懶載入保留。每日行程頁及資料頁不變更設計。

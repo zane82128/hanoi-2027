@@ -1,4 +1,4 @@
-﻿# Misty Forest — 全站視覺重構 Implementation Plan
+# Misty Forest — 全站視覺重構 Implementation Plan
 
 > 2026-12-22｜設計已確認，Misty Forest 正式實作與回歸測試已完成，正式部署及公開站驗證已完成。核取方塊供後續 Session 追蹤。
 
@@ -6,7 +6,7 @@
 
 **Architecture**：React 19、TypeScript、Vite、Firebase、Cloudflare Worker、Lucide、CSS、既有 Web Animation/View Transition。以 scope 和語意 token 管理主題，沿用元件資料及操作狀態。
 
-**Spec**：[DESIGN.md](DESIGN.md) · [六頁預覽](preview.html) · [現況稽核](current-audit.jpg)。
+**Spec**：[DESIGN.md](DESIGN.md) · [現行 UI Guide](../UI-Guide.html)。
 
 ## 1. 工作邊界
 
@@ -188,7 +188,7 @@
 - 第二輪 npm test 28/28、Worker 2/2、guide-flow 1/1、lint通過。追加桌面 print-only media 限制之後，以 Playwright 驗證桌面滑動日期、列印內容顯示、列印區 block layout 及 reduced-motion。
 - 長文字與40筆東京行程以320、390、768、1280、1440px檢查，scrollWidth 等於 viewport；空白日期與快速左右滑動正常，日期預覽未出現西元字串。
 - 兩輪獨立 requesting-code-review：已處理桌面登入、帳號文字對比、無操作列、桌面構圖，以及列印媒體範圍問題。原資料、API與權限程式未變。
-- 最終實際截圖：[手機](actual-mobile.jpg)、[桌面](actual-desktop.jpg)。UI Guide 已同步更新。
+- 最終實際截圖：手機、桌面（歷史截圖保留於 Git）。UI Guide 已同步更新。
 - 40KB背景及建置產物確認。未取得前版同環境三次 LCP 基準、實體手機或實際 Google/OAuth、真實 AI API 回應，相關驗收保留待驗，未聲稱完整通過。正式站部署結果另附。
 
 ### 正式部署
@@ -198,20 +198,11 @@
 - 正式站僅進行唯讀操作。真實 OAuth、AI API、實體手機及 LCP 比較仍待驗。
 
 
-## 8. B+C ??? A ????????
+## 8. 歷史紀錄：B+C 首頁及 A 透明導覽
 
-- [x] ????? B+C ???A ??????? DESIGN.md?
-- [x] `src/features/trips/TripList.tsx`???????????????????????????????
-- [x] `src/features/trips/Planner.tsx`??? Lucide Icon Library????? Logo?????????????
-- [x] `src/styles/theme.css`?????????????????????????????????
-- [x] Playwright MCP ?????? Firebase demo?320?390?768?1440px ? 5 ??????????????????????????????????header ?????????????????????????????????
-- [x] requesting-code-review?????????????????????????? sticky ????????
-- [ ] ????????????????????
-
-?????????????API???????????????????????????????????????? sticky????????????????
-
+- [x] 已實作 B+C 首頁及行程、資料、更多共用完全透明導覽；首頁後續已由第 10 節主旅程儀表板取代。保留資料、API、排序、權限、手勢及手機底部導覽。
 - [x] 最終 npm run build、lint、npm test 28/28、AI worker 2/2、guide-flow 1/1 通過；原 Firebase chunk 大於 500KB 警告仍存在。
-- 實際畫面：[首頁手機](immersive-dashboard-mobile.png)、[首頁桌面](immersive-dashboard-desktop.png)、[行程手機](immersive-itinerary-mobile.png)、[資料手機](immersive-guide-mobile.png)。
+- 實際畫面：歷史首頁、行程及資料截圖（保留於 Git）。
 
 
 - [x] 追加驗證單一進行中且無照片旅程、30筆行程、scrollY 700 手機固定底部和桌面 sticky 頁籤、更多功能與 reduced-motion；修正無圖示重疊，保留長主圖標題的背景對比。
@@ -239,7 +230,7 @@
 - [x] requesting-code-review 指出帳戶切換、訂閱失效、pending write 和安全區風險，已處理並使用測試驗證。
 - [x] 正式站新版本效能與部署確認。
 
-實際頁面：[手機首頁](performance-dashboard-mobile.png)、[桌面首頁](performance-dashboard-desktop.png)。量測用公開旅程與本機 demo；正式帳號 OAuth、實體手機安全區及 GPU 渲染效能仍待實機驗證。
+實際頁面：歷史手機及桌面首頁截圖（保留於 Git）。量測用公開旅程與本機 demo；正式帳號 OAuth、實體手機安全區及 GPU 渲染效能仍待實機驗證。
 
 ### 正式站驗證（082fed9）
 
@@ -263,3 +254,8 @@
 - 補充 demo 驗證空首頁及僅有已結束/待安排行程，正確分組且沒有主封面。
 - 正式版本 c7dac99：GitHub Actions build/deploy 成功 https://github.com/zane82128/hanoi-2027/actions/runs/51267947982。Playwright MCP 390/768/1440px 確認新版 CSS/JS、公開旅程往返無 loader、無溢出。
 
+
+## 11. 文件整理（2026-12-23）
+
+- UI Guide 使用現行 c7dac99 本機實際瀏覽器畫面，更新 16 個頁面及操作區、8 個分類與 9 頁 PDF。舊設計圖片和過時原型移除；歷史已追蹤檔案可由清理前版本 [878eeb6](https://github.com/zane82128/hanoi-2027/tree/878eeb6/docs) 查閱。
+- 現行導覽入口：[文件索引](../README.md)。
