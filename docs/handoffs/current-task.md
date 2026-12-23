@@ -3,7 +3,7 @@
 ## 狀態與授權
 使用者已確認計畫並多次明確授權：立即在 main 完成四階段實作、個別可 build 的 commits、測試、lint、build、Code Review、正式部署及部署後驗證。執行時不需再次詢問或等待。這次 handoff turn 僅新增本文件，沒有修改產品程式碼。
 
-**目前實作進度：4/4（實作完成，最終回歸與部署待完成）。** 先前 Session 的歷史狀態為僅完成盤點與規劃。本 Session 的四階段實作、驗證與切換進度見下方紀錄。
+**目前實作進度：4/4，正式部署及部署後唯讀驗證完成。** 先前 Session 的歷史狀態為僅完成盤點與規劃。本 Session 的四階段實作、驗證與切換進度見下方紀錄。
 
 ## 目標與規格來源
 - [原始交接規格](../prototype/分享權限雙連結-Codex實作交接.md)：需求及八項驗收的權威來源。
@@ -31,13 +31,13 @@
 | `firestore.rules` | 47–48 行公開 get、61 行非成員公開 edit fallback；現有 ownerOf/collaborator/editorOf 保護 split/活動等；新增 v2 rules，保留舊遷移過渡後移除 fallback |
 | `src/features/split/` | 已存在完整分帳，使用具名角色；必須回歸驗證 |
 
-## 實際 Git 狀態（本次重新查詢）
+## 前次 Session 的基準 Git 狀態（歷史）
 - Repo：`C:/Users/zane82128/OneDrive/Desktop/project/joural_page`，branch `main`，HEAD 與本地 `origin/main` 均為 `b4387e43067d19f112e23f5eb9617012311f1058`，沒有雙連結相關 commit。
 - 相關基準：`b4387e4` 分帳最後階段，`183196a` 明細、`dea8160` 記一筆、`f51f9dc` 總覽、`ab0301f` 資料模型；`a0256fb` 旅伴管理、`3f2fe96` 旅伴部署驗證紀錄。
 - `git diff --stat` 僅顯示使用者原有 `AGENTS.md` 修改（11 additions）。未追蹤 `.agents/`、`skills-lock.json`、`update.md`、兩個原型 HTML、兩個原始交接 MD、雙連結已確認計畫 MD，以及本 handoff 檔。不要隨意 stage 或刪除使用者文件；按計畫明確 stage 產品檔案及必要規劃文件。
 - 原型/計畫為本地未追蹤文件，換 Session 後仍應使用同一工作目錄讀取。
 
-## 測試與部署證據
+## 前次 Session 的測試與部署證據（歷史）
 - 雙連結本輪只執行讀取及 Git 盤點，未執行測試、lint、build、Code Review、Firebase 部署或 GitHub Pages 部署；未宣稱新功能通過。
 - 前一分帳任務（歷史基準）有 npm test 40/40、lint/build、Emulator 分帳/旅伴/日期排序/回歸及 Playwright MCP 四尺寸驗證。Firebase rules 已部署，分帳前端推送 `b4387e4`，當時 Actions run `51303602736` 尚在等待結果；本次未重新確認正式站狀態。不能用歷史結果代替雙連結驗證。
 - 既有測試 `tests/companions.check.mjs`、`tests/day-order.check.mjs`、`tests/route-loading.check.mjs`、`tests/guide-flow.check.mjs`、`tests/ai-import-worker.check.mjs`、`tests/split-permissions.check.mjs`、`tests/split-collaboration.check.mjs`、`tests/split-ui.check.mjs` 及 npm test。Emulator 及 Vite 是否運行應重新查詢；先前 demo config `demo-hanoi` 127.0.0.1:9099/8080，Vite 4187，使用 test Google credential。禁止對正式旅程做寫入 fixture。
@@ -48,7 +48,7 @@
 - 批次 migration 的正式管理憑證與工具需要重新確認；過去可用 Firebase CLI 對 `brohonaitrip` 發布（cache 中 firebase-tools CLI），但沒有確認目前是否可執行 Admin bulk migration。前端部署使用 GitHub Pages main workflow；切換順序詳計畫 §3，獨立驗證已遷移/未遷移與舊 PWA 快取。若真的無移轉權限才回報阻礙，不能默認把私人資料公開。
 - 已確認計畫其中的 `activeViewToken` 為唯讀投影指標、不是 edit token；要驗證普通成員無權改該指標，匿名 view route 不取用 root trip。舊連結保留的例外必須在 rules 受遷移狀態限制。
 
-## 下一步（直接執行，無需再次確認）
+## 已執行的四階段計畫（歷史交接條目）
 1. 讀 AGENTS.md、既有計畫及相關 Skills（verification-before-completion、requesting-code-review，視 UI/motion/debug 階段讀相應 skill），先確認 Git 狀態和環境，再開始 Phase 1 實際寫程式。
 2. `feat(sharing): add dual-link models and migration`，型別、投影、規則、migration dry-run 與 Emulator；lint/build/測試後 commit。
 3. `feat(sharing): resolve anonymous view and persistent editor links`，路由、Google 登入、自動加入/通知交易、角色即時撤銷；驗證後 commit。
@@ -56,7 +56,7 @@
 5. `feat(sharing): add owner member-join notifications`，鈴鐺、已讀、通知操作；完整回歸、實際 Playwright MCP、獨立 Code Review，修正後 commit。
 6. 所有階段本機 commit 獨立 build；依計畫一次 push 避免中間版本自動上架，正式 Firebase rules/遷移/GitHub Pages 順序依計畫 §3，監控至部署成功並實際驗證正式站。更新 UI Guide HTML/PDF、計畫、驗收紀錄、部署 SHA/Actions run。若需補 docs-only commit 可 skip ci。
 
-## 最終驗收（全部尚待實作驗證）
+## 最終驗收（原始驗收條件）
 詳原始交接的八項及計畫 §5：B 匿名唯讀且關閉連結失效；A 登入自動加入及 owner 通知；直接開 app 與重複連結不重複通知；降級立即唯讀不可升權；移除與通知移除有效；重設舊編輯連結立即失效且既有成員不受影響；後端拒絕非授權操作；舊三種 sharing 遷移正確且一次性提示。還須測競態、投影即時同步、刪除、分帳角色、現有功能回歸、手機/桌面，跑完整測試/lint/build，且部署成功後回報查驗證據。
 
 ## Phase 1 實作紀錄
@@ -97,3 +97,18 @@
 
 - GitHub Pages run 51365215990 完成 success；正式 migration 暫待並行加入競態修正版。
 - 額外競態測試先重現 Firestore permission-denied，修正為一次重新確認有效 token 與成員的交易後，並行加入、重設舊 token、具名 viewer 仍可讀取全部通過；已刪除旅程通知處理與舊事件不誤刪新成員也通過。npm lint/build exit 0。
+
+
+## 正式部署及部署後驗證完成
+- main 依序 commits 6b4d2bd、cc43cc7、4cc9719、1fc4b1b；審查及修正 8c8c669、0a2ccc7。
+- 正式 GitHub Pages 前端：0a2ccc7e9507c95d7ef0f45c9c7132b5cfbb1cdd，run 51365688900 success（先前 51365215990 亦 success）。https://github.com/zane82128/hanoi-2027/actions/runs/51365688900
+- 正式 Firebase brohonaitrip 過渡 rules → 前端 → migration → 最終 rules 順序執行，兩次 rules 均顯示 compiled/released/deploy complete。
+- 正式 migration execute 結果 private=0/view=0/edit=2；遷移後及最終 rules 發布後各 dry-run：private=0/view=0/edit=0/migrated=2/missing=0。沒有漏遷移。
+- scripts/verify-sharing-production.mjs 唯讀驗證結果：verifiedTrips=2、anonymousProjections=2、rootAccessDenied=true、settingsAccessDenied=true、anonymousEditLinkDenied=true、readOnlyReload=true。兩趟原公開旅程均遷移為 viewer projection，原 root、owner settings 和編輯 token 對照在匿名 HTTP 請求中均返回 403。正式站 Chromium 390px 實際查看與刷新成功；測試並未修改正式旅程。第一次以歷史 Hanoi2027PublicTrip1 測試失敗，Admin 唯讀盤點證實此 ID 在遷移前已不存在，正式驗證改用兩筆實際資料。
+- 完整舊功能及雙連結 Emulator/Playwright 回歸均通過。正式站驗證的瀏覽器首次遇到 ERR_CONNECTION_RESET，重試後成功，兩次驗證結果一致。
+- 正式網址：https://zane82128.github.io/hanoi-2027/
+- UI Guide HTML/PDF 已更新。PDF 16 頁，末兩頁渲染確認正常。
+- 本機原有 AGENTS.md 修改及未追蹤原型/資料保留。
+- 限制：目前工具清單無獨立 Playwright MCP；實際 Chromium 使用既有 Playwright 測試套件。正式驗證限唯讀，具名加入/通知、權限變更及寫入測試於 demo Emulator 執行。
+
+最終重跑 npm test 40/40（21.2 秒）、lint exit 0；補測遷移提示持久化、重設 token 後舊對照拒絕、跨旅程覆寫等皆通過。正式部署 verifier 已保存於 scripts/verify-sharing-production.mjs。

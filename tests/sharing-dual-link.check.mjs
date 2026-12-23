@@ -86,7 +86,17 @@ try {
   close.delete(ref(owner,'tripViewLinks',viewToken))
   await close.commit()
   await denied(getDocFromServer(ref(guest,'tripViewLinks',viewToken)))
-  console.log('PASS v2 owner settings, anonymous projection, private root, token lists, tampering, atomic projection and revoke')
+  await updateDoc(ref(owner,'tripShareSettings',tripId),{migrationNoticeSeenAt:serverTimestamp(),revision:4,updatedAt:serverTimestamp()})
+  const seen=(await getDocFromServer(ref(owner,'tripShareSettings',tripId))).data().migrationNoticeSeenAt
+  const rotate=writeBatch(owner.db)
+  const rotatedToken=randomBytes(32).toString('base64url')
+  rotate.update(ref(owner,'tripShareSettings',tripId),{editLinkToken:rotatedToken,revision:5,updatedAt:serverTimestamp()})
+  rotate.set(ref(owner,'tripEditLinks',rotatedToken),{tripId,ownerUid:owner.uid,createdAt:serverTimestamp()})
+  rotate.delete(ref(owner,'tripEditLinks',editToken))
+  await rotate.commit()
+  await denied(getDocFromServer(ref(outsider,'tripEditLinks',editToken)))
+  assert.deepEqual((await getDocFromServer(ref(owner,'tripShareSettings',tripId))).data().migrationNoticeSeenAt,seen)
+  console.log('PASS v2 owner settings, anonymous projection, private root, token lists, cross-trip tampering, atomic revoke, rotation and persisted migration notice')
 } finally {
   await Promise.all(apps.map(deleteApp))
 }

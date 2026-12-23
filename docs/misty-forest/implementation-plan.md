@@ -290,3 +290,5 @@
 
 ### 分享與權限雙連結
 四階段完成具名成員及唯讀公開 projection、獨立查看與編輯 token、設定及加入通知。測試環境驗證 320/390/768/1440px、角色撤銷、重設、重入、跨旅程投影隔離、通知去重與舊加入事件隔離，以及既有分帳、AI、日期排序與 PWA。正式部署結果詳見 docs/handoffs/current-task.md。
+
+正式切換完成：GitHub Pages run 51365688900 success，前端 0a2ccc7；Firestore 最終 rules 已發布。正式兩旅程遷移完成，二次 dry-run 無舊格式殘留，正式瀏覽器兩匿名查看連結與刷新正常、直接匿名 root/settings/edit token 拒絕。
