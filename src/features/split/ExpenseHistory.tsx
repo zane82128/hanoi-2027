@@ -1,0 +1,26 @@
+import { useEffect, useState } from 'react'
+import { ChevronDown, Edit3, Image, Search, Trash2 } from 'lucide-react'
+import { tripDate, type Trip } from '../trips/tripModels'
+import { formatMoney, rateText, type Expense, type Participant, type Receipt } from './splitModels'
+import { getReceipt } from './splitService'
+import { receiptSource } from './splitReceipt'
+import { MemberAvatar } from './splitShared'
+import { ExpenseSummaryRow } from './SplitOverview'
+type Filter='all'|'mine'|'involved'
+function ReceiptPreview({tripId,id}:{tripId:string;id:string}){
+  const [image,setImage]=useState<Receipt|null>(null),[error,setError]=useState(false),[loading,setLoading]=useState(false)
+  async function load(){setLoading(true);setError(false);try{setImage(await getReceipt(tripId,id))}catch{setError(true)}finally{setLoading(false)}}
+  return <div className="split-receipt-detail">{image?<img src={receiptSource(image)} alt="收據照片" className="split-receipt-preview"/>:<button className="map" type="button" disabled={loading} onClick={()=>void load()}><Image size={18}/>{loading?'讀取中':'查看收據'}</button>}{error&&<p role="alert">無法讀取收據，請重試。</p>}</div>
+}
+export default function ExpenseHistory({trip,expenses,members,uid,isOwner,canEdit,focusId,onEdit,onDelete,deleteBusy}: {trip:Trip;expenses:Expense[];members:Record<string,Participant>;uid:string;isOwner:boolean;canEdit:boolean;focusId:string|null;onEdit:(expense:Expense)=>void;onDelete:(expense:Expense)=>void;deleteBusy:boolean}){
+  const [query,setQuery]=useState(''),[filter,setFilter]=useState<Filter>('all'),[opened,setOpened]=useState<Set<string>>(()=>new Set(focusId?[focusId]:[]))
+  useEffect(()=>{if(!focusId)return;setOpened(old=>new Set([...old,focusId]));setFilter('all');setQuery('');requestAnimationFrame(()=>document.getElementById('split-expense-'+focusId)?.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'}))},[focusId])
+  const filtered=expenses.filter(expense=>{
+    const text=[expense.title,expense.category,members[expense.payerId]?.name,expense.itineraryLabel].filter(Boolean).join(' ').toLocaleLowerCase()
+    return text.includes(query.trim().toLocaleLowerCase())&&(filter==='all'||filter==='mine'&&expense.payerId===uid||filter==='involved'&&expense.participantIds.includes(uid))
+  })
+  const groups=new Map<string,Expense[]>()
+  for(const expense of filtered){const items=groups.get(expense.date)??[];items.push(expense);groups.set(expense.date,items)}
+  function toggle(id:string){setOpened(old=>{const next=new Set(old);if(next.has(id))next.delete(id);else next.add(id);return next})}
+  return <div className="split-history"><div className="split-heading"><h2>支出明細</h2><span>{filtered.length} 筆</span></div><label className="split-search"><Search size={19}/><input aria-label="搜尋支出" value={query} placeholder="搜尋項目、付款人或行程" onChange={event=>setQuery(event.target.value)}/></label><div className="split-segments">{([['all','全部'],['mine','我付的'],['involved','我參與的']] as const).map(([value,label])=><button type="button" aria-pressed={filter===value} key={value} onClick={()=>setFilter(value)}>{label}</button>)}</div>{filtered.length===0&&<p className="split-empty">沒有符合條件的支出。</p>}{[...groups].map(([date,items])=>{const day=trip.days.findIndex((_,index)=>tripDate(trip.startDate,index)===date);return <section className="split-history-group" key={date}><div className="split-card-heading"><h3>{day>=0?`Day ${day+1} · `:''}{date.replace(/^\d{4}-(\d{2})-(\d{2})$/,'$1月$2日')}</h3><span>{formatMoney(items.reduce((sum,item)=>sum+item.amountTwd,0))}</span></div><div className="split-card">{items.map(expense=>{const visible=opened.has(expense.id),manageable=canEdit&&(isOwner||expense.createdBy===uid);return <article className="split-history-item" id={'split-expense-'+expense.id} key={expense.id}><div className="split-history-row"><ExpenseSummaryRow expense={expense} members={members} onClick={()=>toggle(expense.id)}/><button type="button" className="split-icon split-history-toggle" aria-label={`${visible?'收合':'展開'} ${expense.title}`} aria-expanded={visible} onClick={()=>toggle(expense.id)}><ChevronDown size={18}/></button></div>{expense.itineraryLabel&&<p className="split-linked-label">關聯 · {expense.itineraryLabel}</p>}{visible&&<div className="split-history-detail"><div className="split-card-heading"><h3>每人分攤</h3><span>{expense.participantIds.length} 人</span></div>{expense.participantIds.map((key,index)=><div className="split-member-balance" key={key}><MemberAvatar member={members[key]}/><span className="split-member-info">{members[key]?.name||'已退出旅伴'}</span><strong>{formatMoney(expense.sharesTwd[index])}</strong></div>)}<p className="split-caption">記帳匯率 1 {expense.currency} = NT${rateText(expense.rate)} · {expense.rate.source}</p>{expense.receiptId&&<ReceiptPreview key={expense.receiptId} tripId={trip.id} id={expense.receiptId}/>} {manageable&&<div className="split-history-actions"><button type="button" className="map" aria-label={`編輯 ${expense.title}`} onClick={()=>onEdit(expense)}><Edit3 size={17}/>編輯</button><button type="button" className="map split-danger" aria-label={`刪除 ${expense.title}`} disabled={deleteBusy} onClick={()=>onDelete(expense)}><Trash2 size={17}/>刪除</button></div>}</div>}</article>})}</div></section>})}</div>
+}
