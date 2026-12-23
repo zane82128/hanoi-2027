@@ -280,4 +280,4 @@
 - [x] `tests/companions.check.mjs` 三帳號真實 Emulator 驗證：建立者、編輯者、唯讀者；邀請接受、共編、成員登入首頁、活動紀錄、權限變更與撤銷、繞過活動寫入拒絕、重用邀請拒絕、錯誤 email 拒絕。既有 28 Playwright、日期排序、route-loading、guide-flow、AI worker、lint/build 通過。
 - [x] Playwright MCP 320/390/768/1440px 實際瀏覽與操作邀請、成員、活動視窗，無溢出；接受邀請亦實測。UI Guide 22 個截圖、11 分類、12 頁 PDF。
 - [x] 正式 Firebase `brohonaitrip` Firestore rules 編譯成功並發布。
-- [ ] 正式網站部署與唯讀驗證。
+- [x] 正式網站部署 a0256fb，GitHub Pages build/deploy 成功：https://github.com/zane82128/hanoi-2027/actions/runs/51291944400。Playwright MCP 390/768/1440px 正式站驗證邀請登入入口、公開旅程六個日期可正常操作、訪客不可查看旅伴名單、無版面溢出。真實 Google 登入及正式旅程寫入未進行，三帳號資料寫入均於 Emulator 測試。
