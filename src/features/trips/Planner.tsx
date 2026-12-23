@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowDown, ArrowLeft, ArrowUp, CalendarDays, Compass, BriefcaseBusiness, Check, Ellipsis, UserCircle, FileText, Lock, LogIn, LogOut, Plus, Save, Settings2, Share2, Sparkles, Trash2, X } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowUp, CalendarDays, Compass, BriefcaseBusiness, Check, Ellipsis, UserCircle, FileText, Lock, LogIn, LogOut, Plus, ReceiptText, Save, Settings2, Share2, Sparkles, Trash2, X } from 'lucide-react'
 import { sharedEnabled, signInEditor, signOutEditor, subscribeEditor, type Editor } from '../../services/sharedItinerary'
 import {
   detachPlace, emptyDay, emptyPlace, emptyStop, hanoiTripId, httpsLink, mapsLink, maxTripPlaces,
@@ -17,6 +17,7 @@ import { useSheetGesture } from '../../shared/gestures'
 import { DayCover, DayDetails, DayEditor, DayNavigation, DaySwipeStage } from './TripDays'
 import { watchMember, type TripMember } from './tripCompanions'
 import { TripCompanions } from './TripMembers'
+import SplitPanel from '../split/SplitPanel'
 import TripToolbarMenu from './TripToolbarMenu'
 import { TripExportChoices } from './TripToolbarMenu'
 import './plannerLayout.css'
@@ -169,6 +170,7 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
   const dayOrderRequest = useRef(false)
   const [notice, setNotice] = useState('')
   const [shareLink, setShareLink] = useState('')
+  const [splitOpen,setSplitOpen]=useState(false)
   const [placeView, setPlaceView] = useState<string | null>(savedGuide ? savedGuide.places[0]?.id ?? '' : null)
   const [placeEditRequest,setPlaceEditRequest]=useState(0)
   const [guideFocusRequest,setGuideFocusRequest]=useState(0)
@@ -176,10 +178,11 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
   const editorDialog = useRef<HTMLDialogElement>(null)
   const editorSheet = useSheetGesture(editorDialog, () => closeDialog(editorDialog.current))
   useEffect(()=>{if(openSettings && isOwner){setPlaceView(null);setEditorTool('settings');const frame=requestAnimationFrame(()=>{if(editorDialog.current&&!editorDialog.current.open)editorDialog.current.showModal()});return()=>cancelAnimationFrame(frame)}},[openSettings,isOwner])
-  const tabScroll = useRef({ itinerary: 0, guide: 0 })
+  const tabScroll = useRef({ itinerary: 0, guide: 0, split: 0 })
   const [lastPlacement, setLastPlacement] = useState<{ dayId: string; stopId: string; createdPlace?: TripPlace; reason: string } | null>(null)
   const current = committed && committed.revision > trip.revision ? committed : trip
   const isEditing = canEdit
+  useEffect(()=>{if(!isOwner&&!member)setSplitOpen(false)},[isOwner,member])
   const activeDraft = isEditing ? draft : null
   const shown = activeDraft ?? (pendingDayOrder ? { ...current, days: pendingDayOrder } : current)
   const dayIndex = Math.max(0, shown.days.findIndex(day => day.id === selected))
@@ -246,15 +249,21 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
   }
   function changeDay(next: TripDay, auto = false) { change({ days: shown.days.map(item => item.id === day.id ? next : item) }); if(auto && !dirty) setAutoSave(true) }
   function switchTab(guide: boolean) {
-    const currentTab = placeView === null ? 'itinerary' : 'guide'
+    const currentTab = splitOpen ? 'split' : placeView === null ? 'itinerary' : 'guide'
     const nextTab = guide ? 'guide' : 'itinerary'
     if (currentTab === nextTab) return
     tabScroll.current[currentTab] = window.scrollY
-    transitionView(() => setPlaceView(guide ? shown.places[0]?.id ?? '' : null), undefined, 'content',
+    transitionView(() => {setSplitOpen(false);setPlaceView(guide ? shown.places[0]?.id ?? '' : null)}, undefined, 'content',
       () => window.scrollTo({ top: tabScroll.current[nextTab], behavior: 'instant' }))
+  }
+  function openSplit() {
+    if(splitOpen)return
+    tabScroll.current[placeView===null?'itinerary':'guide']=window.scrollY
+    transitionView(()=>setSplitOpen(true),undefined,'content',()=>window.scrollTo({top:tabScroll.current.split,behavior:'instant'}))
   }
   function openPlaces(id = shown.places[0]?.id ?? '') {
     if (placeView === null) tabScroll.current.itinerary = window.scrollY
+    setSplitOpen(false)
     setPlaceView(id)
     if (id) setGuideFocusRequest(value=>value+1)
   }
@@ -494,8 +503,9 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
         </div>
       </div>
       <nav className="trip-section-nav" aria-label="旅程內容">
-        <button type="button" className="map planner-secondary" aria-label="每日行程" aria-pressed={placeView === null} onClick={() => switchTab(false)}><CalendarDays size={19} aria-hidden="true" />行程</button>
-        <button type="button" className="map planner-secondary" aria-label="旅程背景資料" aria-pressed={placeView !== null} onClick={() => switchTab(true)}><FileText size={19} aria-hidden="true" />資料</button>
+        <button type="button" className="map planner-secondary" aria-label="每日行程" aria-pressed={!splitOpen && placeView === null} onClick={() => switchTab(false)}><CalendarDays size={19} aria-hidden="true" />行程</button>
+        <button type="button" className="map planner-secondary" aria-label="旅程背景資料" aria-pressed={!splitOpen && placeView !== null} onClick={() => switchTab(true)}><FileText size={19} aria-hidden="true" />資料</button>
+        {accountControl.account?.allowed && (isOwner || member) && <button type="button" className="map planner-secondary split-nav-item" aria-label="分帳" aria-pressed={splitOpen} onClick={openSplit}><ReceiptText size={19} aria-hidden="true"/>分帳</button>}
         <TripToolbarMenu variant="more" label="更多旅程操作" icon={<><Ellipsis size={23} aria-hidden="true" /><span>更多</span></>}>
             {current.sharing !== 'private' && <button type="button" onClick={event => runExport(event.currentTarget, () => void copyLink())}><Share2 size={22} />分享</button>}
             <TripExportChoices onText={button => runExport(button, () => downloadTrip(shown))} onPrint={button => runExport(button, () => window.print())}/>
@@ -517,7 +527,8 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
     {dayOrderMessage && <div className="gesture-toast day-order-toast" role="status"><span>{dayOrderMessage}</span>{canUndoDayOrder && <button type="button" onClick={undoDayOrder}>復原</button>}</div>}
     {notice && !dirty && <p role="status" className="trip-toolbar-notice">{notice}</p>}
     {shareLink && <label className="planner-field">分享連結<input readOnly value={shareLink} onFocus={event => event.target.select()} /></label>}
-    {isEditing && <fieldset disabled={saving} className="planner-edit">
+    {splitOpen && accountControl.account?.allowed && (isOwner || member) && <SplitPanel trip={current} account={accountControl.account} canEdit={isOwner || member?.role=== 'edit'}/>}
+    {!splitOpen && isEditing && <fieldset disabled={saving} className="planner-edit">
       <div hidden={placeView === null}><PlacesPanel focusRequest={guideFocusRequest} editRequest={placeEditRequest} places={shown.places} selected={placeView ?? ''} days={shown.days} showStop={showGuideStop} select={setPlaceView} destination={shown.destination}
         editing={{ add: () => addPlace(), change: changePlace, remove: removePlace, count: placeUses, addRecommendation,
           guideRun: { active: resumeGuide, retryAt: guideRetryAt, set: guideRunning },
@@ -573,7 +584,7 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
         </div>
       </div>}
     </fieldset>}
-    {!isEditing && <>
+    {!splitOpen && !isEditing && <>
 
       {placeView !== null ? <PlacesPanel focusRequest={guideFocusRequest} places={shown.places} selected={placeView} days={shown.days} showStop={showGuideStop} select={setPlaceView} /> : <>
         <div className="panel planner-day"><DaySwipeStage trip={shown} index={dayIndex} choose={swipeDay}><DayDetails day={day} index={dayIndex} startDate={shown.startDate} places={shown.places} total={shown.days.length} openPlace={openPlaces} navigation={<DayNavigation shown={shown} selected={day.id} choose={setSelected} />} /></DaySwipeStage></div>

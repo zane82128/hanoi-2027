@@ -140,7 +140,8 @@ service cloud.firestore {
       return p.keys().hasOnly(['kind','name','photo','archived']) && p.name is string && p.name.size() > 0 && p.name.size() <= 254
         && p.photo is string && p.photo.size() <= 2048 && p.archived is bool
         && ((p.kind == 'virtual' && id.matches('^virtual_[a-zA-Z0-9-]{20,64}$'))
-          || (p.kind == 'account' && (get(tripPath(tripId)).data.owner == id || exists(memberPath(tripId,id)))));
+          || (p.kind == 'account' && !p.archived && ((get(tripPath(tripId)).data.owner == id && (id == request.auth.uid ? validActorName(p.name) : p.name == '旅程建立者'))
+          || (exists(memberPath(tripId,id)) && p.name == get(memberPath(tripId,id)).data.name && p.photo == get(memberPath(tripId,id)).data.photo))));
     }
     function ledgerMutation(tripId,id,kind) {
       let d = getAfter(splitPath(tripId)).data;
@@ -199,6 +200,7 @@ service cloud.firestore {
           || (request.resource.data.lastMutation.kind == 'participant'
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['participants','revision','lastMutation','updatedAt'])
             && request.resource.data.participants.diff(resource.data.participants).affectedKeys().hasOnly([request.resource.data.lastMutation.id])
+            && (!resource.data.participants.keys().hasAny([request.resource.data.lastMutation.id]) || (request.resource.data.participants[request.resource.data.lastMutation.id].kind == resource.data.participants[request.resource.data.lastMutation.id].kind && (ownerOf(tripId) || request.resource.data.lastMutation.id == request.auth.uid)))
             && request.resource.data.participants.size() <= 64 && validParticipant(tripId,request.resource.data.lastMutation.id,request.resource.data.participants[request.resource.data.lastMutation.id]))
           || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revision','lastMutation','updatedAt'])
             && ((request.resource.data.lastMutation.kind in ['expense','delete','restore']
