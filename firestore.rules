@@ -61,7 +61,7 @@ service cloud.firestore {
     }
     function validSettings(id, d) {
       return d.keys().hasOnly(['viewLinkToken','editLinkToken','revision','updatedAt','migrationNoticeSeenAt'])
-        && randomToken(d.editLinkToken) && d.revision is int && d.updatedAt == request.time
+        && randomToken(d.editLinkToken) && d.viewLinkToken != d.editLinkToken && d.revision is int && d.updatedAt == request.time
         && (d.migrationNoticeSeenAt == null || d.migrationNoticeSeenAt is timestamp)
         && (d.viewLinkToken == null || d.viewLinkToken == id || randomToken(d.viewLinkToken))
         && getAfter(tripPath(id)).data.activeViewToken == d.viewLinkToken
@@ -169,7 +169,7 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readAt','handledAt'])
         && (request.resource.data.readAt == resource.data.readAt || (resource.data.readAt == null && request.resource.data.readAt == request.time))
         && (request.resource.data.handledAt == resource.data.handledAt || (resource.data.handledAt == null && request.resource.data.handledAt == request.time
-          && (!existsAfter(memberPath(resource.data.tripId,resource.data.actorUserId)) || getAfter(memberPath(resource.data.tripId,resource.data.actorUserId)).data.joinEventId != resource.data.joinEventId)));
+          && (!exists(tripPath(resource.data.tripId)) || !existsAfter(memberPath(resource.data.tripId,resource.data.actorUserId)) || getAfter(memberPath(resource.data.tripId,resource.data.actorUserId)).data.joinEventId != resource.data.joinEventId)));
       allow create: if freshJoin(request.resource.data.tripId,request.resource.data.actorUserId,event)
         && owner == get(tripPath(request.resource.data.tripId)).data.owner
         && request.resource.data.keys().hasOnly(['type','tripId','actorUserId','actorName','actorEmail','actorPhoto','joinedVia','createdAt','readAt','handledAt','joinEventId'])
@@ -390,6 +390,7 @@ service cloud.firestore {
         && (collaborator(tripId) || (legacySharingEnabled() && !v2(get(tripPath(tripId)).data) && get(tripPath(tripId)).data.sharing in ['view','edit']));
     }
     match /deletedTrips/{tripId} {
+      allow get: if googleUser() && resource.data.owner == request.auth.uid;
       allow create: if googleUser()
         && request.resource.data.keys().hasOnly(['owner', 'deletedAt'])
         && request.resource.data.owner == request.auth.uid

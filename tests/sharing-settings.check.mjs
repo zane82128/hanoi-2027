@@ -34,6 +34,7 @@ try {
     await page.waitForFunction(old=>{const value=document.querySelector('input[aria-label="查看連結"]')?.value;return value&&value!==old},original)
     const size=await panel.evaluate(e=>({width:e.clientWidth,scroll:e.scrollWidth}))
     assert.ok(size.scroll<=size.width+1,JSON.stringify({width,size}))
+    if(process.argv.includes('--screenshots')&&[390,1440].includes(width)){await panel.evaluate(element=>element.scrollTop=0);await page.waitForTimeout(350);await page.screenshot({path:`docs/misty-forest/sharing-settings-${width}.png`})}
     console.log('PASS sharing settings width '+width)
     await page.close()
   }

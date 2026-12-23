@@ -31,6 +31,7 @@ try{
   await owner.getByRole('button',{name:'通知（1 則未讀）'}).click()
   let dialog=owner.getByRole('dialog',{name:'通知'})
   await dialog.getByText('New member 加入旅程').waitFor()
+  if(process.argv.includes('--screenshots')){await owner.waitForTimeout(350);await owner.screenshot({path:'docs/misty-forest/sharing-notifications-390.png'})}
   await dialog.getByRole('button',{name:'查看成員'}).click()
   let settings=owner.getByRole('dialog',{name:'旅程設定'})
   await settings.getByText('New member',{exact:true}).waitFor()
@@ -47,5 +48,24 @@ try{
   await dialog.getByText('New member 加入旅程').nth(1).waitFor()
   assert.equal(await dialog.getByRole('button',{name:'移除',exact:true}).count(),1)
   assert.equal(await dialog.getByText('已處理').count(),1)
-  console.log('PASS notification unread, member focus, read persistence, remove, rejoin and historical event')
+  const stale=await owner.evaluate(async({base,fixture})=>{
+    const {connection}=await import(base+'src/services/sharedItinerary.ts')
+    const {firestore,db,auth}=await connection
+    const {changeMember}=await import(base+'src/features/trips/tripCompanions.ts')
+    const member=(await firestore.getDocs(firestore.query(firestore.collection(db,'tripMembers'),firestore.where('tripId','==',fixture.id)))).docs[0].data()
+    const notification=(await firestore.getDocFromServer(firestore.doc(db,'tripNotifications',auth.currentUser.uid,'entries',member.joinEventId))).data()
+    await changeMember(member,null)
+    return {...notification,id:member.joinEventId}
+  },{base,fixture})
+  await editor.goto(link)
+  await editor.waitForURL('**/#trip/'+fixture.id)
+  await owner.evaluate(async({base,stale})=>{
+    const {connection}=await import(base+'src/services/sharedItinerary.ts')
+    const {auth}=await connection
+    const {removeNotifiedMember}=await import(base+'src/features/trips/tripNotifications.ts')
+    await removeNotifiedMember(auth.currentUser.uid,stale)
+  },{base,stale})
+  await editor.reload()
+  await editor.locator('.trip-workspace').waitFor()
+  console.log('PASS notification unread, member focus, read persistence, remove, rejoin and stale-event isolation')
 }finally{await browser.close()}

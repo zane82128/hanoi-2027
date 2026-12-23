@@ -36,7 +36,12 @@ export async function removeNotifiedMember(uid:string,item:TripNotification) {
     const latest=(await tx.get(notification)).data() as TripNotification|undefined
     if(!latest||latest.handledAt)return
     const member=firestore.doc(db,'tripMembers',latest.tripId+'_'+latest.actorUserId)
-    const current=(await tx.get(member)).data()
+    let current
+    try { current=(await tx.get(member)).data() }
+    catch (error) {
+      const tombstone=await tx.get(firestore.doc(db,'deletedTrips',latest.tripId))
+      if(!tombstone.exists()||tombstone.data().owner!==uid)throw error
+    }
     if(current?.joinEventId===latest.joinEventId){
       tx.delete(member)
       tx.delete(firestore.doc(db,'tripMemberContacts',latest.tripId,'members',latest.actorUserId))

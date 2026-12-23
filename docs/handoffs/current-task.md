@@ -3,7 +3,7 @@
 ## 狀態與授權
 使用者已確認計畫並多次明確授權：立即在 main 完成四階段實作、個別可 build 的 commits、測試、lint、build、Code Review、正式部署及部署後驗證。執行時不需再次詢問或等待。這次 handoff turn 僅新增本文件，沒有修改產品程式碼。
 
-**目前實作進度：4/4（實作完成，最終回歸與部署待完成）。** 先前已完成盤點、研究原型程式與設計計畫；開始實作的回合只讀取原始碼後提前結束。沒有雙連結產品程式碼、資料庫遷移、相關 commit、測試結果或部署。下一 Session 應立即開始 Phase 1 的實際修改。
+**目前實作進度：4/4（實作完成，最終回歸與部署待完成）。** 先前 Session 的歷史狀態為僅完成盤點與規劃。本 Session 的四階段實作、驗證與切換進度見下方紀錄。
 
 ## 目標與規格來源
 - [原始交接規格](../prototype/分享權限雙連結-Codex實作交接.md)：需求及八項驗收的權威來源。
@@ -84,3 +84,9 @@
 - Playwright sharing-notifications.check.mjs 通過。npm test 40/40、lint/build、companions、route-loading、split-permissions、split-collaboration、AI worker 與 dual-link/route checks 已通過。其餘回歸繼續執行。
 - 正式 migration dry-run：brohonaitrip，private=0/view=0/edit=2/migrated=0。尚未執行任何正式寫入或部署。正式切換必須遵守已確認順序；firestore.rules 預設 legacySharingEnabled=false。
 
+
+## 最終回歸與 Code Review
+- 完整 npm test 40/40；AI worker 2/2；Companions、Day order、Route loading、Guide flow、Split permissions/collaboration/UI、Sharing migration/dual-link/routes/settings/notifications 通過。
+- 第二次獨立 review 指出的跨旅程投影測試、token 類型隔離、通知旅程識別、已刪除旅程處理及匿名列印已修正。
+- 已更新 UI Guide HTML/PDF，16 頁 PDF 末兩頁實際渲染查驗完成。
+- 正式遷移 dry-run 已證明 Firebase CLI 帳戶有讀取管理權限；正式切換尚待執行。

@@ -286,3 +286,7 @@
 - 詳細已確認的資料表、四介面與分階段測試見 [分帳功能實作計畫](../prototype/分帳功能-實作計畫.md)。`tripSplit` 獨立帳本、虛擬成員、記帳鎖匯率、整數分攤、私有收據、付款結清與復原。
 - [x] 五階段 main 本機 commits，逐階段 build。40/40 Playwright，lint/build，Emulator 三分帳測試及既有回歸皆通過。Playwright MCP 四尺寸、四介面實際截圖及 UI Guide（26 畫面、14 頁 PDF）。
 - [ ] Firebase rules 與正式 Pages 部署及唯讀驗證。
+
+
+### 分享與權限雙連結
+四階段完成具名成員及唯讀公開 projection、獨立查看與編輯 token、設定及加入通知。測試環境驗證 320/390/768/1440px、角色撤銷、重設、重入、跨旅程投影隔離、通知去重與舊加入事件隔離，以及既有分帳、AI、日期排序與 PWA。正式部署結果詳見 docs/handoffs/current-task.md。
