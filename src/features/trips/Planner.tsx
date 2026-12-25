@@ -41,13 +41,11 @@ export default function Planner({ tripId, editMode, openSettings = false }: { tr
   const [dashboardActions, setDashboardActions] = useState<HTMLDivElement | null>(null)
   // Retain one server-confirmed trip listener and the dashboard listener during navigation.
   const [lastTripId, setLastTripId] = useState(tripId)
-  const [ownedSeed, setOwnedSeed] = useState<Trip | null>(null)
   const [dashboardVisited, setDashboardVisited] = useState(!tripId)
   if (tripId && tripId !== lastTripId) setLastTripId(tripId)
   if (!tripId && !dashboardVisited) setDashboardVisited(true)
   const accountKey = `${account?.uid ?? 'guest'}:${account?.allowed ?? false}`
   useEffect(() => subscribeEditor(editor => {
-    setOwnedSeed(null)
     setLastTripId(null)
     setAccount(editor)
     setAuthReady(true)
@@ -61,7 +59,6 @@ export default function Planner({ tripId, editMode, openSettings = false }: { tr
   }), [])
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' })
-    if (tripId) setOwnedSeed(null)
   }, [tripId])
   async function changeAccount() {
     if (account && hasDraft && !window.confirm('登出會放棄未儲存的旅程修改。要繼續嗎？')) return
@@ -84,8 +81,8 @@ export default function Planner({ tripId, editMode, openSettings = false }: { tr
     <main className="shell planner-main">
       {authError && <p role="alert">{authError}</p>}
       {!authReady ? <p role="status">正在確認登入狀態…</p> : <>
-        {dashboardVisited && <TripList key={`dashboard:${accountKey}`} active={!tripId} actionsTarget={dashboardActions} onOpenOwned={setOwnedSeed} account={account} signIn={changeAccount} authBusy={authBusy} />}
-        {lastTripId && <TripRoute key={`${lastTripId}:${accountKey}`} active={tripId === lastTripId} seed={ownedSeed} id={lastTripId} editMode={editMode} openSettings={openSettings} account={account} accountControl={{ account, busy: authBusy, change: changeAccount }} onDirty={setHasDraft} />}
+        {dashboardVisited && <TripList key={`dashboard:${accountKey}`} active={!tripId} actionsTarget={dashboardActions} account={account} signIn={changeAccount} authBusy={authBusy} />}
+        {lastTripId && <TripRoute key={`${lastTripId}:${accountKey}`} active={tripId === lastTripId} id={lastTripId} editMode={editMode} openSettings={openSettings} account={account} accountControl={{ account, busy: authBusy, change: changeAccount }} onDirty={setHasDraft} />}
       </>}
     </main>
   </>
@@ -101,8 +98,8 @@ function AccountMenu({account,busy,change}: AccountControl) {
   </TripToolbarMenu>
 }
 
-function TripRoute({ active, seed, id, editMode, openSettings, account, accountControl, onDirty }: { active:boolean; seed:Trip|null; id: string; editMode: boolean; openSettings:boolean; account: Editor | null; accountControl: AccountControl; onDirty: (value: boolean) => void }) {
-  const [trip, setTrip] = useState<Trip | null | undefined>(() => seed?.id === id && account?.allowed && seed.owner === account.uid ? seed : undefined)
+function TripRoute({ active, id, editMode, openSettings, account, accountControl, onDirty }: { active:boolean; id: string; editMode: boolean; openSettings:boolean; account: Editor | null; accountControl: AccountControl; onDirty: (value: boolean) => void }) {
+  const [trip, setTrip] = useState<Trip | null | undefined>()
   const [error, setError] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [member,setMember]=useState<TripMember|null|undefined>(undefined)

@@ -158,14 +158,16 @@ service cloud.firestore {
         && getAfter(activityPath(d.tripId,d.joinEventId)).data.actor == d.uid;
     }
     match /tripMemberContacts/{id}/members/{uid} {
-      allow get: if ownerOf(id) || (googleUser() && request.auth.uid == uid);
-      allow list: if ownerOf(id);
+      allow get, list: if ownerOf(id);
       allow create, update: if freshJoin(id,uid,request.resource.data.joinEventId)
         && request.resource.data.keys().hasOnly(['email','joinEventId','token'])
         && request.resource.data.email == request.auth.token.email
         && get(settingsPath(id)).data.editLinkToken == request.resource.data.token;
       allow create: if googleUser() && request.auth.uid == uid && memberOf(id)
         && request.resource.data.keys().hasOnly(['email']) && request.resource.data.email == request.auth.token.email;
+      allow update: if googleUser() && request.auth.uid == uid && memberOf(id)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['email'])
+        && request.resource.data.email == request.auth.token.email;
       allow delete: if ownerOf(id);
     }
     match /tripNotifications/{owner}/entries/{event} {

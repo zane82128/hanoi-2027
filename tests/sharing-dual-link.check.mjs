@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { initializeApp, deleteApp } from 'firebase/app'
 import { connectAuthEmulator, getAuth, GoogleAuthProvider, signInWithCredential } from 'firebase/auth'
-import { connectFirestoreEmulator, doc, getFirestore, getDocFromServer, getDocs, collection, writeBatch, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore'
+import { connectFirestoreEmulator, doc, getFirestore, getDocFromServer, getDocs, collection, writeBatch, serverTimestamp, setDoc, updateDoc, deleteDoc } from 'firebase/firestore'
 
 const projectId = 'demo-hanoi'
 const apps = []
@@ -77,6 +77,13 @@ try {
   assert.equal((await getDocFromServer(ref(outsider,'trips',tripId))).data().owner,owner.uid)
   assert.equal((await getDocFromServer(doc(owner.db,'tripNotifications',owner.uid,'entries',event))).data().actorEmail,email)
   await denied(getDocFromServer(doc(outsider.db,'tripNotifications',owner.uid,'entries',event)))
+  const contactRef = doc(outsider.db, 'tripMemberContacts', tripId, 'members', actor)
+  await denied(getDocFromServer(contactRef))
+  await denied(getDocFromServer(ref(outsider, 'tripShareSettings', tripId)))
+  await denied(updateDoc(ref(outsider, 'tripShareSettings', tripId), {
+    editLinkToken: randomBytes(32).toString('base64url'), revision: 3, updatedAt: serverTimestamp(),
+  }))
+  await denied(deleteDoc(memberRef))
   await updateDoc(doc(owner.db,'tripMembers',tripId+'_'+actor),{role:'view'})
   await denied(updateDoc(memberRef,{role:'edit'}))
   const nickname = (account, uid, id = tripId) => doc(account.db, 'tripNicknames', id, 'users', uid)

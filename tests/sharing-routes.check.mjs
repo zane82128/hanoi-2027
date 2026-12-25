@@ -95,6 +95,21 @@ try {
   await editorName.fill('受邀旅伴')
   await editorSetup.getByRole('button', { name: '儲存暱稱' }).click()
   await expect(editorSetup).toHaveCount(0)
+  async function checkRoster(page, ownsTrip) {
+    for (let pass = 0; pass < 3; pass++) {
+      if (pass === 1) await page.reload()
+      await page.getByRole('button', { name: '旅伴管理' }).click()
+      const roster = page.getByRole('dialog', { name: '旅伴管理' })
+      await expect(roster.locator('[data-member]')).not.toHaveCount(0)
+      await expect(roster.getByRole('link', { name: '分享與權限' })).toHaveCount(ownsTrip ? 1 : 0)
+      await expect(roster.getByRole('combobox')).toHaveCount(ownsTrip ? 1 : 0)
+      await roster.getByRole('button', { name: '關閉旅伴管理' }).click()
+      await expect(roster).toBeHidden()
+    }
+  }
+  await checkRoster(editor, false)
+  await owner.goto(base + '#trip/' + fixture.id)
+  await checkRoster(owner, true)
   await editor.goto(edit)
   await editor.waitForURL('**/#trip/'+fixture.id)
   await owner.evaluate(async({base,fixture})=>{
@@ -112,6 +127,7 @@ try {
   await editor.waitForURL('**/#trip/'+fixture.id)
   await editor.locator('.trip-workspace').waitFor()
   assert.equal(await editor.locator('.planner-edit').count(),0)
+  await checkRoster(editor, false)
   await editor.getByRole('button', { name: '旅伴管理' }).click()
   const roster = editor.getByRole('dialog', { name: '旅伴管理' })
   await expect(roster.getByLabel('我在這趟旅程的暱稱')).toHaveValue('受邀旅伴')

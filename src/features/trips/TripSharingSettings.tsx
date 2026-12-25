@@ -28,12 +28,19 @@ export default function TripSharingSettings({ trip, account, nicknames }: {trip:
   const [settings,setSettings]=useState<TripShareSettings|null|undefined>()
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
-  useEffect(()=>watchShareSettings(trip.id,setSettings,()=>setError('無法讀取分享設定。')),[trip.id])
+  const owner = account.allowed && account.uid === trip.owner
+  useEffect(() => {
+    if (owner) return watchShareSettings(trip.id, setSettings, () => {
+      setSettings(undefined)
+      setError('無法讀取分享設定。')
+    })
+  }, [trip.id, owner])
   async function action(value:Parameters<typeof changeShareSettings>[1]) {
-    if(busy)return
+    if(!owner || busy)return
     setBusy(true);setError('')
     try{await changeShareSettings(trip.id,value)}catch{setError('操作未完成，請確認網路後重試。')}finally{setBusy(false)}
   }
+  if (!owner) return null
   return <section className="trip-sharing-settings" aria-label="分享與權限" id="trip-sharing" tabIndex={-1}>
     <h2>分享與權限</h2>
     {settings ? <>

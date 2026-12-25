@@ -202,7 +202,5 @@ export async function backfillMemberContact(tripId:string,uid:string) {
   const user=auth.currentUser
   if(!user?.email || !user.emailVerified || user.uid!==uid)return
   const ref=firestore.doc(db,'tripMemberContacts',tripId,'members',uid)
-  await firestore.runTransaction(db,async tx=>{
-    if(!(await tx.get(ref)).exists())tx.set(ref,{email:user.email})
-  })
+  await firestore.setDoc(ref, { email: user.email }, { merge: true })
 }

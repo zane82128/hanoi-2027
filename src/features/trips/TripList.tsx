@@ -13,7 +13,7 @@ import { closeDialog } from '../../shared/motion'
 
 const emptySettings: TripSettingsValues = { title: '', destination: '', startDate: '' }
 
-export default function TripList({ active, actionsTarget, onOpenOwned, account, signIn, authBusy }: { active:boolean; actionsTarget:HTMLDivElement|null; onOpenOwned:(trip:Trip)=>void; account: Editor | null; signIn:()=>Promise<void>; authBusy:boolean }) {
+export default function TripList({ active, actionsTarget, account, signIn, authBusy }: { active:boolean; actionsTarget:HTMLDivElement|null; account: Editor | null; signIn:()=>Promise<void>; authBusy:boolean }) {
   const [trips, setTrips] = useState<Trip[] | null>(null)
   const [favoriteIds,setFavoriteIds]=useState<string[]>([])
   const [memberIds,setMemberIds]=useState<string[]>([])
@@ -44,7 +44,7 @@ export default function TripList({ active, actionsTarget, onOpenOwned, account, 
   const today = new Intl.DateTimeFormat('zh-TW', {month:'long', day:'numeric'}).format(now) + ' · ' + new Intl.DateTimeFormat('zh-TW', {weekday:'long'}).format(now)
   const groups = ['進行中','即將出發','已結束','待安排'].map((label, rank) => ({label, trips:visibleTrips.filter(trip => trip.id !== featured?.id && tripStatus(trip,clockTime).rank === rank)}))
   function renderCard(trip:Trip, isFeatured=false) {
-    return <TripCard key={trip.id} trip={trip} featured={isFeatured} now={clockTime} onOpen={trip.owner===uid?()=>onOpenOwned(trip):undefined} onDelete={trip.owner===uid?()=>void remove(trip):undefined} onUnfavorite={uid && trip.owner!==uid && favoriteIds.includes(trip.id)?()=>void setTripFavorite(uid,trip.id,false).catch(()=>setError('\u53d6\u6d88\u6536\u85cf\u5931\u6557。')):undefined} deleting={deleting === trip.id} deleteDisabled={deleting !== null} />
+    return <TripCard key={trip.id} trip={trip} featured={isFeatured} now={clockTime} onDelete={trip.owner===uid?()=>void remove(trip):undefined} onUnfavorite={uid && trip.owner!==uid && favoriteIds.includes(trip.id)?()=>void setTripFavorite(uid,trip.id,false).catch(()=>setError('\u53d6\u6d88\u6536\u85cf\u5931\u6557。')):undefined} deleting={deleting === trip.id} deleteDisabled={deleting !== null} />
   }
 
   async function remove(trip: Trip) {
@@ -177,7 +177,7 @@ function compareTrips(a: Trip, b: Trip, now:number) {
   const first = tripStatus(a,now), second = tripStatus(b,now)
   return first.rank-second.rank || first.distance-second.distance || a.title.localeCompare(b.title,'zh-TW')
 }
-function TripCard({ trip, featured, now, onOpen, onDelete, onUnfavorite, deleting, deleteDisabled }: {trip: Trip; featured:boolean; now:number; onOpen?:()=>void; onDelete?: () => void; onUnfavorite?:()=>void; deleting: boolean; deleteDisabled: boolean}) {
+function TripCard({ trip, featured, now, onDelete, onUnfavorite, deleting, deleteDisabled }: {trip: Trip; featured:boolean; now:number; onDelete?: () => void; onUnfavorite?:()=>void; deleting: boolean; deleteDisabled: boolean}) {
   const status = tripStatus(trip,now)
   const [copied,setCopied]=useState(false)
   const [share,setShare]=useState('')
@@ -191,7 +191,7 @@ function TripCard({ trip, featured, now, onOpen, onDelete, onUnfavorite, deletin
   const startYear = new Date(trip.startDate).getUTCFullYear()
   const formatDate = (date: string, referenceYear: number) => date && Number.isFinite(Date.parse(date)) ? new Intl.DateTimeFormat('zh-TW',{month:'long',day:'numeric',timeZone:'UTC',...(new Date(date).getUTCFullYear() !== referenceYear ? {year:'numeric'} : {})}).format(new Date(date)) : ''
   return <article className="panel planner-card dashboard-card" data-active={status.rank === 0} data-featured={featured} data-ended={status.rank === 2} data-photo={!!photo}>
-    <a className="planner-card-view" href={tripLink(trip.id)} onClick={event=>{if(!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey)onOpen?.()}}>
+    <a className="planner-card-view" href={tripLink(trip.id)}>
       <span className="dashboard-photo">{photo ? <img src={photo.src} alt={photo.subject} loading={featured?'eager':'lazy'} fetchPriority={featured?'high':'auto'} decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(previous => [...previous, photo.src])}/> : <CalendarDays size={36} aria-hidden="true"/>}</span>
       <span className="dashboard-trip-copy"><strong>{trip.title}</strong><small>{[trip.startDate && [formatDate(trip.startDate,new Date(now).getFullYear()),formatDate(endDate,startYear)].filter(Boolean).join(' – '), `${status.tripLength} 天`].filter(Boolean).join(' · ')}</small>{trip.destination && <small className="dashboard-destination">{featured && <MapPin size={15} aria-hidden="true"/>}{trip.destination}</small>}{!featured && status.rank !== 1 && <span className="planner-sharing">{status.label}</span>}</span>
       {featured ? <><span className="dashboard-countdown"><Clock3 size={16} aria-hidden="true"/>{status.label}</span><span className="dashboard-enter" aria-hidden="true"><ArrowRight size={22}/></span></> : <span className="dashboard-enter" aria-hidden="true"><ChevronRight size={18}/></span>}
