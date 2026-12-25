@@ -42,7 +42,7 @@ try {
     }
     async function save() {
       await panel.getByRole('button', { name: '儲存旅程' }).click()
-      await expect(panel.getByRole('status').filter({ hasText: '旅程已儲存。' })).toBeVisible()
+      await expect(panel.getByRole('status').filter({ hasText: /^已儲存 / })).toBeVisible()
     }
 
     await home()
@@ -82,6 +82,18 @@ try {
     await expect(cover).toHaveAttribute('src', automatic)
     await settings()
     await expect(preview).toHaveCount(0)
+    const commitRequest = /documents:commit/
+    await page.route(commitRequest, route => route.fulfill({
+      status: 403, json: { error: { code: 403, message: 'Test write denied', status: 'PERMISSION_DENIED' } },
+    }))
+    await panel.getByLabel('目的地').fill('Trip saved after retry')
+    await expect(panel.getByRole('button', { name: '儲存失敗，點此重試' })).toBeVisible({ timeout: 12000 })
+    await page.unroute(commitRequest)
+    await panel.getByRole('button', { name: '儲存失敗，點此重試' }).click()
+    await expect(panel.getByText(/^已儲存 /)).toBeVisible()
+    await page.reload()
+    await settings()
+    await expect(panel.getByLabel('目的地')).toHaveValue('Trip saved after retry')
     console.log('PASS trip cover width ' + width)
     await page.close()
   }

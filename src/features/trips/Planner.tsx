@@ -2,8 +2,8 @@ import TripSharingNotifications from './TripSharingNotifications'
 import TripSharingSettings from './TripSharingSettings'
 import { TripSettingsFields } from './TripSettingsFields'
 import { tripDateRangeError } from './tripModels'
-import { useEffect, useRef, useState } from 'react'
-import { ArrowDown, ArrowLeft, ArrowUp, CalendarDays, Compass, BriefcaseBusiness, Check, Ellipsis, UserCircle, FileText, Lock, LogIn, LogOut, Plus, ReceiptText, Save, Settings2, Share2, Sparkles, Trash2, X } from 'lucide-react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { ArrowDown, ArrowLeft, ArrowUp, CalendarDays, Compass, BriefcaseBusiness, Ellipsis, UserCircle, FileText, Lock, LogIn, LogOut, Plus, ReceiptText, Save, Settings2, Share2, Sparkles, Trash2, X } from 'lucide-react'
 import { sharedEnabled, signInEditor, signOutEditor, subscribeEditor, type Editor } from '../../services/sharedItinerary'
 import {
   detachPlace, emptyDay, emptyPlace, emptyStop, hanoiTripId, httpsLink, mapsLink, maxTripPlaces,
@@ -37,7 +37,6 @@ export default function Planner({ tripId, editMode, openSettings = false }: { tr
   const [authReady, setAuthReady] = useState(!sharedEnabled)
   const [authBusy, setAuthBusy] = useState(false)
   const [authError, setAuthError] = useState('')
-  const [hasDraft, setHasDraft] = useState(false)
   const [dashboardActions, setDashboardActions] = useState<HTMLDivElement | null>(null)
   // Retain one server-confirmed trip listener and the dashboard listener during navigation.
   const [lastTripId, setLastTripId] = useState(tripId)
@@ -61,7 +60,6 @@ export default function Planner({ tripId, editMode, openSettings = false }: { tr
     window.scrollTo({ top: 0, behavior: 'instant' })
   }, [tripId])
   async function changeAccount() {
-    if (account && hasDraft && !window.confirm('登出會放棄未儲存的旅程修改。要繼續嗎？')) return
     setAuthBusy(true)
     setAuthError('')
     try {
@@ -82,7 +80,7 @@ export default function Planner({ tripId, editMode, openSettings = false }: { tr
       {authError && <p role="alert">{authError}</p>}
       {!authReady ? <p role="status">正在確認登入狀態…</p> : <>
         {dashboardVisited && <TripList key={`dashboard:${accountKey}`} active={!tripId} actionsTarget={dashboardActions} account={account} signIn={changeAccount} authBusy={authBusy} />}
-        {lastTripId && <TripRoute key={`${lastTripId}:${accountKey}`} active={tripId === lastTripId} id={lastTripId} editMode={editMode} openSettings={openSettings} account={account} accountControl={{ account, busy: authBusy, change: changeAccount }} onDirty={setHasDraft} />}
+        {lastTripId && <TripRoute key={`${lastTripId}:${accountKey}`} active={tripId === lastTripId} id={lastTripId} editMode={editMode} openSettings={openSettings} account={account} accountControl={{ account, busy: authBusy, change: changeAccount }} />}
       </>}
     </main>
   </>
@@ -98,7 +96,7 @@ function AccountMenu({account,busy,change}: AccountControl) {
   </TripToolbarMenu>
 }
 
-function TripRoute({ active, id, editMode, openSettings, account, accountControl, onDirty }: { active:boolean; id: string; editMode: boolean; openSettings:boolean; account: Editor | null; accountControl: AccountControl; onDirty: (value: boolean) => void }) {
+function TripRoute({ active, id, editMode, openSettings, account, accountControl }: { active:boolean; id: string; editMode: boolean; openSettings:boolean; account: Editor | null; accountControl: AccountControl }) {
   const [trip, setTrip] = useState<Trip | null | undefined>()
   const [error, setError] = useState(false)
   const [attempt, setAttempt] = useState(0)
@@ -138,19 +136,23 @@ function TripRoute({ active, id, editMode, openSettings, account, accountControl
   const isOwner = !!account?.allowed && account.uid === trip.owner
   if (!isOwner && account?.allowed && member === undefined) return <p role="status">正在確認旅程權限…</p>
   if (!isOwner && trip.sharing === 'private' && !member) return <><h1>旅程存取權限已撤銷</h1><a className="map" href="#trips">回我的旅程</a></>
-  return <TripWorkspace trip={trip} isOwner={isOwner} uid={account?.allowed ? account.uid : null} editMode={editMode} openSettings={openSettings} canEdit={isOwner || (!!account?.allowed && (member ? member.role === 'edit' : member === null && !trip.sharingVersion && trip.sharing === 'edit'))} member={member ?? null} accountControl={accountControl} onDirty={onDirty} />
+  return <TripWorkspace trip={trip} isOwner={isOwner} uid={account?.allowed ? account.uid : null} editMode={editMode} openSettings={openSettings} canEdit={isOwner || (!!account?.allowed && (member ? member.role === 'edit' : member === null && !trip.sharingVersion && trip.sharing === 'edit'))} member={member ?? null} accountControl={accountControl} />
 }
 
-function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, accountControl, onDirty, member }: { trip: Trip; member: TripMember | null; isOwner: boolean; uid: string | null; editMode: boolean; openSettings:boolean; canEdit: boolean; accountControl: AccountControl; onDirty: (value: boolean) => void }) {
+function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, accountControl, member }: { trip: Trip; member: TripMember | null; isOwner: boolean; uid: string | null; editMode: boolean; openSettings:boolean; canEdit: boolean; accountControl: AccountControl }) {
   const guideKey = `trip-guide:${uid}:${trip.id}`
   const [savedGuide] = useState(() => {
     if (!canEdit || !uid) return null
     try {
       const saved = JSON.parse(sessionStorage.getItem(guideKey) || 'null') as Trip | null
-      return saved?.revision === trip.revision ? saved : null
+      return saved?.id === trip.id && saved.owner === trip.owner ? saved : null
     } catch { return null }
   })
-  const [draft, setDraft] = useState<Trip | null>(savedGuide)
+  const [draft, setDraft] = useState<Trip | null>(null)
+  const [recovery, setRecovery] = useState(savedGuide)
+  const [saveError, setSaveError] = useState('')
+  const [savedAt, setSavedAt] = useState('')
+  const saveInFlight = useRef(false)
   const guideJobKey = guideKey + ':running'
   function guideRunning(active: boolean, retryAt = 0) {
     try {
@@ -165,7 +167,6 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
   const [committed, setCommitted] = useState<Trip | null>(null)
   const [selected, setSelected] = useState(trip.days[0].id)
   const [saving, setSaving] = useState(false)
-  const [autoSave, setAutoSave] = useState(false)
   const [pendingDayOrder, setPendingDayOrder] = useState<TripDay[] | null>(null)
   const [dayOrderMessage, setDayOrderMessage] = useState('')
   const [dayOrderUndo, setDayOrderUndo] = useState<{ids:string[]; revision:number} | null>(null)
@@ -174,7 +175,7 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
   const [preparingCover, setPreparingCover] = useState(false)
   const [shareLink, setShareLink] = useState('')
   const [splitOpen,setSplitOpen]=useState(false)
-  const [placeView, setPlaceView] = useState<string | null>(savedGuide ? savedGuide.places[0]?.id ?? '' : null)
+  const [placeView, setPlaceView] = useState<string | null>(null)
   const [placeEditRequest,setPlaceEditRequest]=useState(0)
   const [guideFocusRequest,setGuideFocusRequest]=useState(0)
   const [editorTool, setEditorTool] = useState<'ai' | 'settings' | null>(openSettings && isOwner ? 'settings' : null)
@@ -214,9 +215,8 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
     resumeGuide = !!uid && pending?.revision === current.revision
     if (resumeGuide) guideRetryAt = Number(pending.retryAt) || 0
   } catch { /* Storage may be disabled. */ }
-  const placedDay = activeDraft?.days.find(entry => entry.id === lastPlacement?.dayId)
+  const placedDay = shown.days.find(entry => entry.id === lastPlacement?.dayId)
   const placedStop = placedDay?.stops.find(stop => stop.id === lastPlacement?.stopId)
-  useEffect(() => { onDirty(dirty); return () => onDirty(false) }, [dirty, onDirty])
   useEffect(() => {
     if (!isEditing) {
       setDraft(null)
@@ -225,24 +225,21 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
     }
   }, [isEditing])
   useEffect(() => {
-    if (!dirty) return
-    const prevent = (event: BeforeUnloadEvent) => event.preventDefault()
-    window.addEventListener('beforeunload', prevent)
-    function restoreRoute() {
-      const expected = tripLink(current.id, editMode)
-      if (window.location.hash !== expected && !window.confirm('放棄未儲存的旅程修改？')) {
-        window.history.replaceState(null, '', expected)
-      }
-    }
-    window.addEventListener('hashchange', restoreRoute)
-    return () => {
-      window.removeEventListener('beforeunload', prevent)
-      window.removeEventListener('hashchange', restoreRoute)
-    }
-  }, [dirty, current.id, editMode])
+    if (!activeDraft) return
+    try { sessionStorage.setItem(guideKey, JSON.stringify(activeDraft)) } catch { /* Storage may be disabled. */ }
+  }, [activeDraft, guideKey])
+
+  function discardDraft() {
+    clearGuideDraft()
+    setRecovery(null)
+    setDraft(null)
+    setLastPlacement(null)
+    setSaveError('')
+  }
 
   function change(changes: Partial<Trip>) {
     setNotice('')
+    setSaveError('')
     setDraft(previous => ({ ...(previous ?? current), ...changes }))
   }
   function swipeDay(offset: number) {
@@ -256,9 +253,8 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
     stops.splice(position, 0, copy ? {...stop, id: crypto.randomUUID()} : stop)
     change({days: shown.days.map(entry => entry.id === targetId ? {...entry, stops} : !copy && entry.id === day.id ? {...entry, stops: entry.stops.filter(item => item.id !== stop.id)} : entry)})
     setSelected(targetId)
-    if(!editMode && !dirty)setAutoSave(true)
   }
-  function changeDay(next: TripDay, auto = false) { change({ days: shown.days.map(item => item.id === day.id ? next : item) }); if(auto && !dirty) setAutoSave(true) }
+  function changeDay(next: TripDay) { change({ days: shown.days.map(item => item.id === day.id ? next : item) }) }
   function switchTab(guide: boolean) {
     const currentTab = splitOpen ? 'split' : placeView === null ? 'itinerary' : 'guide'
     const nextTab = guide ? 'guide' : 'itinerary'
@@ -299,7 +295,7 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
     change({ days: shown.days.map(entry => entry.id === dayId ? { ...entry, stops: [...entry.stops, stop] } : entry),
       places: shown.places.map(entry => entry.id === place.id ? { ...entry, guideKind: 'scheduled' } : entry) })
     showGuideStop(dayId, stop.id)
-    setNotice('已將推薦加入行程草稿，請儲存旅程。')
+    setNotice('已將推薦加入行程。')
   }
   function changePlace(next: TripPlace) {
     change({ places: shown.places.map(place => {
@@ -387,7 +383,6 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
     days.splice(insertAt, 0, next)
     change({ days })
     setSelected(next.id)
-    if(!editMode && !dirty)setAutoSave(true)
   }
   function moveDay(direction: number) {
     const target = dayIndex + direction
@@ -396,7 +391,6 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
     days.splice(dayIndex, 1)
     days.splice(target, 0, day)
     change({ days })
-    if(!editMode && !dirty)setAutoSave(true)
   }
   async function saveDayOrder(ids: string[], undo = false) {
     if (!canReorderDays || dayOrderRequest.current) return
@@ -434,27 +428,27 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
     const days = shown.days.filter(item => item.id !== day.id)
     setSelected(days[Math.min(dayIndex, days.length - 1)].id)
     change({ days })
-    if(!editMode && !dirty)setAutoSave(true)
   }
   async function save() {
-    if (!activeDraft || saving || conflict || preparingCover) return
+    if (!activeDraft || saveInFlight.current || conflict || preparingCover || recovery) return
     if (!activeDraft.title.trim() || activeDraft.days.some(entry => entry.stops.some(stop => !stop.title.trim()))) {
-      setNotice('請填寫旅程名稱，以及每個行程項目的名稱。')
+      setSaveError('請填寫旅程名稱，以及每個行程項目的名稱。')
       return
     }
     const dateError = tripDateRangeError(activeDraft.startDate, activeDraft.endDate)
     if (dateError) {
-      setNotice(dateError)
+      setSaveError(dateError)
       return
     }
     if (activeDraft.places.some(place => !place.name.trim() || (place.mapUrl.trim() && !mapsLink(place.mapUrl.trim()))
       || (place.imageUrl.trim() && !httpsLink(place.imageUrl.trim()))
       || (place.websiteUrl?.trim() && !httpsLink(place.websiteUrl.trim())))) {
-      setNotice('請填寫地點名稱，並確認地圖連結來自 Google Maps、圖片與相關網址以 HTTPS 開頭。')
+      setSaveError('請填寫地點名稱，並確認地圖連結來自 Google Maps、圖片與相關網址以 HTTPS 開頭。')
       return
     }
+    saveInFlight.current = true
     setSaving(true)
-    setNotice('')
+    setSaveError('')
     try {
       const places = activeDraft.places.map(place => ({
         ...place, name: place.name.trim(), address: place.address.trim(), mapUrl: place.mapUrl.trim(),
@@ -464,18 +458,23 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
       const saved = await updateTrip({ ...activeDraft, places })
       setCommitted(saved)
       clearGuideDraft()
-      setDraft(null)
-      setLastPlacement(null)
-      setNotice('旅程已儲存。')
+      setDraft(previous => previous && previous !== activeDraft ? { ...previous, revision: saved.revision } : null)
+      setSavedAt(new Intl.DateTimeFormat('zh-TW', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date()))
     } catch (error) {
-      setNotice(error instanceof Error && error.message === 'TRIP_CHANGED'
+      setSaveError(error instanceof Error && error.message === 'TRIP_CHANGED'
         ? '有旅伴先儲存了。你可先下載純文字保留草稿，再放棄修改以查看新版。'
         : '儲存失敗，草稿仍保留在畫面上。')
     } finally {
+      saveInFlight.current = false
       setSaving(false)
     }
   }
-  useEffect(()=>{if(autoSave && activeDraft && !saving && !preparingCover){setAutoSave(false);void save()}},[autoSave,activeDraft,saving,preparingCover])
+  const runAutosave = useEffectEvent(save)
+  useEffect(() => {
+    if (!activeDraft || saving || conflict || preparingCover || saveError || recovery) return
+    const timer = window.setTimeout(() => void runAutosave(), 650)
+    return () => window.clearTimeout(timer)
+  }, [activeDraft, saving, conflict, preparingCover, saveError, recovery])
   async function copyLink() {
     const link = tripShareLink(current.id)
     try {
@@ -504,15 +503,16 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
     action()
   }
 
-  const saveStatus = conflict ? '有旅伴已更新，請先保留草稿。'
-    : saving ? '正在儲存…' : notice || (dirty ? '有未儲存變更' : '所有變更已儲存')
+  const saveStatus = <div className="trip-autosave">
+    {conflict ? <><p role="status">有旅伴已更新，草稿尚未儲存。</p>
+      <button className="map" type="button" onClick={discardDraft}>放棄草稿並使用最新版本</button></>
+      : saveError ? <><p role="alert">{saveError}</p><button className="map" type="button" onClick={() => void save()}>儲存失敗，點此重試</button></>
+      : <p role="status">{dirty ? '儲存中…' : savedAt ? `已儲存 ${savedAt}` : ''}</p>}
+  </div>
   return <article className="trip-workspace" data-editing={isEditing}>
     <header className="trip-toolbar">
       <div className="trip-toolbar-inner">
-        <a className="trip-tool-icon" href="#trips" aria-label="回我的旅程" title="回我的旅程" onClick={event => {
-          if (dirty && !window.confirm('放棄未儲存的旅程修改？')) event.preventDefault()
-          else if (dirty) { clearGuideDraft(); setDraft(null) }
-        }}><ArrowLeft size={22} aria-hidden="true" /></a>
+        <a className="trip-tool-icon" href="#trips" aria-label="回我的旅程" title="回我的旅程"><ArrowLeft size={22} aria-hidden="true" /></a>
         <h1 title={shown.title || current.title}>{shown.title || current.title}</h1>
         <div className="trip-toolbar-actions">
           {accountControl.account?.allowed && <TripSharingNotifications key={accountControl.account.uid} uid={accountControl.account.uid}/>} 
@@ -550,6 +550,12 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
     {!openSettings && canReadNicknames && accountControl.account && (
       <TripNicknameSetup tripId={trip.id} account={accountControl.account} nicknames={nicknames}/>
     )}
+    {isEditing && recovery && <section className="panel actions" aria-label="上次的草稿">
+      <p>有上次未完成的草稿。</p>
+      <button className="button" type="button" onClick={() => { setDraft(recovery); setRecovery(null) }}>繼續編輯</button>
+      <button className="map" type="button" onClick={discardDraft}>放棄</button>
+    </section>}
+    {isEditing && editorTool !== 'settings' && saveStatus}
     {notice && !dirty && <p role="status" className="trip-toolbar-notice">{notice}</p>}
     {shareLink && <label className="planner-field">分享連結<input readOnly value={shareLink} onFocus={event => event.target.select()} /></label>}
     {splitVisible && accountControl.account && <SplitPanel trip={current} account={accountControl.account} canEdit={isOwner || member?.role=== 'edit'} nicknames={nicknames ?? noTripNicknames}/>}
@@ -580,7 +586,7 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
         } : undefined} /></div>}
       {isOwner && <div id="trip-editor-settings" hidden={editorTool !== 'settings'}><section className="panel trip-settings"><h2 className="trip-editor-tool-heading"><Settings2 size={20} aria-hidden="true" />旅程設定</h2>
       <TripSettingsFields value={shown} change={change} preparingCover={preparingCover} setPreparingCover={setPreparingCover}/>
-      <p role="status" className="planner-save-status" data-dirty={dirty}>{saveStatus}</p>
+      {saveStatus}
       <button className="button" type="button" disabled={!dirty || saving || conflict || preparingCover} onClick={() => void save()}>
         <Save size={17} aria-hidden="true" />{saving ? '儲存中' : '儲存旅程'}
       </button>
@@ -597,17 +603,6 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
         </div>} />
       </DaySwipeStage></section>
       </>}
-      {dirty && <div className="planner-save-dock">
-        <div className="shell planner-save">
-          <p role="status" className="planner-save-status" data-dirty={dirty}>{notice === '旅程已儲存。' && <Check size={16} className="motion-success" aria-hidden="true" />}{saveStatus}</p>
-          <div className="actions">
-            {dirty && <button className="map planner-secondary" type="button" onClick={() => {
-              if (window.confirm('放棄未儲存的旅程修改？')) { clearGuideDraft(); setDraft(null); setLastPlacement(null); setNotice('') }
-            }}>放棄修改</button>}
-            <button className="button" type="button" aria-busy={saving} disabled={!dirty || conflict || preparingCover} onClick={() => void save()}><Save size={17} />{saving ? '儲存中' : '儲存旅程'}</button>
-          </div>
-        </div>
-      </div>}
     </fieldset>}
     {!splitVisible && !isEditing && <>
 

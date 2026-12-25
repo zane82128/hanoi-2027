@@ -188,8 +188,7 @@ try {
   assert.equal(verifyCalls, 2)
   assert.equal(await page.getByRole('heading',{name:/河內大教堂/}).count(),1)
   await page.locator('.trip-guide-card').getByAltText(/河內大教堂/).waitFor()
-  await page.getByRole('button',{name:'儲存旅程',exact:true}).click()
-  await page.getByText('旅程已儲存。',{exact:true}).waitFor()
+  await page.getByText(/^已儲存 /).waitFor()
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390)
   const guest = (await actor()).page
   const token=await page.evaluate(async({base,id})=>{const {connection}=await import(base+'src/services/sharedItinerary.ts');const {firestore,db}=await connection;return (await firestore.getDocFromServer(firestore.doc(db,'tripShareSettings',id))).data().viewLinkToken},{base,id})

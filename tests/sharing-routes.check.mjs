@@ -76,7 +76,7 @@ try {
   await expect(settings.getByText('結束日期不能早於出發日期。')).toBeVisible()
   await endDate.fill('2027-02-15')
   await settings.getByRole('button', { name: '儲存旅程' }).click()
-  await expect(settings.getByText('旅程已儲存。')).toBeVisible()
+  await expect(settings.getByText(/^已儲存 /)).toBeVisible()
   await owner.goto(base + '#trips')
   await expect(card).toContainText(/2月15日.*6 天/)
   const view=base+'?trip='+fixture.id+'&view='+fixture.viewLinkToken
