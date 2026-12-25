@@ -28,3 +28,7 @@ export function viewProjection(trip: Pick<Trip, 'title' | 'destination' | 'start
   const { title, destination, startDate, days, places, revision } = trip
   return { tripId, title, destination, startDate, days, places: places ?? [], sourceRevision: revision }
 }
+
+export function inviteOwnerName(name?: string | null) {
+  return name?.trim() && name.length <= 254 ? name : '旅程建立者'
+}

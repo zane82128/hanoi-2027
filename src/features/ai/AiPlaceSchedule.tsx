@@ -27,6 +27,7 @@ export default function AiPlaceSchedule({ trip, saving, add, result }: {
 }) {
   const [link, setLink] = useState('')
   const [busy, setBusy] = useState(false)
+  const [proposal, setProposal] = useState<{ trip: Trip; suggestion: PlaceSuggestion } | null>(null)
   const [error, setError] = useState('')
   const request = useRef<AbortController | null>(null)
 
@@ -39,11 +40,11 @@ export default function AiPlaceSchedule({ trip, saving, add, result }: {
     request.current = controller
     setBusy(true)
     setError('')
+    setProposal(null)
     try {
       const suggestion = await schedulePlace(link.trim(), trip, controller.signal)
       if (controller.signal.aborted) return
-      add(suggestion)
-      setLink('')
+      setProposal({ trip, suggestion })
     } catch (cause) {
       if (controller.signal.aborted) setError('行程已更新，請用最新的行程重新安排。')
       else if (cause instanceof AiResponseError && cause.detail) setError(cause.detail)
@@ -57,7 +58,7 @@ export default function AiPlaceSchedule({ trip, saving, add, result }: {
   return <section className="panel ai-place-schedule">
     <h2 className="trip-editor-tool-heading"><Sparkles size={20} aria-hidden="true" />AI 安排地點</h2>
     <form className="planner-create" onSubmit={arrange}>
-      <p>AI 會先上網核對地點與旅程區域，確認適合的日期與時間後加入草稿。請先移除其中的私人資料。</p>
+      <p>AI 會先上網核對地點與旅程區域，提出適合的日期與時間供你確認。請先移除其中的私人資料。</p>
       <label>Google Maps 地點連結
         <input type="url" inputMode="url" maxLength={2048} required value={link} disabled={busy}
           onChange={event => setLink(event.target.value)} placeholder="https://maps.app.goo.gl/…" />
@@ -65,8 +66,20 @@ export default function AiPlaceSchedule({ trip, saving, add, result }: {
       <button className="button" aria-busy={busy} disabled={busy || !link.trim()}>{busy ? '正在安排…' : '安排到行程'}</button>
       {error && <p role="alert">{error}</p>}
     </form>
+    {proposal?.trip === trip && <section className="ai-place-result" aria-label="安排建議">
+      <p><strong>{proposal.suggestion.title}</strong> · Day {proposal.suggestion.day + 1} · {proposal.suggestion.time}</p>
+      <p>{proposal.suggestion.reason}</p>
+      <div className="actions">
+        <button type="button" className="button" onClick={() => {
+          add(proposal.suggestion)
+          setLink('')
+          setProposal(null)
+        }}>加入行程</button>
+        <button type="button" className="map" onClick={() => setProposal(null)}>取消建議</button>
+      </div>
+    </section>}
     {result && <div className="ai-place-result">
-      <p role="status"><strong>已加入 Day {result.day} 草稿</strong> · {[result.time, result.title].filter(Boolean).join(' · ')}</p>
+      <p role="status"><strong>已加入 Day {result.day}</strong> · {[result.time, result.title].filter(Boolean).join(' · ')}</p>
       <p>{result.reason}</p>
       <div className="actions">
         <button className="map planner-secondary" type="button" onClick={result.show}>查看項目</button>

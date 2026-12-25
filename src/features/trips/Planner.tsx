@@ -8,7 +8,7 @@ import { ArrowDown, ArrowLeft, ArrowUp, CalendarDays, Compass, BriefcaseBusiness
 import { sharedEnabled, signInEditor, signOutEditor, subscribeEditor, type Editor } from '../../services/sharedItinerary'
 import {
   detachPlace, emptyDay, emptyPlace, emptyStop, hanoiTripId, httpsLink, mapsLink, maxTripPlaces,
-  placeLocation, sharingLabels, tripLink, tripShareLink, updateTrip, watchTrip,
+  placeLocation, sharingLabels, tripLink, updateTrip, watchTrip,
   type Trip, type TripDay, type TripPlace, type TripStop,
 } from './trips'
 import { closeDialog, revealElement, transitionView } from '../../shared/motion'
@@ -159,6 +159,7 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
     try { sessionStorage.removeItem(guideKey) } catch { /* Storage may be disabled. */ }
   }
   const [committed, setCommitted] = useState<Trip | null>(null)
+  const lastOwnCommit = useRef<Trip | null>(null)
   const [selected, setSelected] = useState(trip.days[0].id)
   const [saving, setSaving] = useState(false)
   const [pendingDayOrder, setPendingDayOrder] = useState<TripDay[] | null>(null)
@@ -174,7 +175,6 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
   }, [uid, trip.id])
   const [notice, setNotice] = useState('')
   const [preparingCover, setPreparingCover] = useState(false)
-  const [shareLink, setShareLink] = useState('')
   const [splitOpen,setSplitOpen]=useState(false)
   const [placeView, setPlaceView] = useState<string | null>(null)
   const [placeEditRequest,setPlaceEditRequest]=useState(0)
@@ -182,7 +182,7 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
   const [editorTool, setEditorTool] = useState<'ai' | 'settings' | null>(openSettings && isOwner ? 'settings' : null)
   const editorDialog = useRef<HTMLDialogElement>(null)
   const editorSheet = useSheetGesture(editorDialog, () => closeDialog(editorDialog.current))
-  useEffect(()=>{if(openSettings && isOwner){setSplitOpen(false);setPlaceView(null);setEditorTool('settings');const frame=requestAnimationFrame(()=>{if(editorDialog.current&&!editorDialog.current.open)editorDialog.current.showModal()});return()=>cancelAnimationFrame(frame)}},[openSettings,isOwner])
+  useEffect(()=>{if(openSettings && isOwner && !recovery){setSplitOpen(false);setPlaceView(null);setEditorTool('settings');const frame=requestAnimationFrame(()=>{if(editorDialog.current&&!editorDialog.current.open)editorDialog.current.showModal()});return()=>cancelAnimationFrame(frame)}},[openSettings,isOwner,recovery])
   const tabScroll = useRef({ itinerary: 0, guide: 0, split: 0 })
   const [lastPlacement, setLastPlacement] = useState<{ dayId: string; stopId: string; createdPlace?: TripPlace; reason: string } | null>(null)
   const current = committed && committed.revision > trip.revision ? committed : trip
@@ -232,10 +232,13 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
   }
 
   function change(changes: Partial<Trip>) {
+    if (recovery) return
     if (changes.days || changes.places) setGuideUndo(null)
     setNotice('')
     setSaveError('')
-    setDraft(previous => ({ ...(previous ?? current), ...changes }))
+    const ownCommit = lastOwnCommit.current
+    const base = ownCommit && ownCommit.revision > current.revision ? ownCommit : current
+    setDraft(previous => ({ ...(previous ?? base), ...changes }))
   }
   function swipeDay(offset: number) {
     const target = shown.days[dayIndex + offset]
@@ -402,6 +405,7 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
     setSaving(true)
     try {
       const saved = await updateTrip({ ...current, days })
+      lastOwnCommit.current = saved
       setCommitted(saved)
       if (!undo) setDayOrderUndo({ ids: previousIds, revision: saved.revision })
       setDayOrderMessage(undo ? '\u5df2\u5fa9\u539f\u884c\u7a0b\u9806\u5e8f' : '\u5df2\u8abf\u6574\u884c\u7a0b\u9806\u5e8f')
@@ -451,6 +455,7 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
         description: place.description?.trim() ?? '', websiteUrl: place.websiteUrl?.trim() ?? '',
       }))
       const saved = await updateTrip({ ...activeDraft, places })
+      lastOwnCommit.current = saved
       setCommitted(saved)
       clearGuideDraft()
       setDraft(previous => previous && previous !== activeDraft ? { ...previous, revision: saved.revision } : null)
@@ -470,17 +475,8 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
     const timer = window.setTimeout(() => void runAutosave(), 650)
     return () => window.clearTimeout(timer)
   }, [activeDraft, saving, conflict, preparingCover, saveError, recovery])
-  async function copyLink() {
-    const link = tripShareLink(current.id)
-    try {
-      await navigator.clipboard.writeText(link)
-      setShareLink('')
-      setNotice('分享連結已複製。')
-    } catch {
-      setShareLink(link)
-    }
-  }
   function showEditorTool(tool: 'ai' | 'settings', focusSharing = false) {
+    if (recovery) return
     setSplitOpen(false)
     setPlaceView(null)
     setEditorTool(tool)
@@ -524,10 +520,9 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
         <button type="button" className="map planner-secondary" aria-label="旅程背景資料" aria-pressed={!splitVisible && placeView !== null} onClick={() => switchTab(true)}><FileText size={19} aria-hidden="true" />資料</button>
         {accountControl.account?.allowed && (isOwner || member) && <button type="button" className="map planner-secondary split-nav-item" aria-label="分帳" aria-pressed={splitVisible} onClick={openSplit}><ReceiptText size={19} aria-hidden="true"/>分帳</button>}
         <TripToolbarMenu variant="more" label="更多旅程操作" icon={<><Ellipsis size={23} aria-hidden="true" /><span>更多</span></>}>
-            {isOwner ? <button type="button" onClick={event=>runExport(event.currentTarget,()=>showEditorTool('settings',true))}><Share2 size={22}/>分享與權限</button> : !current.sharingVersion && current.sharing !== 'private' && <button type="button" onClick={event => runExport(event.currentTarget, () => void copyLink())}><Share2 size={22} />分享</button>}
+            {isOwner ? <button type="button" onClick={event=>runExport(event.currentTarget,()=>showEditorTool('settings',true))}><Share2 size={22}/>分享與權限</button> : null}
             <TripExportChoices onText={button => runExport(button, () => downloadTrip(shown))} onPrint={button => runExport(button, () => window.print())}/>
-            {shown.destination && <p className="trip-menu-meta">{shown.destination}</p>}
-            <p className="trip-menu-meta">{current.sharing === 'private' ? <Lock size={15} /> : <Share2 size={15} />}{current.sharingVersion===2?'具名成員與查看連結':sharingLabels[current.sharing]}</p>
+            <p className="trip-menu-meta">{shown.destination && <span>{shown.destination} ·</span>}{current.sharing === 'private' ? <Lock size={15} /> : <Share2 size={15} />}{current.sharingVersion===2?'具名成員與查看連結':sharingLabels[current.sharing]}</p>
             {isEditing && aiImportEnabled && <button type="button" onClick={event=>runExport(event.currentTarget,()=>showEditorTool('ai'))}><Sparkles size={17}/>AI 安排地點</button>}
             {isOwner && (isEditing
               ? <button type="button" onClick={event => runExport(event.currentTarget, () => {
@@ -556,14 +551,13 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
     </section>}
     {guideUndo && current.revision <= guideUndo.revision && <div className="gesture-toast" role="status">
       <span>已套用 AI 整理</span>
-      <button type="button" disabled={dirty || current.revision !== guideUndo.revision} onClick={() =>
+      <button type="button" disabled={saving || conflict || (dirty ? current.revision !== guideUndo.revision - 1 : current.revision !== guideUndo.revision)} onClick={() =>
         change({ days: guideUndo.days, places: guideUndo.places })}>復原</button>
     </div>}
     {isEditing && editorTool !== 'settings' && saveStatus}
     {notice && !dirty && <p role="status" className="trip-toolbar-notice">{notice}</p>}
-    {shareLink && <label className="planner-field">分享連結<input readOnly value={shareLink} onFocus={event => event.target.select()} /></label>}
     {splitVisible && accountControl.account && <SplitPanel trip={current} account={accountControl.account} canEdit={isOwner || member?.role=== 'edit'} nicknames={nicknames ?? noTripNicknames}/>}
-    {!splitVisible && isEditing && <fieldset disabled={saving} className="planner-edit">
+    {!splitVisible && isEditing && <fieldset disabled={!!recovery} className="planner-edit">
       <div hidden={placeView === null}><PlacesPanel focusRequest={guideFocusRequest} editRequest={placeEditRequest} places={shown.places} selected={placeView ?? ''} days={shown.days} showStop={showGuideStop} select={setPlaceView} destination={shown.destination}
         editing={{ add: () => addPlace(), change: changePlace, remove: removePlace, count: placeUses, addRecommendation,
           applyGuide: (days, places) => {
@@ -600,7 +594,7 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
           <button className="map planner-secondary" type="button" disabled={shown.days.length >= 60} onClick={() => addDay(dayIndex + 1)}>在這天後插入</button>
           <button className="icon-button" type="button" aria-label="將這天往前移" disabled={dayIndex === 0} onClick={() => moveDay(-1)}><ArrowUp size={17} /></button>
           <button className="icon-button" type="button" aria-label="將這天往後移" disabled={dayIndex === shown.days.length - 1} onClick={() => moveDay(1)}><ArrowDown size={17} /></button>
-          <button className="icon-button" type="button" aria-label="刪除這天" disabled={shown.days.length <= 1} onClick={removeDay}><Trash2 size={17} /></button>
+          <button className="icon-button" type="button" aria-label="刪除這天" data-confirm-delete disabled={shown.days.length <= 1} onClick={removeDay}><Trash2 size={17} /></button>
         </div>} />
       </DaySwipeStage></section>
       </>}

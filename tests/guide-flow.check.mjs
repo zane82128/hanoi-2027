@@ -91,6 +91,7 @@ try {
   await page.getByRole('button', {name:'編輯行程項目：暫存測試'}).waitFor({state:'hidden'})
   assert.equal(await cards.count(), originalCount)
   await page.getByRole('button', {name:'復原',exact:true}).click()
+  await page.getByRole('status').filter({hasText:/^已儲存 /}).waitFor().catch(async error => { console.error(await page.locator('.trip-autosave:visible').innerText()); throw error })
   await page.getByRole('button', {name:'編輯行程項目：暫存測試'}).click()
   await stopDialog.getByRole('button', {name:'刪除項目'}).click()
   await stopDialog.waitFor({state:'hidden'})
@@ -177,11 +178,10 @@ try {
     const {revision,days,places} = (await firestore.getDocFromServer(firestore.doc(db,'trips',id))).data()
     return {revision,days,places}
   }, {base,id})
-  await page.getByText(/^已儲存 /).waitFor()
+  await page.getByText('儲存中…',{exact:true}).waitFor({state:'hidden'})
   const before = await readTrip()
   await page.getByRole('button',{name:'AI 整理資料',exact:true}).click()
   assert.equal(collectCalls, 0)
-  await page.getByText(/^已儲存 /).waitFor()
   await page.getByRole('button',{name:'開始整理',exact:true}).click()
   const preview = page.getByRole('region', { name: 'AI 整理預覽' })
   await preview.waitFor({timeout:20000}).catch(async error => {
@@ -190,6 +190,14 @@ try {
   })
   assert.equal(await page.locator('.trip-guide-card').getByAltText(/河內大教堂/).count(), 0)
   assert.deepEqual(await readTrip(), before)
+  await preview.getByRole('button',{name:'取消預覽',exact:true}).click()
+  await preview.waitFor({state:'hidden'})
+  assert.deepEqual(await readTrip(), before)
+  collectCalls = 0
+  verifyCalls = 0
+  await page.getByRole('button',{name:'AI 整理資料',exact:true}).click()
+  await page.getByRole('button',{name:'開始整理',exact:true}).click()
+  await preview.waitFor({timeout:20000})
   await preview.getByRole('button',{name:'套用',exact:true}).click()
   requestsBeforeReload = collectCalls
   await page.locator('.trip-guide-card').getByAltText(/河內大教堂/).waitFor()
@@ -202,7 +210,7 @@ try {
   assert.equal(verifyCalls, 2)
   assert.equal(await page.getByRole('heading',{name:/河內大教堂/}).count(),1)
   await page.locator('.trip-guide-card').getByAltText(/河內大教堂/).waitFor()
-  await page.getByText(/^已儲存 /).waitFor()
+  await page.getByRole('status').filter({hasText:/^已儲存 /}).waitFor()
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390)
   const guest = (await actor()).page
   const token=await page.evaluate(async({base,id})=>{const {connection}=await import(base+'src/services/sharedItinerary.ts');const {firestore,db}=await connection;return (await firestore.getDocFromServer(firestore.doc(db,'tripShareSettings',id))).data().viewLinkToken},{base,id})
@@ -269,9 +277,9 @@ try {
   const undoGuide = page.getByRole('button', {name:'復原',exact:true})
   await undoGuide.click()
   await page.waitForFunction(() => !document.querySelector('.trip-places [alt*="河內大教堂"]'))
-  await page.getByText(/^已儲存 /).waitFor()
+  await page.getByRole('status').filter({hasText:/^已儲存 /}).waitFor()
   const restored = await readTrip()
   assert.deepEqual(restored.days, before.days)
   assert.deepEqual(restored.places ?? [], before.places ?? [])
-  console.log('PASS confirmation, staged preview, quota wait, no repeated search, photo display, guest read-only')
+  console.log('PASS confirmation, preview and cancel isolation, undo, quota wait, no repeated search, photo display, guest read-only')
 } finally { await browser.close() }

@@ -201,10 +201,9 @@ body:has(.planner-main):not(:has(.trip-workspace)) { background:var(--theme-bg);
 .ai-import-caption {display:flex;align-items:flex-start;justify-content:space-between;gap:12px;font-size:12px;color:var(--theme-secondary);}
 .ai-import-caption span {white-space:nowrap;font-variant-numeric:tabular-nums;}
 .ai-import-submit {width:100%;min-height:48px;border-radius:12px;justify-content:center;}
-.trip-toolbar-menu[data-variant=more] .trip-toolbar-popover {width:300px;max-width:calc(100vw - 24px);display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:14px;background:var(--theme-surface);}
-.trip-toolbar-menu[data-variant=more] .trip-toolbar-popover > :is(button,a),.trip-export-choices > button {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;background:var(--theme-bg);color:var(--theme-text);border:0;border-radius:12px;min-height:76px;width:100%;font-size:14px;padding:8px;text-align:center;}
+.trip-toolbar-menu[data-variant=more] .trip-toolbar-popover {width:300px;max-width:calc(100vw - 24px);display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:14px;background:var(--theme-surface);}
+.trip-toolbar-menu[data-variant=more] .trip-toolbar-popover > :is(button,a),.trip-export-choices > button {display:flex;align-items:center;justify-content:flex-start;gap:10px;background:var(--theme-bg);color:var(--theme-text);border:0;border-radius:12px;min-height:46px;width:100%;font-size:14px;padding:.55rem .75rem;text-align:left;}
 .trip-toolbar-menu[data-variant=more] .trip-toolbar-popover > p {grid-column:1/-1;margin:0;padding:4px 2px;}
-.trip-toolbar-menu[data-variant=more] .trip-toolbar-popover > button:has(svg.lucide-sparkles) {grid-column:1/-1;flex-direction:row;min-height:50px;background:var(--theme-primary);color:white;}
 .trip-export-choices[data-expanded=true] > button {visibility:hidden;}
 .trip-export-panel {position:absolute;inset:0;z-index:2;display:grid;align-content:start;gap:10px;background:var(--theme-surface);border-radius:inherit;padding:14px;}
 .trip-export-panel button {display:flex;align-items:center;gap:10px;min-height:48px;border:0;border-radius:10px;padding:10px;background:var(--theme-bg);color:var(--theme-text);text-align:left;}

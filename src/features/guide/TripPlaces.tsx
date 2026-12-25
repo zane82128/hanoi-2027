@@ -82,7 +82,7 @@ export function PlacesPanel({ places, selected, select, days, showStop, editing,
     const frame=requestAnimationFrame(()=>document.getElementById('guide-place-editor')?.scrollIntoView({block:'start'}))
     return ()=>cancelAnimationFrame(frame)
   },[editRequest])
-  const addButton = editing && <button type="button" className="button guide-icon-button" aria-label="新增地點" title="新增地點" onClick={() => {setEditorOpen(true);editing.add();requestAnimationFrame(()=>document.getElementById('guide-place-editor')?.scrollIntoView({block:'start'}))}} disabled={places.length >= maxTripPlaces}><Plus size={22} /></button>
+  const addButton = editing && <button type="button" className="button" aria-label="新增地點" title="新增地點" onClick={() => {setEditorOpen(true);editing.add();requestAnimationFrame(()=>document.getElementById('guide-place-editor')?.scrollIntoView({block:'start'}))}} disabled={places.length >= maxTripPlaces}><Plus size={18} />新增地點</button>
   const heading = <h2 id="trip-guide-heading">旅程資料</h2>
   return <section className="panel trip-places" aria-labelledby="trip-guide-heading">
     {editing ? <TripGuideResearch heading={heading} addButton={addButton} days={days} places={places} destination={destination} apply={editing.applyGuide} /> : <div className="trip-places-heading">{heading}</div>}

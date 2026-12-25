@@ -103,7 +103,7 @@ export function TripCompanions({ trip, account, owner, member, nicknames, retryN
       <div className="companion-content">
         <header><h2>旅伴管理</h2><button type="button" className="icon-button" aria-label="關閉旅伴管理" onClick={()=>closeDialog(dialog.current)}><X size={22}/></button></header>
         <div className="companion-tabs"><button type="button" aria-pressed={!history} onClick={()=>setHistory(false)}><Users size={17}/>成員 {people.length}</button><button type="button" aria-pressed={history} onClick={()=>setHistory(true)}><Clock3 size={17}/>活動紀錄</button></div>
-        {history ? <div className="companion-history">{events.length ? events.map(item=><div key={item.key}><strong>{item.name}</strong><span>{item.summary}</span><small>{item.at ? new Date(item.at).toLocaleString('zh-TW') : '剛剛'}</small></div>) : <p>尚無活動紀錄</p>}</div> : <>
+        {history ? <div className="companion-history">{events.length ? events.map(item=><div key={item.key}><strong>{item.name}</strong><span>{item.summary}</span><small>{item.at ? new Intl.DateTimeFormat('zh-TW', {dateStyle:'medium',timeStyle:'short'}).format(item.at) : '剛剛'}</small></div>) : <p>尚無活動紀錄</p>}</div> : <>
           {retryNicknames ? <div className="companion-nickname">
             <p role="alert">無法讀取旅程暱稱。</p>
             <button type="button" className="map" onClick={retryNicknames}>重新讀取暱稱</button>

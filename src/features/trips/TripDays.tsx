@@ -402,7 +402,7 @@ function DaySettingsDialog({ initial, actions, close, apply }: { initial: TripDa
     <div className="trip-edit-footer"><button className="map planner-secondary" type="button" onClick={() => finish()}>取消</button>
       <button className="button" type="button" onClick={() => finish(() => apply(day))}>完成</button></div>
     {actions && <fieldset className="trip-day-management" disabled={day !== initial} onClick={event => {
-      if (event.target instanceof Element && event.target.closest('button:not(:disabled)')) close()
+      if (event.target instanceof Element && event.target.closest('button:not(:disabled):not([data-confirm-delete])')) close()
     }}>{actions}</fieldset>}
   </>}</EditDialog>
 }
@@ -418,7 +418,7 @@ function StopEditorDialog({ initial, places, isNew, close, apply, moveUp, moveDo
   return <EditDialog title={isNew ? '新增行程項目' : '編輯行程項目'} close={close} dirty={stop !== initial}>{finish => <>
       <div className="activity-editor-fields form-grid">
         <label className="wide activity-title-field"><span><CategoryIcon category={category} title={stop.title}/>項目名稱</span><input maxLength={120} value={stop.title} onChange={e => edit({ title: e.target.value })} /></label>
-        <label>時間<input maxLength={60} value={stop.time} onChange={e => edit({ time: e.target.value })} /></label>
+        <label>時間<input placeholder="例如 09:30" maxLength={60} value={stop.time} onChange={e => edit({ time: e.target.value })} /></label>
         <label>行程類別<select value={isStopCategory(stop.category) ? stop.category : ''} onChange={e => {
           const value = e.target.value
           if (isStopCategory(value)) edit({ category: value })
@@ -428,7 +428,7 @@ function StopEditorDialog({ initial, places, isNew, close, apply, moveUp, moveDo
           {Object.entries(stopCategories).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </select></label>
         {places && <div className="wide actions activity-place-field">
-          <label>地點資料<select value={places.some(place => place.id === stop.placeId) ? stop.placeId : ''} onChange={e => {
+          <label>從旅程資料帶入<select value={places.some(place => place.id === stop.placeId) ? stop.placeId : ''} onChange={e => {
             const previous = places.find(place => place.id === stop.placeId)
             const next = e.target.value
             setStop(item => next ? { ...item, placeId: next } : previous ? detachPlace(item, previous) : item)
@@ -440,7 +440,7 @@ function StopEditorDialog({ initial, places, isNew, close, apply, moveUp, moveDo
             ? <button type="button" className="map planner-secondary" onClick={() => finish(() => openPlace(stop))} aria-label="編輯地點資料" title="編輯地點資料"><Pencil size={18}/></button>
             : <button type="button" className="map planner-secondary" onClick={() => finish(() => addPlace(stop))} disabled={places.length >= maxTripPlaces} aria-label="新增地點資料" title="新增地點資料"><Plus size={20}/></button>}
         </div>}
-        {!places?.some(place => place.id === stop.placeId) && <label className="wide">地點<input maxLength={160} value={stop.location} onChange={e => edit({ location: e.target.value })} /></label>}
+        {!places?.some(place => place.id === stop.placeId) && <label className="wide">地點名稱<input maxLength={160} value={stop.location} onChange={e => edit({ location: e.target.value })} /></label>}
         <label className="wide">項目備註<textarea maxLength={600} value={stop.note} onChange={e => edit({ note: e.target.value })} /></label>
       </div>
     {transfer && <div className="actions activity-transfer"><button type="button" className="map planner-secondary" onClick={() => finish(() => transfer(false,stop))}><CalendarDays size={18} />移動日期</button><button type="button" className="map planner-secondary" onClick={() => finish(() => transfer(true,stop))}><Copy size={18} />複製</button></div>}
@@ -606,7 +606,7 @@ function TransferDialog({source, days, stop, copy, close, apply}: {source: strin
       {eligible.map(item => <option key={item.id} value={item.id}>Day {days.indexOf(item) + 1} · {item.title}</option>)}
     </select></label><label>插入位置<select value={position} onChange={event => setPosition(Number(event.target.value))}>
       {day?.stops.map((item, index) => <option key={item.id} value={index}>在 {item.title} 前</option>)}<option value={day?.stops.length ?? 0}>最後一項</option>
-    </select></label>{copy && <label>時間<input value={time} maxLength={60} onChange={event => setTime(event.target.value)} /></label>}</div>
+    </select></label>{copy && <label>時間<input placeholder="例如 09:30" value={time} maxLength={60} onChange={event => setTime(event.target.value)} /></label>}</div>
     {!day && <p>沒有可新增行程的日期。</p>}
     <div className="trip-edit-footer"><button className="map planner-secondary" type="button" onClick={() => finish()}>取消</button><button className="button" type="button" disabled={!day} onClick={() => finish(() => apply(target, position, {...stop, time}))}>確認{copy ? '複製' : '移動'}</button></div>
   </>}</EditDialog>

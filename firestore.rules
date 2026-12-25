@@ -107,7 +107,7 @@ service cloud.firestore {
         && getAfter(settingsPath(request.resource.data.tripId)).data.editLinkToken == token
         && getAfter(editPath(token)).data.tripId == request.resource.data.tripId
         && request.resource.data.title == getAfter(tripPath(request.resource.data.tripId)).data.title
-        && validActorName(request.resource.data.inviter);
+        && (validActorName(request.resource.data.inviter) || request.resource.data.inviter == '旅程建立者');
       allow delete: if ownerOf(resource.data.tripId)
         && (!existsAfter(tripPath(resource.data.tripId))
           || getAfter(settingsPath(resource.data.tripId)).data.editLinkToken != token);

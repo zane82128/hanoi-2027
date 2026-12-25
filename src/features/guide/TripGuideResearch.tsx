@@ -16,10 +16,11 @@ export default function TripGuideResearch({ days, places, destination, apply, he
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [externalOpen,setExternalOpen]=useState(false)
+  const guideInput = JSON.stringify([days, places, destination])
   useEffect(() => {
     request.current?.abort('itinerary-changed')
     setPreview(null)
-  }, [days, places])
+  }, [guideInput])
   useEffect(() => () => request.current?.abort(), [])
 
   async function run(photoOnly: boolean) {
@@ -194,6 +195,8 @@ export default function TripGuideResearch({ days, places, destination, apply, he
     {preview && <section className="panel" aria-label="AI 整理預覽">
       <h3>AI 整理預覽</h3>
       <p>套用前，原本的行程和地點資料會保留。</p>
+      {preview.days.some((day, index) => JSON.stringify(day.stops) !== JSON.stringify(days[index]?.stops)) &&
+        <p>套用時也會更新行程項目與地點資料的關聯。</p>}
       {(() => {
         const before = new Map(places.map(place => [place.id, place]))
         const after = new Map(preview.places.map(place => [place.id, place]))

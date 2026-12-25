@@ -1,4 +1,4 @@
-import { newShareToken, viewProjection } from './tripSharingModels'
+import { inviteOwnerName, newShareToken, viewProjection } from './tripSharingModels'
 import { connection } from '../../services/sharedItinerary'
 import { activitySummary } from './tripCompanions'
 import { emptyDay, parseTrip, type Trip, type TripSeed } from './tripModels'
@@ -78,7 +78,7 @@ export async function createTrip(owner: string, title: string, seed?: TripSeed) 
   batch.set(firestore.doc(db, 'tripShareSettings', ref.id), { viewLinkToken: null, editLinkToken: token, revision: 1, updatedAt: firestore.serverTimestamp(), migrationNoticeSeenAt: firestore.serverTimestamp() })
   batch.set(firestore.doc(db, 'tripEditLinks', token), { tripId: ref.id, ownerUid: owner, createdAt: firestore.serverTimestamp() })
   batch.set(firestore.doc(db, 'tripInvitePreviews', token), {
-    tripId: ref.id, title: title.trim(), inviter: (auth.currentUser?.displayName?.trim() || '旅程建立者').slice(0, 254),
+    tripId: ref.id, title: title.trim(), inviter: inviteOwnerName(auth.currentUser?.displayName),
   })
   await batch.commit()
   return ref.id
@@ -98,7 +98,7 @@ export async function updateTrip(trip: Trip): Promise<Trip> {
     if (current.owner === auth.currentUser?.uid && title !== current.title && current.sharingVersion === 2) {
       const settings = (await transaction.get(firestore.doc(db, 'tripShareSettings', trip.id))).data()
       if (settings?.editLinkToken) transaction.set(firestore.doc(db, 'tripInvitePreviews', settings.editLinkToken), {
-        tripId: trip.id, title, inviter: (auth.currentUser?.displayName?.trim() || '旅程建立者').slice(0, 254),
+        tripId: trip.id, title, inviter: inviteOwnerName(auth.currentUser?.displayName),
       })
     }
     const fields = { title, destination, startDate, sharing, days, revision, updatedAt: firestore.serverTimestamp() }

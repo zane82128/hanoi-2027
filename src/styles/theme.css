@@ -327,3 +327,9 @@ body:has(.date-order-dialog[open]) .day-order-toast {display:none;}
 .trip-workspace .trip-day-edit-tools[data-integrated=true] > button > span {display:inline;position:static;width:auto;height:auto;clip:auto;overflow:visible;white-space:nowrap;}
 .trip-workspace .trip-day-cover:not([data-photo=true]) {min-height:0;padding-block:.85rem;}
 .trip-workspace .trip-day-cover[data-photo=true] {min-height:8.5rem;}
+
+.trip-guide-dialog .trip-guide-photo-placeholder {display:none;}
+.planner-main .trip-editor-tools .form-grid :is(input,select,textarea) {border-color:var(--theme-secondary);}
+.trip-autosave {color:var(--theme-text);font-size:.86rem;margin:.25rem 0;}
+.trip-autosave p {margin:.2rem 0;}
+.trip-autosave p:empty {display:none;}

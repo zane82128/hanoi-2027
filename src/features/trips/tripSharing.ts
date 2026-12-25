@@ -1,5 +1,5 @@
 import { connection } from '../../services/sharedItinerary'
-import { newShareToken, viewProjection, type TripShareSettings } from './tripSharingModels'
+import { inviteOwnerName, newShareToken, viewProjection, type TripShareSettings } from './tripSharingModels'
 import type { Trip } from './tripModels'
 
 export function watchShareSettings(id: string, loaded: (settings: TripShareSettings | null) => void, failed: () => void) {
@@ -41,7 +41,7 @@ export async function changeShareSettings(id: string, action: 'enableView' | 'di
       next.editLinkToken = token
       tx.set(firestore.doc(db, 'tripEditLinks', token), { tripId: id, ownerUid: trip.owner, createdAt: firestore.serverTimestamp() })
       tx.set(firestore.doc(db, 'tripInvitePreviews', token), {
-        tripId: id, title: trip.title, inviter: (auth.currentUser?.displayName?.trim() || '旅程建立者').slice(0, 254),
+        tripId: id, title: trip.title, inviter: inviteOwnerName(auth.currentUser?.displayName),
       })
       tx.delete(firestore.doc(db, 'tripEditLinks', prior.editLinkToken))
     }
@@ -69,6 +69,6 @@ export async function backfillInvitePreview(trip: Trip, token: string) {
   await firestore.setDoc(ref, {
     tripId: trip.id,
     title: trip.title,
-    inviter: (auth.currentUser?.displayName?.trim() || '旅程建立者').slice(0, 254),
+    inviter: inviteOwnerName(auth.currentUser?.displayName),
   })
 }
