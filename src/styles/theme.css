@@ -69,16 +69,16 @@ body:has(.trip-workspace) {background:var(--theme-bg);}
 .trip-workspace .trip-section-nav > button,.trip-workspace .trip-section-nav > details > summary {color:var(--theme-text-muted);}
 .trip-workspace .planner-dates {background:#f8f9f3cf;border:1px solid #fff;box-shadow:var(--theme-shadow-sm);}
 .trip-workspace .planner-dates .trip-date-trigger {color:var(--theme-text);}
-.trip-day-edit-tools[data-integrated=true] > button {border-radius:50%;background:var(--theme-surface);}
+.trip-day-edit-tools[data-integrated=true] > button {background:var(--theme-surface);}
 .trip-day-edit-tools[data-integrated=true] > .button {background:var(--theme-primary);}
 .trip-day-edit-tools[data-integrated=true] > button:first-child {color:var(--theme-text);}
-.trip-day-edit-tools[data-integrated=true] .planner-dates {grid-template-columns:44px minmax(0,1fr) 44px;}
+.trip-day-edit-tools[data-integrated=true] .planner-dates:not([data-single]) {grid-template-columns:44px minmax(0,1fr) 44px;}
 /* Day title and continuous timeline: no persistent tile surfaces. */
 .trip-day-cover,.trip-day-cover[data-photo="true"] {min-height:clamp(12rem,33vw,17rem);background:transparent;color:var(--theme-text);box-shadow:none;border-radius:0;align-items:center;padding:1.5rem .75rem 1rem;}
 .trip-day-cover[data-photo="true"] > img {inset:0 0 0 auto;width:60%;height:100%;opacity:.5;mask-image:linear-gradient(to right,transparent,#000 42%,#000 80%,transparent),linear-gradient(to bottom,transparent,#000 20%,#000 65%,transparent);mask-composite:intersect;}
 .trip-day-cover[data-photo="true"]::before {background:linear-gradient(to right,#f2f3ed32,transparent 70%);}
 .trip-day-cover-content {position:relative;gap:1rem;}
-.planner-main .trip-day-cover h2 {font:600 clamp(2.25rem,5vw,3.2rem)/1.2 var(--theme-serif);color:var(--theme-text);letter-spacing:0;text-shadow:none;max-width:100%;overflow-wrap:anywhere;}
+.planner-main .trip-day-cover h2 {font:600 clamp(1.25rem,3vw,1.85rem)/1.25 var(--theme-serif);color:var(--theme-text);letter-spacing:0;text-shadow:none;max-width:100%;overflow-wrap:anywhere;}
 .trip-day-cover .trip-day-date,.trip-day-cover[data-photo="true"] .trip-day-date {border-radius:0;background:none;padding:.65rem 0 0;border-top:2px solid var(--theme-secondary);font:600 1rem Georgia,serif;}
 .trip-day-credit {background:#f8f9f3cc;color:var(--theme-text);align-self:flex-end;}
 .planner-day-details .planner-timeline {position:relative;display:block;gap:0;margin:1rem 0 1.2rem;padding:0;}
@@ -247,18 +247,6 @@ body:has(.trip-workspace) {background:var(--theme-bg);}
  .planner-day-details .planner-stop-content .trip-stop-summary:not(:has(.trip-stop-actions)) {grid-template-columns:100px 32px minmax(0,1fr);}
  .planner-day-details .planner-stop-content .trip-stop-summary:has(.trip-place-photo):not(:has(.trip-stop-actions)) {grid-template-columns:100px 32px minmax(0,1fr) 116px;}
 }
-@media screen and (min-width:1024px) and (min-height:600px) {
- .trip-workspace .day-swipe-track,.trip-workspace .day-swipe-preview {display:grid;grid-template-columns:minmax(260px,.85fr) minmax(0,1.65fr);grid-template-rows:min-content min-content min-content min-content 1fr;gap:12px 34px;align-items:start;}
- .trip-workspace .day-swipe-track > .planner-day-details,.trip-workspace .day-swipe-preview > .planner-day-details {display:contents;}
- .trip-workspace .day-swipe-track > .trip-day-cover,.trip-workspace .day-swipe-preview .trip-day-cover,.trip-workspace .day-swipe-track > .planner-day-details > .trip-day-cover {grid-column:1;grid-row:1;min-height:250px;}
- .trip-workspace .day-swipe-track .planner-day-details > :is(.trip-day-edit-tools,.planner-dates,.day-preview-nav) {grid-column:1;grid-row:2;align-self:start;width:100%;margin:0;}
- .trip-workspace .day-swipe-track .planner-timeline {grid-column:2;grid-row:1/span 5;align-self:start;width:100%;margin:0;}
- .trip-workspace .day-swipe-track .planner-day-details > p {grid-column:2;grid-row:1/span 5;}
- .trip-workspace .day-swipe-track .planner-day-details > .trip-day-extra {grid-column:1;margin:0;}
- .trip-workspace .day-swipe-track .planner-day-details > .trip-day-extra:first-of-type {grid-row:3;}
- .trip-workspace .day-swipe-track .planner-day-details > .trip-day-extra:nth-of-type(2) {grid-row:4;}
- .trip-workspace .day-swipe-track .planner-day-details > dialog {display:revert;}
-}
 @media screen and (min-width:1024px) {
  body:has(.planner-main)::before {
    background-image:linear-gradient(to bottom,#f2f3ed45 0%,#f2f3edd9 32%,#f2f3edeb 70%,#f2f3ed75 100%),url('/images/misty-forest.webp');
@@ -331,3 +319,11 @@ body:has(.date-order-dialog[open]) .day-order-toast {display:none;}
 .trip-date-row[data-date-drop-target]::after {content:"";position:absolute;left:4px;right:4px;border-top:2px dashed var(--theme-primary);pointer-events:none;}
 .trip-date-row[data-date-drop-target=before]::after {top:0;}
 .trip-date-row[data-date-drop-target=after]::after {bottom:0;}
+
+.trip-workspace .planner-day {max-width:850px;margin-inline:auto;}
+.trip-workspace .planner-dates[data-single] {grid-template-columns:minmax(0,1fr);}
+.trip-workspace .trip-day-edit-tools[data-integrated=true] {display:flex;justify-content:space-between;gap:.5rem;margin:.65rem 0;}
+.trip-workspace .trip-day-edit-tools[data-integrated=true] > button {display:inline-flex;gap:.4rem;width:auto;max-width:none;min-width:44px;min-height:44px;border-radius:999px;padding:.45rem .75rem;}
+.trip-workspace .trip-day-edit-tools[data-integrated=true] > button > span {display:inline;position:static;width:auto;height:auto;clip:auto;overflow:visible;white-space:nowrap;}
+.trip-workspace .trip-day-cover:not([data-photo=true]) {min-height:0;padding-block:.85rem;}
+.trip-workspace .trip-day-cover[data-photo=true] {min-height:8.5rem;}

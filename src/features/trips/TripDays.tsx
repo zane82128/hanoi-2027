@@ -254,10 +254,10 @@ export function DayNavigation({ shown, selected, choose, reorder, editable = fal
     return true
   }
   function dismiss() { finishDrag(true); closeDialog(dialog.current) }
-  return <div className="planner-dates" role="group" aria-label="選擇旅程天數">
-    <button type="button" aria-label="上一天" disabled={index === 0} onClick={() => select(index - 1)}><ChevronLeft size={22} /></button>
+  return <div className="planner-dates" data-single={shown.days.length === 1 ? true : undefined} role="group" aria-label="選擇旅程天數">
+    {shown.days.length > 1 && <button type="button" aria-label="上一天" title="上一天" disabled={index === 0} onClick={() => select(index - 1)}><ChevronLeft size={22} /></button>}
     <button ref={trigger} className="trip-date-trigger" type="button" aria-haspopup="dialog" aria-label={`選擇日期：${label(index)}`} onClick={openDialog}>{label(index)} <ChevronDown size={17} /></button>
-    <button type="button" aria-label="下一天" disabled={index === shown.days.length - 1} onClick={() => select(index + 1)}><ChevronRight size={22} /></button>
+    {shown.days.length > 1 && <button type="button" aria-label="下一天" title="下一天" disabled={index === shown.days.length - 1} onClick={() => select(index + 1)}><ChevronRight size={22} /></button>}
     <dialog ref={dialog} className="trip-date-dialog motion-dialog date-order-dialog" onCancel={event => { event.preventDefault(); if (!finishDrag(true)) dismiss() }} aria-label="選擇日期" onClose={() => {finishDrag(true);restoreGrip.current=null;scrollLock.current?.();trigger.current?.focus({preventScroll:true})}} onClick={event => {
       if (event.target === event.currentTarget) dismiss()
     }}>
@@ -349,9 +349,9 @@ export function DayEditor({ day, change, places, addPlace, openPlace, editPlace,
     setSelected(null)
   }
   return <section className="planner-day-details">
+    {navigation}
     <div className="trip-day-edit-tools" data-integrated={!!navigation}>
       <button className="map planner-secondary" type="button" aria-label="當日設定" title="當日設定" onClick={() => setEditingDay(true)}><Settings2 size={20} /><span>當日設定</span></button>
-      {navigation}
       <button className="button" type="button" aria-label="新增行程項目" title="新增行程項目" disabled={day.stops.length >= 40} onClick={() => setSelected(emptyStop())}><Plus size={22} /><span>新增行程項目</span></button>
     </div>
     {day.stops.length ? <ol ref={list} className="planner-timeline">{day.stops.map(stop =>
