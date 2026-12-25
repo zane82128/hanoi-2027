@@ -168,16 +168,27 @@ try {
       imageUrl: png, photoCreditUrl: 'https://commons.wikimedia.org/wiki/File:Test.jpg', photoSource: 'Photo CC BY 4.0',
     })) } })
   })
-  await page.getByRole('button',{name:'整理旅程資料',exact:true}).click()
-  await page.getByRole('heading',{name:/河內大教堂/}).waitFor()
-  await page.getByRole('heading',{name:'寧平',exact:true}).waitFor()
-  await page.getByRole('heading',{name:'下龍灣',exact:true}).waitFor()
-  await page.getByText(/額度恢復後會自動續跑/).waitFor().catch(async error => {
+  const readTrip = () => page.evaluate(async ({base,id}) => {
+    const {connection} = await import(base+'src/services/sharedItinerary.ts')
+    const {firestore,db} = await connection
+    const {revision,days,places} = (await firestore.getDocFromServer(firestore.doc(db,'trips',id))).data()
+    return {revision,days,places}
+  }, {base,id})
+  await page.getByText(/^已儲存 /).waitFor()
+  const before = await readTrip()
+  await page.getByRole('button',{name:'AI 整理資料',exact:true}).click()
+  assert.equal(collectCalls, 0)
+  await page.getByText(/^已儲存 /).waitFor()
+  await page.getByRole('button',{name:'開始整理',exact:true}).click()
+  const preview = page.getByRole('region', { name: 'AI 整理預覽' })
+  await preview.waitFor({timeout:20000}).catch(async error => {
     console.error(await page.locator('.trip-places [role=status]').allTextContents(), { collectCalls, verifyCalls })
     throw error
   })
+  assert.equal(await page.locator('.trip-guide-card').getByAltText(/河內大教堂/).count(), 0)
+  assert.deepEqual(await readTrip(), before)
+  await preview.getByRole('button',{name:'套用',exact:true}).click()
   requestsBeforeReload = collectCalls
-  await page.reload()
   await page.locator('.trip-guide-card').getByAltText(/河內大教堂/).waitFor()
   await page.getByRole('button',{name:/查看詳細資料：.*河內大教堂/}).click()
   await page.locator('.trip-guide-dialog .trip-guide-description').filter({hasText:/河內大教堂.*測試介紹/}).waitFor()
@@ -225,7 +236,7 @@ try {
   assert.ok(card.width >= 340)
   await guest.getByRole('button',{name:'旅程背景資料',exact:true}).click()
   await guest.locator('.trip-guide-card').getByRole('heading',{name:/河內大教堂/}).waitFor()
-  assert.equal(await guest.getByRole('button',{name:'整理旅程資料',exact:true}).count(),0)
+  assert.equal(await guest.getByRole('button',{name:'AI 整理資料',exact:true}).count(),0)
   const region = guest.locator('.trip-guide-card').filter({ has: guest.getByRole('heading', { name: '寧平', exact: true }) })
   const openRegion = region.getByRole('button', { name: '查看詳細資料：寧平' })
   await openRegion.focus()
@@ -252,5 +263,12 @@ try {
   await detail.getByRole('button', { name: 'Day 2 行程' }).click()
   await detail.waitFor({ state: 'hidden' })
   await guest.getByRole('button', { name: '每日行程', exact: true, pressed: true }).waitFor()
-  console.log('PASS immediate cards, one verification batch, quota wait, resume on reload, no repeated search, photo display, guest read-only')
+  const undoGuide = page.getByRole('button', {name:'復原',exact:true})
+  await undoGuide.click()
+  await page.waitForFunction(() => !document.querySelector('.trip-places [alt*="河內大教堂"]'))
+  await page.getByText(/^已儲存 /).waitFor()
+  const restored = await readTrip()
+  assert.deepEqual(restored.days, before.days)
+  assert.deepEqual(restored.places ?? [], before.places ?? [])
+  console.log('PASS confirmation, staged preview, quota wait, no repeated search, photo display, guest read-only')
 } finally { await browser.close() }

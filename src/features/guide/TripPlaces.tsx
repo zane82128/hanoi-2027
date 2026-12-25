@@ -61,7 +61,7 @@ export function PlacesPanel({ places, selected, select, days, showStop, editing,
   places: TripPlace[]; editRequest?: number; focusRequest?: number; selected: string; select: (id: string) => void; destination?: string
   days: TripDay[]; showStop: (dayId: string, stopId?: string) => void
   editing?: { add: () => void; change: (place: TripPlace) => void; remove: (place: TripPlace) => void; count: (id: string) => number
-    guideRun: { active: boolean; retryAt: number; set: (active: boolean, retryAt?: number) => void }; applyGuide: (days: TripDay[], places: TripPlace[]) => void; addRecommendation: (place: TripPlace, dayId: string) => void }
+    applyGuide: (days: TripDay[], places: TripPlace[]) => void; addRecommendation: (place: TripPlace, dayId: string) => void }
 }) {
   const place = places.find(entry => entry.id === selected)
   const [editorOpen, setEditorOpen] = useState(false)
@@ -85,7 +85,7 @@ export function PlacesPanel({ places, selected, select, days, showStop, editing,
   const addButton = editing && <button type="button" className="button guide-icon-button" aria-label="新增地點" title="新增地點" onClick={() => {setEditorOpen(true);editing.add();requestAnimationFrame(()=>document.getElementById('guide-place-editor')?.scrollIntoView({block:'start'}))}} disabled={places.length >= maxTripPlaces}><Plus size={22} /></button>
   const heading = <h2 id="trip-guide-heading">旅程資料</h2>
   return <section className="panel trip-places" aria-labelledby="trip-guide-heading">
-    {editing ? <TripGuideResearch heading={heading} addButton={addButton} days={days} places={places} destination={destination} apply={editing.applyGuide} running={editing.guideRun} /> : <div className="trip-places-heading">{heading}</div>}
+    {editing ? <TripGuideResearch heading={heading} addButton={addButton} days={days} places={places} destination={destination} apply={editing.applyGuide} /> : <div className="trip-places-heading">{heading}</div>}
     <label className="guide-search"><Search size={20} aria-hidden="true"/><input type="search" aria-label="搜尋地點" placeholder="搜尋地點、地區或地址" value={query} onChange={event=>setQuery(event.target.value)}/>{query && <button type="button" aria-label="清除搜尋" onClick={()=>setQuery('')}><X size={18}/></button>}</label>
     <div className="guide-filters" role="group" aria-label="地點分類">{guideFilters.map(({key,label,icon:Icon})=><button key={key} type="button" aria-pressed={filter===key} onClick={()=>setFilter(key)}><Icon size={17} aria-hidden="true"/>{label}</button>)}</div>
     {!places.length && <p>{editing ? '新增景點或餐廳，或從每日行程連結已有的項目。' : '這趟旅程還沒有景點或餐廳介紹。'}</p>}

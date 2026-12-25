@@ -151,17 +151,10 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
   const [draft, setDraft] = useState<Trip | null>(null)
   const [recovery, setRecovery] = useState(savedGuide)
   const [saveError, setSaveError] = useState('')
+  const [guideUndo, setGuideUndo] = useState<{ days: TripDay[]; places: TripPlace[]; revision: number } | null>(null)
   const [savedAt, setSavedAt] = useState('')
   const saveInFlight = useRef(false)
-  const guideJobKey = guideKey + ':running'
-  function guideRunning(active: boolean, retryAt = 0) {
-    try {
-      if (active) sessionStorage.setItem(guideJobKey, JSON.stringify({ revision: current.revision, retryAt }))
-      else sessionStorage.removeItem(guideJobKey)
-    } catch { /* Storage may be disabled. */ }
-  }
   function clearGuideDraft() {
-    guideRunning(false)
     try { sessionStorage.removeItem(guideKey) } catch { /* Storage may be disabled. */ }
   }
   const [committed, setCommitted] = useState<Trip | null>(null)
@@ -208,13 +201,6 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
     const timer = window.setTimeout(() => { setDayOrderMessage(''); setDayOrderUndo(null) }, 7000)
     return () => window.clearTimeout(timer)
   }, [dayOrderMessage, saving])
-  let resumeGuide = false
-  let guideRetryAt = 0
-  try {
-    const pending = JSON.parse(sessionStorage.getItem(guideJobKey) || 'null')
-    resumeGuide = !!uid && pending?.revision === current.revision
-    if (resumeGuide) guideRetryAt = Number(pending.retryAt) || 0
-  } catch { /* Storage may be disabled. */ }
   const placedDay = shown.days.find(entry => entry.id === lastPlacement?.dayId)
   const placedStop = placedDay?.stops.find(stop => stop.id === lastPlacement?.stopId)
   useEffect(() => {
@@ -238,6 +224,7 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
   }
 
   function change(changes: Partial<Trip>) {
+    if (changes.days || changes.places) setGuideUndo(null)
     setNotice('')
     setSaveError('')
     setDraft(previous => ({ ...(previous ?? current), ...changes }))
@@ -555,6 +542,11 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
       <button className="button" type="button" onClick={() => { setDraft(recovery); setRecovery(null) }}>繼續編輯</button>
       <button className="map" type="button" onClick={discardDraft}>放棄</button>
     </section>}
+    {guideUndo && current.revision <= guideUndo.revision && <div className="gesture-toast" role="status">
+      <span>已套用 AI 整理</span>
+      <button type="button" disabled={dirty || current.revision !== guideUndo.revision} onClick={() =>
+        change({ days: guideUndo.days, places: guideUndo.places })}>復原</button>
+    </div>}
     {isEditing && editorTool !== 'settings' && saveStatus}
     {notice && !dirty && <p role="status" className="trip-toolbar-notice">{notice}</p>}
     {shareLink && <label className="planner-field">分享連結<input readOnly value={shareLink} onFocus={event => event.target.select()} /></label>}
@@ -562,12 +554,9 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
     {!splitVisible && isEditing && <fieldset disabled={saving} className="planner-edit">
       <div hidden={placeView === null}><PlacesPanel focusRequest={guideFocusRequest} editRequest={placeEditRequest} places={shown.places} selected={placeView ?? ''} days={shown.days} showStop={showGuideStop} select={setPlaceView} destination={shown.destination}
         editing={{ add: () => addPlace(), change: changePlace, remove: removePlace, count: placeUses, addRecommendation,
-          guideRun: { active: resumeGuide, retryAt: guideRetryAt, set: guideRunning },
           applyGuide: (days, places) => {
-            const next = { ...shown, days, places }
-            try { sessionStorage.setItem(guideKey, JSON.stringify(next)) } catch { /* The in-memory draft remains available. */ }
             change({ days, places })
-            if (placeView === '') setPlaceView(places[0]?.id ?? '')
+            setGuideUndo({ days: shown.days, places: shown.places, revision: current.revision + 1 })
           } }} /></div>
       {placeView === null && <>
       <dialog ref={editorDialog} className="trip-edit-dialog motion-dialog trip-editor-tool-dialog" aria-label={editorTool === 'ai' ? 'AI 安排地點' : '旅程設定'} onCancel={event => {
