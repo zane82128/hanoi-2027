@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
+import { initializeApp as adminApp, deleteApp as deleteAdminApp } from 'firebase-admin/app'
+import { FieldValue, getFirestore as adminFirestore } from 'firebase-admin/firestore'
 import { initializeApp, deleteApp } from 'firebase/app'
 import { connectAuthEmulator, getAuth, GoogleAuthProvider, signInWithCredential } from 'firebase/auth'
-import { connectFirestoreEmulator, doc, getFirestore, getDocFromServer, getDocs, collection, writeBatch, serverTimestamp, setDoc, updateDoc, deleteDoc } from 'firebase/firestore'
+import { connectFirestoreEmulator, doc, getFirestore, getDocFromServer, getDocs, collection, writeBatch, serverTimestamp, setDoc, updateDoc, deleteDoc, onSnapshot } from 'firebase/firestore'
 
 const projectId = 'demo-hanoi'
+if (process.env.FIRESTORE_EMULATOR_HOST !== '127.0.0.1:8080') throw Error('Emulator only')
+const admin = adminApp({ projectId })
 const apps = []
 async function account(name, signedIn = true) {
   const app = initializeApp({ projectId, apiKey: 'demo-key' }, name)
@@ -25,7 +29,7 @@ const outsider = await account('Outsider')
 const tripId = randomBytes(10).toString('hex')
 const editToken = randomBytes(32).toString('base64url')
 const viewToken = randomBytes(32).toString('base64url')
-const data = { owner: owner.uid, title: 'Sharing fixture', destination:'', startDate:'', days:[{id:'d',title:'',lodging:'',notes:'',stops:[]}], sharing:'private', sharingVersion:2,activeViewToken:null,revision:1,updatedAt:serverTimestamp() }
+const data = { owner: owner.uid, title: 'Sharing fixture', destination:'', startDate:'', days:[{id:'d',title:'',lodging:'',notes:'',stops:[]}], sharing:'private', sharingVersion:2,revision:1,updatedAt:serverTimestamp() }
 const projection = {tripId,title:data.title,destination:'',startDate:'',days:data.days,places:[],sourceRevision:1}
 const ref = (actor, path, id) => doc(actor.db,path,id)
 const denied = promise => assert.rejects(promise, {code:'permission-denied'})
@@ -40,7 +44,6 @@ try {
   await denied(getDocFromServer(ref(guest,'tripEditLinks',editToken)))
   assert.equal((await getDocFromServer(ref(outsider,'tripEditLinks',editToken))).data().tripId,tripId)
   const enable=writeBatch(owner.db)
-  enable.update(ref(owner,'trips',tripId),{activeViewToken:viewToken})
   enable.update(ref(owner,'tripShareSettings',tripId),{viewLinkToken:viewToken,revision:2,updatedAt:serverTimestamp()})
   enable.set(ref(owner,'tripViewLinks',viewToken),projection)
   await enable.commit()
@@ -49,7 +52,7 @@ try {
   await denied(getDocs(collection(guest.db,'tripViewLinks')))
   await denied(getDocs(collection(outsider.db,'tripEditLinks')))
   await denied(setDoc(ref(outsider,'tripViewLinks',viewToken),{...projection,title:'tampered'}))
-  await denied(updateDoc(ref(owner,'trips',tripId),{title:'unsynced',revision:2,updatedAt:serverTimestamp()}))
+  await denied(updateDoc(ref(owner,'trips',tripId),{activeViewToken:viewToken,revision:2,updatedAt:serverTimestamp()}))
   const attackerTrip=randomBytes(10).toString('hex')
   const attackerToken=randomBytes(32).toString('base64url')
   const attackerCreate=writeBatch(outsider.db)
@@ -58,7 +61,6 @@ try {
   attackerCreate.set(ref(outsider,'tripEditLinks',attackerToken),{tripId:attackerTrip,ownerUid:outsider.uid,createdAt:serverTimestamp()})
   await attackerCreate.commit()
   const hijack=writeBatch(outsider.db)
-  hijack.update(ref(outsider,'trips',attackerTrip),{activeViewToken:viewToken})
   hijack.update(ref(outsider,'tripShareSettings',attackerTrip),{viewLinkToken:viewToken,revision:2,updatedAt:serverTimestamp()})
   hijack.set(ref(outsider,'tripViewLinks',viewToken),{...projection,tripId:attackerTrip})
   await denied(hijack.commit())
@@ -84,8 +86,57 @@ try {
     editLinkToken: randomBytes(32).toString('base64url'), revision: 3, updatedAt: serverTimestamp(),
   }))
   await denied(deleteDoc(memberRef))
+  const ownerSettings = (await getDocFromServer(ref(owner, 'tripShareSettings', tripId))).data()
+  assert.equal(ownerSettings.viewLinkToken, viewToken)
+  const memberTrip = (await getDocFromServer(ref(outsider, 'trips', tripId))).data()
+  assert.equal(Object.hasOwn(memberTrip, 'activeViewToken'), false)
+  assert.equal(JSON.stringify(memberTrip).includes(viewToken), false)
+  const legacyTripRef = adminFirestore(admin).doc('trips/' + tripId)
+  await legacyTripRef.update({ activeViewToken: viewToken })
+  await denied(getDocFromServer(ref(outsider, 'trips', tripId)))
+  await legacyTripRef.update({ activeViewToken: FieldValue.delete() })
+  await denied(getDocs(collection(outsider.db, 'tripViewLinks')))
+  await denied(getDocFromServer(ref(outsider, 'tripViewLinks', tripId)))
+  await denied(updateDoc(ref(outsider, 'tripShareSettings', tripId), { viewLinkToken: null, revision: 3, updatedAt: serverTimestamp() }))
+  const editedDays = [{ ...data.days[0], title: 'Edited by collaborator' }]
+  const waitForProjection = revision => new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { stop(); reject(Error('Anonymous listener did not synchronize')) }, 20000)
+    const stop = onSnapshot(ref(guest, 'tripViewLinks', viewToken), event => {
+      if (event.data()?.sourceRevision !== revision) return
+      clearTimeout(timer)
+      stop()
+      resolve(event.data())
+    }, error => { clearTimeout(timer); reject(error) })
+  })
+  const anonymousUpdate = waitForProjection(2)
+  const editTrip = writeBatch(outsider.db)
+  editTrip.update(ref(outsider, 'trips', tripId), { days: editedDays, revision: 2, updatedAt: serverTimestamp() })
+  editTrip.set(doc(outsider.db, 'tripActivities', tripId, 'entries', '2'), {
+    actor, name: 'Outsider', summary: 'Updated itinerary', revision: 2, at: serverTimestamp(),
+  })
+  await editTrip.commit()
+  assert.deepEqual(await anonymousUpdate, { ...projection, days: editedDays, sourceRevision: 2 })
+  await denied(updateDoc(ref(owner, 'trips', tripId), { title: 'Missing activity', revision: 3, updatedAt: serverTimestamp() }))
+  const largeDays = Array.from({ length: 27 }, (_, day) => ({
+    id: 'd' + day, title: 'Day ' + (day + 1), lodging: '', notes: '',
+    stops: Array.from({ length: 38 }, (_, stop) => ({
+      id: 's' + day + '-' + stop, title: 'Stop ' + stop, location: '', time: '', note: 'x'.repeat(580),
+    })),
+  }))
+  assert.ok(Buffer.byteLength(JSON.stringify(largeDays)) > 512 * 1024)
+  const largeUpdate = waitForProjection(3)
+  const largeEdit = writeBatch(outsider.db)
+  largeEdit.update(ref(outsider, 'trips', tripId), { days: largeDays, revision: 3, updatedAt: serverTimestamp() })
+  largeEdit.set(doc(outsider.db, 'tripActivities', tripId, 'entries', '3'), {
+    actor, name: 'Outsider', summary: 'Updated itinerary', revision: 3, at: serverTimestamp(),
+  })
+  await largeEdit.commit()
+  assert.deepEqual((await largeUpdate).days, largeDays)
+
   await updateDoc(doc(owner.db,'tripMembers',tripId+'_'+actor),{role:'view'})
   await denied(updateDoc(memberRef,{role:'edit'}))
+  assert.equal(Object.hasOwn((await getDocFromServer(ref(outsider, 'trips', tripId))).data(), 'activeViewToken'), false)
+  await denied(getDocFromServer(ref(outsider, 'tripShareSettings', tripId)))
   const nickname = (account, uid, id = tripId) => doc(account.db, 'tripNicknames', id, 'users', uid)
   await setDoc(nickname(owner, owner.uid), { nickname: 'Owner nickname' })
   await setDoc(nickname(outsider, actor), { nickname: 'Member nickname' })
@@ -98,9 +149,8 @@ try {
   await denied(getDocFromServer(nickname(guest, owner.uid)))
   assert.equal((await getDocFromServer(nickname(outsider, actor, attackerTrip))).exists(), false)
   await denied(getDocFromServer(nickname(owner, actor, attackerTrip)))
-  await denied(updateDoc(ref(outsider,'trips',tripId),{days:data.days,revision:2,updatedAt:serverTimestamp()}))
+  await denied(updateDoc(ref(outsider,'trips',tripId),{days:data.days,revision:4,updatedAt:serverTimestamp()}))
   const close=writeBatch(owner.db)
-  close.update(ref(owner,'trips',tripId),{activeViewToken:null})
   close.update(ref(owner,'tripShareSettings',tripId),{viewLinkToken:null,revision:3,updatedAt:serverTimestamp()})
   close.delete(ref(owner,'tripViewLinks',viewToken))
   await close.commit()
@@ -115,7 +165,7 @@ try {
   await rotate.commit()
   await denied(getDocFromServer(ref(outsider,'tripEditLinks',editToken)))
   assert.deepEqual((await getDocFromServer(ref(owner,'tripShareSettings',tripId))).data().migrationNoticeSeenAt,seen)
-  console.log('PASS v2 owner settings, anonymous projection, private root, token lists, cross-trip tampering, atomic revoke, rotation and persisted migration notice')
+  console.log('PASS owner-only view credential, legacy fail-closed, anonymous live editor sync, role isolation and atomic revoke')
 } finally {
-  await Promise.all(apps.map(deleteApp))
+  await Promise.all([...apps.map(deleteApp), deleteAdminApp(admin)])
 }

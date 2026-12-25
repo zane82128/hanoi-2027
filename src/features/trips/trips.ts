@@ -70,7 +70,7 @@ export async function createTrip(owner: string, title: string, seed?: TripSeed) 
   const batch = firestore.writeBatch(db)
   batch.set(ref, {
     owner, title: title.trim(), destination: seed?.destination.trim() ?? '',
-    startDate: seed?.startDate ?? '', sharing: 'private', sharingVersion: 2, activeViewToken: null,
+    startDate: seed?.startDate ?? '', sharing: 'private', sharingVersion: 2,
     days: seed?.days ?? [emptyDay()], revision: 1, updatedAt: firestore.serverTimestamp(),
     ...(seed?.endDate ? { endDate: seed.endDate } : {}),
     ...(seed?.coverImage ? { coverImage: seed.coverImage } : {}),
@@ -93,24 +93,27 @@ export async function updateTrip(trip: Trip): Promise<Trip> {
     const before = await transaction.get(ref)
     if (before.data()?.revision !== trip.revision) throw new Error('TRIP_CHANGED')
     const current = before.data()!
-    const next = { ...trip, ...(current.sharingVersion === 2 ? { sharing: 'private' as const, sharingVersion: 2 as const, activeViewToken: current.activeViewToken } : {}), title: trip.title.trim(), destination: trip.destination.trim(), revision: trip.revision + 1 }
+    const next = { ...trip, ...(current.sharingVersion === 2 ? { sharing: 'private' as const, sharingVersion: 2 as const } : {}), title: trip.title.trim(), destination: trip.destination.trim(), revision: trip.revision + 1 }
     const { title, destination, startDate, sharing, days, places, revision } = next
-    if (current.owner === auth.currentUser?.uid && title !== current.title && current.sharingVersion === 2) {
-      const settings = (await transaction.get(firestore.doc(db, 'tripShareSettings', trip.id))).data()
-      if (settings?.editLinkToken) transaction.set(firestore.doc(db, 'tripInvitePreviews', settings.editLinkToken), {
+    const settings = current.owner === auth.currentUser?.uid && current.sharingVersion === 2
+      ? (await transaction.get(firestore.doc(db, 'tripShareSettings', trip.id))).data()
+      : undefined
+    if (settings?.editLinkToken && title !== current.title) {
+      transaction.set(firestore.doc(db, 'tripInvitePreviews', settings.editLinkToken), {
         tripId: trip.id, title, inviter: inviteOwnerName(auth.currentUser?.displayName),
       })
     }
     const fields = { title, destination, startDate, sharing, days, revision, updatedAt: firestore.serverTimestamp() }
     transaction.update(ref, {
       ...fields,
+      ...(Object.hasOwn(current, 'activeViewToken') ? { activeViewToken: firestore.deleteField() } : {}),
       ...(places.length || current.places ? { places } : {}),
       ...(next.endDate !== current.endDate ? { endDate: next.endDate || firestore.deleteField() } : {}),
       ...(next.coverImage !== current.coverImage ? { coverImage: next.coverImage || firestore.deleteField() } : {}),
       ...(next.coverUrl !== current.coverUrl ? { coverUrl: next.coverUrl || firestore.deleteField() } : {}),
     })
-    if (current.sharingVersion === 2 && current.activeViewToken) {
-      transaction.set(firestore.doc(db, 'tripViewLinks', current.activeViewToken), viewProjection(next, trip.id))
+    if (settings?.viewLinkToken) {
+      transaction.set(firestore.doc(db, 'tripViewLinks', settings.viewLinkToken), viewProjection(next, trip.id))
     }
     const actor = auth.currentUser
     if (!actor) throw new Error('SIGN_IN')

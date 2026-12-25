@@ -39,7 +39,7 @@ try{
     assert.equal(trip.sharingVersion,2)
     assert.equal(trip.sharing,'private')
     const settings=(await db.collection('tripShareSettings').doc(ref.id).get()).data()
-    assert.equal(settings.viewLinkToken,trip.activeViewToken)
+    assert.equal(Object.hasOwn(trip, 'activeViewToken'), false)
     assert.match(settings.editLinkToken,/^[A-Za-z0-9_-]{43}$/)
     assert.notEqual(settings.viewLinkToken,settings.editLinkToken)
     const edit=(await db.collection('tripEditLinks').doc(settings.editLinkToken).get()).data()

@@ -120,3 +120,13 @@ AI 安排地點會由 Worker 解析 Maps 連結，使用 Groq 內建網路搜尋
 4. 在 GitHub Actions 新增前端變數 `VITE_AI_IMPORT_URL`，填入 Worker URL 加上 `/import`，再重新部署 Pages。未設定時，網站不顯示 AI 入口。
 
 Worker 驗證 Firebase Google 登入、限制每個帳號每分鐘 5 次 AI 請求（背景來源搜尋另有每分鐘 12 次限制），以及檢查 Groq 回傳格式。網站顯示 Groq 上次回應的共用每分鐘 Token 餘額。可執行 `node --test tests/ai-import-worker.check.mjs` 驗證這些行為。
+
+### 查看連結憑證隔離
+
+查看連結憑證保存在擁有者專用的 `tripShareSettings`。匿名瀏覽器持有效連結時只會讀取 `tripViewLinks` 的公開欄位。擁有者儲存時會同步更新公開資料，編輯者儲存時會在同一筆交易寫入版本活動，由 Cloud Functions 的 `syncTripView` 更新，匿名快照監聽器會直接收到更新。
+
+正式切換前先使用獨立 Firebase 專案驗證。正式切換需要同時安排 Functions、Firestore 規則、遷移及前端發布。遷移會移除舊旅程文件上的 `activeViewToken`，保留隨機查看連結。曾使用旅程 ID 作為憑證的舊連結會失效，擁有者可在分享設定複製新的隨機連結。重新啟用查看連結時也會產生新憑證。
+
+- 先預檢並確認 `isolated` 計數。使用 `node scripts/migrate-sharing.mjs --project=<projectId> --isolate-view-tokens`。
+- 正式切換時先發布 `syncTripView`，再於短暫維護期間發布新規則、以相同命令加上 `--execute` 遷移並發布前端。新規則會在遷移完成前擋住仍含舊憑證的成員讀取。確認預檢的 `isolated` 為 0 後結束維護。
+- 整合驗證需要啟動 Auth、Firestore 和 Functions 模擬器。執行 `firebase emulators:exec --project demo-hanoi --only auth,firestore,functions "node tests/sharing-dual-link.check.mjs && node tests/sharing-migration.check.mjs"`。

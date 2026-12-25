@@ -33,7 +33,7 @@ service cloud.firestore {
         && data.photo is string && data.photo.size() <= 2048 && data.inviteId is string && data.joinedAt == request.time;
     }
     function validTrip(data) {
-      return data.keys().hasOnly(['owner', 'title', 'destination', 'startDate', 'endDate', 'sharing', 'days', 'places', 'revision', 'updatedAt', 'sharingVersion', 'activeViewToken', 'coverUrl', 'coverImage'])
+      return data.keys().hasOnly(['owner', 'title', 'destination', 'startDate', 'endDate', 'sharing', 'days', 'places', 'revision', 'updatedAt', 'sharingVersion', 'coverUrl', 'coverImage'])
         && data.owner is string
         && data.title is string && data.title.size() > 0 && data.title.size() <= 100
         && data.destination is string && data.destination.size() <= 100
@@ -61,38 +61,39 @@ service cloud.firestore {
         && projection.places == d.get('places', []) && projection.sourceRevision == d.revision;
     }
     function validV2Trip(id, d) {
-      return v2(d) && d.sharing == 'private' && d.activeViewToken == getAfter(settingsPath(id)).data.viewLinkToken
-        && (d.activeViewToken == null || projectionMatches(id,d,getAfter(viewPath(d.activeViewToken)).data));
+      return v2(d) && d.sharing == 'private' && existsAfter(settingsPath(id));
     }
     function validSettings(id, d) {
       return d.keys().hasOnly(['viewLinkToken','editLinkToken','revision','updatedAt','migrationNoticeSeenAt'])
         && randomToken(d.editLinkToken) && d.viewLinkToken != d.editLinkToken && d.revision is int && d.updatedAt == request.time
         && (d.migrationNoticeSeenAt == null || d.migrationNoticeSeenAt is timestamp)
         && (d.viewLinkToken == null || d.viewLinkToken == id || randomToken(d.viewLinkToken))
-        && getAfter(tripPath(id)).data.activeViewToken == d.viewLinkToken
-        && getAfter(editPath(d.editLinkToken)).data.tripId == id
-        && (d.viewLinkToken == null || projectionMatches(id,getAfter(tripPath(id)).data,getAfter(viewPath(d.viewLinkToken)).data));
+        && getAfter(editPath(d.editLinkToken)).data.tripId == id;
     }
     match /tripShareSettings/{id} {
       allow get: if ownerOf(id);
       allow create: if googleUser() && !exists(tripPath(id)) && getAfter(tripPath(id)).data.owner == request.auth.uid
-        && validSettings(id,request.resource.data) && request.resource.data.revision == 1;
+        && validSettings(id,request.resource.data) && request.resource.data.revision == 1
+        && request.resource.data.viewLinkToken == null;
       allow update: if ownerOf(id) && validSettings(id,request.resource.data)
         && request.resource.data.revision == resource.data.revision + 1
         && (request.resource.data.viewLinkToken == resource.data.viewLinkToken || ((request.resource.data.viewLinkToken == null || randomToken(request.resource.data.viewLinkToken)) && (resource.data.viewLinkToken == null || !existsAfter(viewPath(resource.data.viewLinkToken)))))
+        && (request.resource.data.viewLinkToken == resource.data.viewLinkToken || request.resource.data.viewLinkToken == null
+          || projectionMatches(id,getAfter(tripPath(id)).data,getAfter(viewPath(request.resource.data.viewLinkToken)).data))
         && (request.resource.data.editLinkToken == resource.data.editLinkToken || !existsAfter(editPath(resource.data.editLinkToken)));
       allow delete: if ownerOf(id) && !existsAfter(tripPath(id))
         && (resource.data.viewLinkToken == null || !existsAfter(viewPath(resource.data.viewLinkToken)))
         && !existsAfter(editPath(resource.data.editLinkToken));
     }
     match /tripViewLinks/{token} {
-      allow get: if exists(tripPath(resource.data.tripId)) && get(settingsPath(resource.data.tripId)).data.viewLinkToken == token;
-      allow create: if (ownerOf(request.resource.data.tripId) || editorOf(request.resource.data.tripId))
+      allow get: if randomToken(token) && exists(tripPath(resource.data.tripId))
+        && get(settingsPath(resource.data.tripId)).data.viewLinkToken == token;
+      allow create: if ownerOf(request.resource.data.tripId)
         && randomToken(token)
         && getAfter(settingsPath(request.resource.data.tripId)).data.viewLinkToken == token
         && projectionMatches(request.resource.data.tripId,getAfter(tripPath(request.resource.data.tripId)).data,request.resource.data);
       allow update: if resource.data.tripId == request.resource.data.tripId
-        && (ownerOf(request.resource.data.tripId) || editorOf(request.resource.data.tripId))
+        && ownerOf(request.resource.data.tripId)
         && getAfter(settingsPath(request.resource.data.tripId)).data.viewLinkToken == token
         && projectionMatches(request.resource.data.tripId,getAfter(tripPath(request.resource.data.tripId)).data,request.resource.data);
       allow delete: if ownerOf(resource.data.tripId)
@@ -122,9 +123,14 @@ service cloud.firestore {
       allow delete: if ownerOf(resource.data.tripId)
         && (!existsAfter(tripPath(resource.data.tripId)) || getAfter(settingsPath(resource.data.tripId)).data.editLinkToken != token);
     }
+    function validRevisionActivity(tripId, revision) {
+      let entry = activityPath(tripId, string(revision));
+      return !exists(entry) && getAfter(entry).data.actor == request.auth.uid;
+    }
     match /trips/{tripId} {
       allow get: if (googleUser() && request.auth.uid == resource.data.owner)
-        || (legacySharingEnabled() && !v2(resource.data) && resource.data.sharing in ['view', 'edit']) || memberOf(tripId);
+        || (legacySharingEnabled() && !v2(resource.data) && resource.data.sharing in ['view', 'edit'])
+        || (resource.data.get('activeViewToken', null) == null && memberOf(tripId));
       allow list: if googleUser() && request.auth.uid == resource.data.owner;
       allow delete: if googleUser() && request.auth.uid == resource.data.owner
         && getAfter(/databases/$(database)/documents/deletedTrips/$(tripId)).data.owner == request.auth.uid
@@ -134,17 +140,14 @@ service cloud.firestore {
         && !exists(/databases/$(database)/documents/deletedTrips/$(tripId))
         && validTrip(request.resource.data) && request.resource.data.revision == 1
         && (validV2Trip(tripId,request.resource.data) || (legacySharingEnabled() && !v2(request.resource.data)));
-      allow update: if ownerOf(tripId) && v2(resource.data)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['activeViewToken'])
-        && validV2Trip(tripId,request.resource.data);
       allow update: if googleUser() && validTrip(request.resource.data)
-        && (v2(resource.data) ? validV2Trip(tripId,request.resource.data) && request.resource.data.activeViewToken == resource.data.activeViewToken : !v2(request.resource.data))
+        && (v2(resource.data) ? validV2Trip(tripId,request.resource.data) : !v2(request.resource.data))
         && request.resource.data.revision == resource.data.revision + 1
         && request.resource.data.owner == resource.data.owner
-        && (!memberOf(tripId) || getAfter(/databases/$(database)/documents/tripActivities/$(tripId)/entries/$(string(request.resource.data.revision))).data.actor == request.auth.uid)
+        && (!v2(resource.data) || validRevisionActivity(tripId, request.resource.data.revision))
         && (request.auth.uid == resource.data.owner
           || ((editorOf(tripId) || (legacySharingEnabled() && !v2(resource.data) && !memberOf(tripId) && resource.data.sharing == 'edit'))
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['days', 'places', 'revision', 'updatedAt'])));
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['days', 'places', 'revision', 'updatedAt', 'activeViewToken'])));
 
     }
     function contactPath(id, uid) { return /databases/$(database)/documents/tripMemberContacts/$(id)/members/$(uid); }

@@ -36,7 +36,6 @@ export async function changeShareSettings(id: string, action: 'enableView' | 'di
       next.viewLinkToken = null
       tx.delete(firestore.doc(db, 'tripViewLinks', prior.viewLinkToken))
     }
-    if (next.viewLinkToken !== prior.viewLinkToken) tx.update(tripRef, { activeViewToken: next.viewLinkToken })
     if (action === 'rotateEdit') {
       next.editLinkToken = token
       tx.set(firestore.doc(db, 'tripEditLinks', token), { tripId: id, ownerUid: trip.owner, createdAt: firestore.serverTimestamp() })
