@@ -216,3 +216,9 @@ body:has(.planner-main):not(:has(.trip-workspace)) { background:var(--theme-bg);
 .trip-toolbar-menu[data-variant=more] .trip-toolbar-popover:has(.trip-export-choices[data-expanded=true]) > :not(.trip-export-choices) {visibility:hidden;}
 .trip-export-choices[data-expanded=true] {grid-column:1/-1;}
 .trip-export-panel {min-height:180px;}
+
+.trip-cover-settings { display:grid; justify-items:start; gap:.55rem; margin-block:1rem; }
+.trip-cover-settings h3 { margin:0; }
+.trip-cover-settings img { display:block; width:min(100%,24rem); aspect-ratio:16/9; object-fit:cover; border-radius:.65rem; }
+.trip-cover-settings label { display:grid; gap:.25rem; max-width:100%; }
+.trip-cover-settings input { width:100%; min-height:44px; font:inherit; }

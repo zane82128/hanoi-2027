@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowRight, ChevronRight, Clock3, MapPin, CalendarDays, Ellipsis, Share2, Settings2, Plus, Sparkles, Trash2 } from 'lucide-react'
 import { sharedEnabled, type Editor } from '../../services/sharedItinerary'
-import { createTrip, deleteTrip, tripLink, watchOwnedTrips, tripDate, tripShareLink, watchFavoriteIds, watchTrip, setTripFavorite, httpsLink, type Trip } from './trips'
+import { createTrip, deleteTrip, tripLink, watchOwnedTrips, tripDate, tripShareLink, watchFavoriteIds, watchTrip, setTripFavorite, tripCoverSource, type Trip } from './trips'
 import AiTripImport from '../ai/AiTripImport'
 import { aiImportEnabled } from '../../services/aiImport'
 import { backfillMemberContact, watchMemberships } from './tripCompanions'
@@ -119,7 +119,7 @@ function TripCard({ trip, featured, now, onOpen, onDelete, onUnfavorite, deletin
   const [copied,setCopied]=useState(false)
   const [share,setShare]=useState('')
   const [failed, setFailed] = useState<string[]>([])
-  const customCover = typeof trip.coverUrl === 'string' ? httpsLink(trip.coverUrl) : ''
+  const customCover = tripCoverSource(trip)
   const automaticCover = trip.days.map(day => dayCover(day, trip.places)).find(Boolean)
   const photo = customCover && !failed.includes(customCover)
     ? { src: customCover, subject: `${trip.title}封面`, credit: '' }

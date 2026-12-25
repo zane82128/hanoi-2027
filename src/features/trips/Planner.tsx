@@ -1,5 +1,7 @@
 import TripSharingNotifications from './TripSharingNotifications'
 import TripSharingSettings from './TripSharingSettings'
+import { compressImage } from '../../shared/compressImage'
+import { tripCoverSource } from './tripModels'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowLeft, ArrowUp, CalendarDays, Compass, BriefcaseBusiness, Check, Ellipsis, UserCircle, FileText, Lock, LogIn, LogOut, Plus, ReceiptText, Save, Settings2, Share2, Sparkles, Trash2, X } from 'lucide-react'
 import { sharedEnabled, signInEditor, signOutEditor, subscribeEditor, type Editor } from '../../services/sharedItinerary'
@@ -172,6 +174,8 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
   const [dayOrderUndo, setDayOrderUndo] = useState<{ids:string[]; revision:number} | null>(null)
   const dayOrderRequest = useRef(false)
   const [notice, setNotice] = useState('')
+  const [preparingCover, setPreparingCover] = useState(false)
+  const [coverError, setCoverError] = useState('')
   const [shareLink, setShareLink] = useState('')
   const [splitOpen,setSplitOpen]=useState(false)
   const [placeView, setPlaceView] = useState<string | null>(savedGuide ? savedGuide.places[0]?.id ?? '' : null)
@@ -429,8 +433,21 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
     change({ days })
     if(!editMode && !dirty)setAutoSave(true)
   }
+  async function prepareCover(file: File) {
+    setPreparingCover(true)
+    setCoverError('')
+    try {
+      const { mimeType, imageBase64 } = await compressImage(file, 96 * 1024)
+      change({ coverImage: `data:${mimeType};base64,${imageBase64}`, coverUrl: undefined })
+    } catch {
+      setCoverError('無法處理這張圖片。請試試小於 25 MB 的 JPEG、PNG 或 WebP。')
+    } finally {
+      setPreparingCover(false)
+    }
+  }
+
   async function save() {
-    if (!activeDraft || saving || conflict) return
+    if (!activeDraft || saving || conflict || preparingCover) return
     if (!activeDraft.title.trim() || activeDraft.days.some(entry => entry.stops.some(stop => !stop.title.trim()))) {
       setNotice('請填寫旅程名稱，以及每個行程項目的名稱。')
       return
@@ -441,12 +458,6 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
       setNotice('請填寫地點名稱，並確認地圖連結來自 Google Maps、圖片與相關網址以 HTTPS 開頭。')
       return
     }
-    const coverInput = activeDraft.coverUrl?.trim() ?? ''
-    const coverUrl = httpsLink(coverInput)
-    if (coverInput && (!coverUrl || coverUrl.length > 2048)) {
-      setNotice('請輸入有效的 HTTPS 封面圖片網址。')
-      return
-    }
     setSaving(true)
     setNotice('')
     try {
@@ -455,7 +466,7 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
         imageUrl: place.imageUrl.trim(), photoSource: place.photoSource.trim(),
         description: place.description?.trim() ?? '', websiteUrl: place.websiteUrl?.trim() ?? '',
       }))
-      const saved = await updateTrip({ ...activeDraft, places, coverUrl: coverUrl || undefined })
+      const saved = await updateTrip({ ...activeDraft, places })
       setCommitted(saved)
       clearGuideDraft()
       setDraft(null)
@@ -498,6 +509,7 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
     action()
   }
 
+  const coverPreview = tripCoverSource(shown)
   const saveStatus = conflict ? '有旅伴已更新，請先保留草稿。'
     : saving ? '正在儲存…' : notice || (dirty ? '有未儲存變更' : '所有變更已儲存')
   return <article className="trip-workspace" data-editing={isEditing}>
@@ -570,14 +582,28 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
         <label>目的地<input maxLength={100} value={shown.destination} onChange={event => change({ destination: event.target.value })} /></label>
         <label>出發日期<input type="date" value={shown.startDate} onChange={event => change({ startDate: event.target.value })} /></label>
 
-        <label>封面圖片網址
-          <input type="url" inputMode="url" maxLength={2048} placeholder="https://…" aria-describedby="trip-cover-help"
-            value={shown.coverUrl ?? ''} onChange={event => change({ coverUrl: event.target.value })} />
-          <small id="trip-cover-help">貼上 HTTPS 圖片網址。留空時會自動選圖。</small>
-        </label>
       </div>
+      <section className="trip-cover-settings" aria-labelledby="trip-cover-heading">
+        <h3 id="trip-cover-heading">旅程封面</h3>
+        {coverPreview && <img src={coverPreview} alt="旅程封面預覽" referrerPolicy="no-referrer" />}
+        <label>上傳封面圖片
+          <input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
+            disabled={preparingCover} onChange={event => {
+              const file = event.currentTarget.files?.[0]
+              event.currentTarget.value = ''
+              if (file) void prepareCover(file)
+            }} />
+        </label>
+        {coverPreview && <button className="map" type="button" disabled={preparingCover} onClick={() => {
+          setCoverError('')
+          change({ coverImage: undefined, coverUrl: undefined })
+        }}>移除封面</button>}
+        <small>未設定封面時，首頁會自動選圖。</small>
+        {preparingCover && <p role="status">正在壓縮圖片…</p>}
+        {coverError && <p role="alert">{coverError}</p>}
+      </section>
       <p role="status" className="planner-save-status" data-dirty={dirty}>{saveStatus}</p>
-      <button className="button" type="button" disabled={!dirty || saving || conflict} onClick={() => void save()}>
+      <button className="button" type="button" disabled={!dirty || saving || conflict || preparingCover} onClick={() => void save()}>
         <Save size={17} aria-hidden="true" />{saving ? '儲存中' : '儲存旅程'}
       </button>
       {accountControl.account && <TripSharingSettings trip={current} account={accountControl.account}/>}</section></div>}
@@ -600,7 +626,7 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
             {dirty && <button className="map planner-secondary" type="button" onClick={() => {
               if (window.confirm('放棄未儲存的旅程修改？')) { clearGuideDraft(); setDraft(null); setLastPlacement(null); setNotice('') }
             }}>放棄修改</button>}
-            <button className="button" type="button" aria-busy={saving} disabled={!dirty || conflict} onClick={() => void save()}><Save size={17} />{saving ? '儲存中' : '儲存旅程'}</button>
+            <button className="button" type="button" aria-busy={saving} disabled={!dirty || conflict || preparingCover} onClick={() => void save()}><Save size={17} />{saving ? '儲存中' : '儲存旅程'}</button>
           </div>
         </div>
       </div>}

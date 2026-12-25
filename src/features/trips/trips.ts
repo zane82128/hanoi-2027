@@ -94,6 +94,7 @@ export async function updateTrip(trip: Trip): Promise<Trip> {
     transaction.update(ref, {
       ...fields,
       ...(places.length || current.places ? { places } : {}),
+      ...(next.coverImage !== current.coverImage ? { coverImage: next.coverImage || firestore.deleteField() } : {}),
       ...(next.coverUrl !== current.coverUrl ? { coverUrl: next.coverUrl || firestore.deleteField() } : {}),
     })
     if (current.sharingVersion === 2 && current.activeViewToken) {
