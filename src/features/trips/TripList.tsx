@@ -1,13 +1,17 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowRight, ChevronRight, Clock3, MapPin, CalendarDays, Ellipsis, Share2, Settings2, Plus, Sparkles, Trash2 } from 'lucide-react'
+import { ArrowRight, ChevronRight, Clock3, MapPin, CalendarDays, Ellipsis, Share2, Settings2, Plus, Sparkles, Trash2, X } from 'lucide-react'
 import { sharedEnabled, type Editor } from '../../services/sharedItinerary'
-import { createTrip, deleteTrip, tripLink, watchOwnedTrips, tripDate, tripShareLink, watchFavoriteIds, watchTrip, setTripFavorite, tripCoverSource, type Trip } from './trips'
+import { createTrip, deleteTrip, emptyDay, tripLink, watchOwnedTrips, tripDateRangeError, tripEndDate, tripShareLink, watchFavoriteIds, watchTrip, setTripFavorite, tripCoverSource, type Trip } from './trips'
 import AiTripImport from '../ai/AiTripImport'
 import { aiImportEnabled } from '../../services/aiImport'
 import { backfillMemberContact, watchMemberships } from './tripCompanions'
 import TripToolbarMenu from './TripToolbarMenu'
 import { DayEditor, dayCover } from './TripDays'
+import { TripSettingsFields, type TripSettingsValues } from './TripSettingsFields'
+import { closeDialog } from '../../shared/motion'
+
+const emptySettings: TripSettingsValues = { title: '', destination: '', startDate: '' }
 
 export default function TripList({ active, actionsTarget, onOpenOwned, account, signIn, authBusy }: { active:boolean; actionsTarget:HTMLDivElement|null; onOpenOwned:(trip:Trip)=>void; account: Editor | null; signIn:()=>Promise<void>; authBusy:boolean }) {
   const [trips, setTrips] = useState<Trip[] | null>(null)
@@ -16,14 +20,12 @@ export default function TripList({ active, actionsTarget, onOpenOwned, account, 
   const [unavailableFavorites,setUnavailableFavorites]=useState<string[]>([])
   const [favorites,setFavorites]=useState<Record<string,Trip>>({})
   const [error, setError] = useState('')
-  const [creating, setCreating] = useState(false)
   const [deleting, setDeleting] = useState<string | null>(null)
   const [notice, setNotice] = useState('')
-  const [title, setTitle] = useState('')
   const [clockTime,setClockTime]=useState(Date.now)
   useEffect(()=>{const timer=setInterval(()=>setClockTime(Date.now()),60000);return()=>clearInterval(timer)},[])
-  const [panel, setPanel] = useState<'create' | 'import' | null>(null)
-  useEffect(() => { if (!active) { setPanel(null); setCreating(false); setTitle('') } }, [active])
+  const [panel, setPanel] = useState<'import' | null>(null)
+  useEffect(() => { if (!active) setPanel(null) }, [active])
   const uid = account?.allowed ? account.uid : null
   useEffect(() => uid ? watchOwnedTrips(uid, setTrips, () => {setTrips(null);setError('無法讀取旅程。')}) : undefined, [uid])
   useEffect(()=>uid?watchMemberships(uid,members=>{setMemberIds(members.map(member=>member.tripId));for(const member of members)void backfillMemberContact(member.tripId,uid).catch(()=>{})}):undefined,[uid])
@@ -45,18 +47,6 @@ export default function TripList({ active, actionsTarget, onOpenOwned, account, 
     return <TripCard key={trip.id} trip={trip} featured={isFeatured} now={clockTime} onOpen={trip.owner===uid?()=>onOpenOwned(trip):undefined} onDelete={trip.owner===uid?()=>void remove(trip):undefined} onUnfavorite={uid && trip.owner!==uid && favoriteIds.includes(trip.id)?()=>void setTripFavorite(uid,trip.id,false).catch(()=>setError('\u53d6\u6d88\u6536\u85cf\u5931\u6557。')):undefined} deleting={deleting === trip.id} deleteDisabled={deleting !== null} />
   }
 
-  async function create(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!uid || !title.trim() || creating) return
-    setCreating(true)
-    setError('')
-    try {
-      window.location.hash = tripLink(await createTrip(uid, title))
-    } catch {
-      setError('無法建立旅程，請稍後再試。')
-      setCreating(false)
-    }
-  }
   async function remove(trip: Trip) {
     if (deleting || !window.confirm(`永久刪除「${trip.title}」及全部行程？分享連結也會失效，這個動作無法復原。`)) return
     setDeleting(trip.id)
@@ -77,14 +67,10 @@ export default function TripList({ active, actionsTarget, onOpenOwned, account, 
     <div className="planner-list-header" data-home-greeting={!!uid}>
       {uid ? <div className="dashboard-greeting"><h1>{greeting}，準備好出發了嗎？</h1><time dateTime={now.toLocaleDateString('sv-SE')}>{today}</time></div> : !sharedEnabled && <h1>我的旅程</h1>}
     </div>
-    {uid && actionsTarget && createPortal(<div className="dashboard-actions">
-        <button className="button dashboard-add" type="button" aria-label="新增旅程" title="新增旅程" aria-expanded={panel === 'create'} aria-controls="new-trip-panel" onClick={() => setPanel(panel === 'create' ? null : 'create')}><Plus size={24} aria-hidden="true"/></button>
-        {aiImportEnabled && <button className="map planner-secondary" type="button" aria-label="AI 匯入行程" title="AI 匯入行程" aria-expanded={panel === 'import'} aria-controls="import-trip-panel" onClick={() => setPanel(panel === 'import' ? null : 'import')}><Sparkles size={19} aria-hidden="true"/></button>}
-      </div>,actionsTarget)}
-    {uid ? <div id="new-trip-panel" className="motion-panel" data-expanded={panel === 'create'} inert={panel !== 'create'} aria-hidden={panel !== 'create'}><div><form className="panel planner-create" onSubmit={create}>
-      <label>旅程名稱<input value={title} onChange={event => setTitle(event.target.value)} placeholder="例如：東京自由行" maxLength={100} required /></label>
-      <button className="button" disabled={creating || !title.trim()}>{creating ? '建立中' : '建立旅程'}</button>
-    </form></div></div> : sharedEnabled ? <section className="dashboard-login"><div className="dashboard-login-copy"><h1>我的旅程</h1><p>每一段旅程，從這裡開始。</p><button className="button" type="button" disabled={authBusy} onClick={()=>void signIn()}><span className="google-mark" aria-hidden="true">G</span>使用 Google 登入</button></div></section> : <p>目前環境未啟用雲端旅程。</p>}
+    {uid && actionsTarget && <NewTripDialog uid={uid} actionsTarget={actionsTarget} beforeOpen={() => setPanel(null)}>
+      {aiImportEnabled && <button className="map planner-secondary" type="button" aria-label="AI 匯入行程" title="AI 匯入行程" aria-expanded={panel === 'import'} aria-controls="import-trip-panel" onClick={() => setPanel(panel === 'import' ? null : 'import')}><Sparkles size={19} aria-hidden="true"/></button>}
+    </NewTripDialog>}
+    {!uid && (sharedEnabled ? <section className="dashboard-login"><div className="dashboard-login-copy"><h1>我的旅程</h1><p>每一段旅程，從這裡開始。</p><button className="button" type="button" disabled={authBusy} onClick={()=>void signIn()}><span className="google-mark" aria-hidden="true">G</span>使用 Google 登入</button></div></section> : <p>目前環境未啟用雲端旅程。</p>)}
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
     {uid && aiImportEnabled && <div id="import-trip-panel" className="motion-panel" data-expanded={panel === 'import'} inert={panel !== 'import'} aria-hidden={panel !== 'import'}><div>
@@ -101,14 +87,91 @@ export default function TripList({ active, actionsTarget, onOpenOwned, account, 
   </>
 }
 
+function NewTripDialog({ uid, actionsTarget, beforeOpen, children }: {
+  uid: string; actionsTarget: HTMLDivElement; beforeOpen: () => void; children: ReactNode
+}) {
+  const createDialog = useRef<HTMLDialogElement>(null)
+  const [createSession, setCreateSession] = useState(0)
+  const [settings, setSettings] = useState(emptySettings)
+  const [preparingCover, setPreparingCover] = useState(false)
+  const [creating, setCreating] = useState(false)
+  const [createError, setCreateError] = useState('')
+
+  async function create(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const dialog = createDialog.current
+    if (!dialog?.open || dialog.dataset.closing || !settings.title.trim() || creating || preparingCover) return
+    const dateError = tripDateRangeError(settings.startDate, settings.endDate)
+    if (dateError) {
+      setCreateError(dateError)
+      return
+    }
+    setCreating(true)
+    setCreateError('')
+    try {
+      const id = await createTrip(uid, settings.title, { ...settings, days: [emptyDay()] })
+      closeDialog(dialog, () => { window.location.hash = tripLink(id) })
+    } catch {
+      setCreateError('無法建立旅程，請稍後再試。')
+      setCreating(false)
+    }
+  }
+
+  return <>
+    {createPortal(<div className="dashboard-actions">
+      <button className="button dashboard-add" type="button" aria-label="新增旅程" title="新增旅程"
+        aria-haspopup="dialog" aria-controls="new-trip-dialog" onClick={() => {
+          beforeOpen()
+          const dialog = createDialog.current
+          dialog?.showModal()
+          dialog?.querySelector('input')?.focus()
+        }}><Plus size={24} aria-hidden="true"/></button>
+      {children}
+    </div>, actionsTarget)}
+    <dialog id="new-trip-dialog" ref={createDialog} aria-labelledby="new-trip-heading"
+      className="trip-edit-dialog motion-dialog trip-editor-tool-dialog"
+      onCancel={event => {
+        event.preventDefault()
+        if (!creating && !preparingCover) closeDialog(createDialog.current)
+      }}
+      onClick={event => {
+        if (event.target === event.currentTarget && !creating && !preparingCover) closeDialog(createDialog.current)
+      }}
+      onClose={() => {
+        setCreateSession(previous => previous + 1)
+        setSettings(emptySettings)
+        setCreating(false)
+        setCreateError('')
+      }}>
+      <div className="trip-editor-tools">
+        <button type="button" className="trip-tool-close icon-button" aria-label="關閉新增旅程"
+          disabled={creating || preparingCover} onClick={() => closeDialog(createDialog.current)}><X size={20} /></button>
+        <form className="panel" onSubmit={create}>
+          <h2 id="new-trip-heading" className="trip-editor-tool-heading">新增旅程</h2>
+          <TripSettingsFields key={createSession} value={settings} change={changes => {
+            setSettings(previous => ({ ...previous, ...changes }))
+            setCreateError('')
+          }}
+            preparingCover={preparingCover} setPreparingCover={setPreparingCover} creating disabled={creating}/>
+          {createError && <p role="alert">{createError}</p>}
+          <button className="button" type="submit" disabled={creating || preparingCover || !settings.title.trim()}>
+            {creating ? '建立中…' : '建立旅程'}
+          </button>
+        </form>
+      </div>
+    </dialog>
+  </>
+}
+
 function tripStatus(trip: Trip, timestamp=Date.now()) {
   const now = new Date(timestamp)
   const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
-  const start = Date.parse(trip.startDate), end = Date.parse(tripDate(trip.startDate, trip.days.length - 1))
-  if (!Number.isFinite(start) || !Number.isFinite(end)) return {rank:3, distance:0, label:'待設定日期'}
-  if (today >= start && today <= end) return {rank:0, distance:0, label:`旅程進行中 · Day ${1 + (today-start)/86400000} / ${trip.days.length}`}
-  if (today < start) return {rank:1, distance:start-today, label:`距出發 ${(start-today)/86400000} 天`}
-  return {rank:2, distance:today-end, label:'已結束'}
+  const start = Date.parse(trip.startDate), end = Date.parse(tripEndDate(trip))
+  const tripLength = Number.isFinite(start) && Number.isFinite(end) ? 1 + (end - start) / 86400000 : trip.days.length
+  if (!Number.isFinite(start) || !Number.isFinite(end)) return {rank:3, distance:0, label:'待設定日期', tripLength}
+  if (today >= start && today <= end) return {rank:0, distance:0, label:`旅程進行中 · Day ${1 + (today-start)/86400000} / ${tripLength}`, tripLength}
+  if (today < start) return {rank:1, distance:start-today, label:`距出發 ${(start-today)/86400000} 天`, tripLength}
+  return {rank:2, distance:today-end, label:'已結束', tripLength}
 }
 function compareTrips(a: Trip, b: Trip, now:number) {
   const first = tripStatus(a,now), second = tripStatus(b,now)
@@ -124,13 +187,13 @@ function TripCard({ trip, featured, now, onOpen, onDelete, onUnfavorite, deletin
   const photo = customCover && !failed.includes(customCover)
     ? { src: customCover, subject: `${trip.title}封面`, credit: '' }
     : automaticCover && !failed.includes(automaticCover.src) ? automaticCover : null
-  const endDate = tripDate(trip.startDate, trip.days.length - 1)
+  const endDate = tripEndDate(trip)
   const startYear = new Date(trip.startDate).getUTCFullYear()
   const formatDate = (date: string, referenceYear: number) => date && Number.isFinite(Date.parse(date)) ? new Intl.DateTimeFormat('zh-TW',{month:'long',day:'numeric',timeZone:'UTC',...(new Date(date).getUTCFullYear() !== referenceYear ? {year:'numeric'} : {})}).format(new Date(date)) : ''
   return <article className="panel planner-card dashboard-card" data-active={status.rank === 0} data-featured={featured} data-ended={status.rank === 2} data-photo={!!photo}>
     <a className="planner-card-view" href={tripLink(trip.id)} onClick={event=>{if(!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey)onOpen?.()}}>
       <span className="dashboard-photo">{photo ? <img src={photo.src} alt={photo.subject} loading={featured?'eager':'lazy'} fetchPriority={featured?'high':'auto'} decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(previous => [...previous, photo.src])}/> : <CalendarDays size={36} aria-hidden="true"/>}</span>
-      <span className="dashboard-trip-copy"><strong>{trip.title}</strong><small>{[trip.startDate && [formatDate(trip.startDate,new Date(now).getFullYear()),formatDate(endDate,startYear)].filter(Boolean).join(' – '), `${trip.days.length} 天`].filter(Boolean).join(' · ')}</small>{trip.destination && <small className="dashboard-destination">{featured && <MapPin size={15} aria-hidden="true"/>}{trip.destination}</small>}{!featured && status.rank !== 1 && <span className="planner-sharing">{status.label}</span>}</span>
+      <span className="dashboard-trip-copy"><strong>{trip.title}</strong><small>{[trip.startDate && [formatDate(trip.startDate,new Date(now).getFullYear()),formatDate(endDate,startYear)].filter(Boolean).join(' – '), `${status.tripLength} 天`].filter(Boolean).join(' · ')}</small>{trip.destination && <small className="dashboard-destination">{featured && <MapPin size={15} aria-hidden="true"/>}{trip.destination}</small>}{!featured && status.rank !== 1 && <span className="planner-sharing">{status.label}</span>}</span>
       {featured ? <><span className="dashboard-countdown"><Clock3 size={16} aria-hidden="true"/>{status.label}</span><span className="dashboard-enter" aria-hidden="true"><ArrowRight size={22}/></span></> : <span className="dashboard-enter" aria-hidden="true"><ChevronRight size={18}/></span>}
     </a>
     {photo?.credit && <a className="dashboard-credit" href={photo.credit} aria-label={`${photo.subject}照片來源`} title="照片來源" target="_blank" rel="noreferrer"><span>ⓘ</span></a>}

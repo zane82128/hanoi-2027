@@ -76,16 +76,16 @@ export function detachPlace(stop: TripStop, place: TripPlace): TripStop {
 }
 export interface TripDay { id: string; title: string; lodging: string; notes: string; stops: TripStop[] }
 export interface Trip {
-  id: string; owner: string; title: string; destination: string; startDate: string; coverUrl?: string; coverImage?: string
+  id: string; owner: string; title: string; destination: string; startDate: string; endDate?: string; coverUrl?: string; coverImage?: string
   sharing: Sharing; sharingVersion?: 2; activeViewToken?: string | null; days: TripDay[]; places: TripPlace[]; revision: number
 }
-export function tripCoverSource(trip: Trip) {
+export function tripCoverSource(trip: Pick<Trip, 'coverImage' | 'coverUrl'>) {
   return typeof trip.coverImage === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(trip.coverImage)
     ? trip.coverImage
     : httpsLink(trip.coverUrl)
 }
 
-export type TripSeed = Pick<Trip, 'title' | 'destination' | 'startDate' | 'days'>
+export type TripSeed = Pick<Trip, 'title' | 'destination' | 'startDate' | 'endDate' | 'days' | 'coverImage'>
 
 export const emptyDay = (): TripDay => ({ id: crypto.randomUUID(), title: '', lodging: '', notes: '', stops: [] })
 export const emptyStop = (): TripStop => ({ id: crypto.randomUUID(), title: '', time: '', location: '', note: '' })
@@ -113,10 +113,23 @@ export function parseTrip(id: string, data: unknown): Trip {
   })), id }
 }
 
+export function tripDateRangeError(startDate: string, endDate?: string) {
+  if (!endDate) return ''
+  if (!startDate) return '請先設定出發日期。'
+  if (tripDate(startDate, 0) !== startDate || tripDate(endDate, 0) !== endDate) return '請輸入有效的旅程日期。'
+  return endDate < startDate ? '結束日期不能早於出發日期。' : ''
+}
+
 export function tripDate(startDate: string, offset: number) {
   if (!startDate) return ''
   const date = new Date(startDate + 'T00:00:00Z')
   if (!Number.isFinite(date.valueOf())) return ''
   date.setUTCDate(date.getUTCDate() + offset)
   return date.toISOString().slice(0, 10)
+}
+
+export function tripEndDate(trip: Trip) {
+  return trip.endDate && !tripDateRangeError(trip.startDate, trip.endDate)
+    ? trip.endDate
+    : tripDate(trip.startDate, trip.days.length - 1)
 }

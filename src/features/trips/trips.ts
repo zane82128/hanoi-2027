@@ -72,6 +72,8 @@ export async function createTrip(owner: string, title: string, seed?: TripSeed) 
     owner, title: title.trim(), destination: seed?.destination.trim() ?? '',
     startDate: seed?.startDate ?? '', sharing: 'private', sharingVersion: 2, activeViewToken: null,
     days: seed?.days ?? [emptyDay()], revision: 1, updatedAt: firestore.serverTimestamp(),
+    ...(seed?.endDate ? { endDate: seed.endDate } : {}),
+    ...(seed?.coverImage ? { coverImage: seed.coverImage } : {}),
   })
   batch.set(firestore.doc(db, 'tripShareSettings', ref.id), { viewLinkToken: null, editLinkToken: token, revision: 1, updatedAt: firestore.serverTimestamp(), migrationNoticeSeenAt: firestore.serverTimestamp() })
   batch.set(firestore.doc(db, 'tripEditLinks', token), { tripId: ref.id, ownerUid: owner, createdAt: firestore.serverTimestamp() })
@@ -94,6 +96,7 @@ export async function updateTrip(trip: Trip): Promise<Trip> {
     transaction.update(ref, {
       ...fields,
       ...(places.length || current.places ? { places } : {}),
+      ...(next.endDate !== current.endDate ? { endDate: next.endDate || firestore.deleteField() } : {}),
       ...(next.coverImage !== current.coverImage ? { coverImage: next.coverImage || firestore.deleteField() } : {}),
       ...(next.coverUrl !== current.coverUrl ? { coverUrl: next.coverUrl || firestore.deleteField() } : {}),
     })
