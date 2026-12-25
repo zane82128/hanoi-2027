@@ -4,6 +4,7 @@ import { changeShareSettings, watchShareSettings } from './tripSharing'
 import { shareUrl, type TripShareSettings } from './tripSharingModels'
 import { tripShareLink, type Trip } from './tripModels'
 import { TripMemberRoster } from './TripMembers'
+import type { TripNicknames } from './tripCompanions'
 import type { Editor } from '../../services/sharedItinerary'
 import './tripSharing.css'
 
@@ -23,7 +24,7 @@ function LinkRow({ label, description, url, children }: { label:string;descripti
   </section>
 }
 
-export default function TripSharingSettings({ trip, account }: {trip:Trip;account:Editor}) {
+export default function TripSharingSettings({ trip, account, nicknames }: {trip:Trip;account:Editor;nicknames:TripNicknames}) {
   const [settings,setSettings]=useState<TripShareSettings|null|undefined>()
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
@@ -45,7 +46,7 @@ export default function TripSharingSettings({ trip, account }: {trip:Trip;accoun
       </LinkRow>
     </> : <p role="status">{settings===null?'分享設定正在等候遷移。':'正在讀取分享設定…'}</p>}
     <h3>成員清單</h3>
-    <TripMemberRoster trip={trip} account={account} owner />
+    <TripMemberRoster trip={trip} account={account} owner nicknames={nicknames} />
     {error && <p role="alert">{error}</p>}
   </section>
 }

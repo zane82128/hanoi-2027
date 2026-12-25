@@ -19,8 +19,8 @@ import { FavoriteTripButton } from './TripFavorites'
 import { PlacesPanel } from '../guide/TripPlaces'
 import { useSheetGesture } from '../../shared/gestures'
 import { DayCover, DayDetails, DayEditor, DayNavigation, DaySwipeStage } from './TripDays'
-import { watchMember, type TripMember } from './tripCompanions'
-import { TripCompanions } from './TripMembers'
+import { noTripNicknames, watchMember, watchTripNicknames, type TripMember, type TripNicknames } from './tripCompanions'
+import { TripCompanions, TripNicknameSetup } from './TripMembers'
 import SplitPanel from '../split/SplitPanel'
 import TripToolbarMenu from './TripToolbarMenu'
 import { TripExportChoices } from './TripToolbarMenu'
@@ -188,6 +188,13 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
   const tabScroll = useRef({ itinerary: 0, guide: 0, split: 0 })
   const [lastPlacement, setLastPlacement] = useState<{ dayId: string; stopId: string; createdPlace?: TripPlace; reason: string } | null>(null)
   const current = committed && committed.revision > trip.revision ? committed : trip
+  const [nicknames, setNicknames] = useState<TripNicknames | null>(null)
+  const [nicknameReadFailed, setNicknameReadFailed] = useState(false)
+  const [nicknameRetry, setNicknameRetry] = useState(0)
+  const canReadNicknames = !!accountControl.account?.allowed && (isOwner || !!member)
+  useEffect(() => {
+    if (canReadNicknames) return watchTripNicknames(trip.id, setNicknames, () => setNicknameReadFailed(true))
+  }, [trip.id, canReadNicknames, nicknameRetry])
   const splitVisible=splitOpen && !!accountControl.account?.allowed && (isOwner || !!member)
   const isEditing = canEdit
   useEffect(()=>{if(!isOwner&&!member)setSplitOpen(false)},[isOwner,member])
@@ -522,7 +529,11 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
         <h1 title={shown.title || current.title}>{shown.title || current.title}</h1>
         <div className="trip-toolbar-actions">
           {accountControl.account?.allowed && <TripSharingNotifications key={accountControl.account.uid} uid={accountControl.account.uid}/>} 
-          {accountControl.account?.allowed && (isOwner || member) && <TripCompanions trip={current} account={accountControl.account} owner={isOwner} member={member}/>}
+          {accountControl.account?.allowed && (isOwner || member) && <TripCompanions trip={current} account={accountControl.account} owner={isOwner} member={member} nicknames={nicknames}
+            retryNicknames={nicknameReadFailed ? () => {
+              setNicknameReadFailed(false)
+              setNicknameRetry(value => value + 1)
+            } : undefined}/>}
           <AccountMenu {...accountControl} />
         </div>
       </div>
@@ -549,9 +560,12 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
       </nav>
     </header>
     {dayOrderMessage && <div className="gesture-toast day-order-toast" role="status"><span>{dayOrderMessage}</span>{canUndoDayOrder && <button type="button" onClick={undoDayOrder}>復原</button>}</div>}
+    {!openSettings && canReadNicknames && accountControl.account && (
+      <TripNicknameSetup tripId={trip.id} account={accountControl.account} nicknames={nicknames}/>
+    )}
     {notice && !dirty && <p role="status" className="trip-toolbar-notice">{notice}</p>}
     {shareLink && <label className="planner-field">分享連結<input readOnly value={shareLink} onFocus={event => event.target.select()} /></label>}
-    {splitVisible && accountControl.account && <SplitPanel trip={current} account={accountControl.account} canEdit={isOwner || member?.role=== 'edit'}/>}
+    {splitVisible && accountControl.account && <SplitPanel trip={current} account={accountControl.account} canEdit={isOwner || member?.role=== 'edit'} nicknames={nicknames ?? noTripNicknames}/>}
     {!splitVisible && isEditing && <fieldset disabled={saving} className="planner-edit">
       <div hidden={placeView === null}><PlacesPanel focusRequest={guideFocusRequest} editRequest={placeEditRequest} places={shown.places} selected={placeView ?? ''} days={shown.days} showStop={showGuideStop} select={setPlaceView} destination={shown.destination}
         editing={{ add: () => addPlace(), change: changePlace, remove: removePlace, count: placeUses, addRecommendation,
@@ -606,7 +620,7 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
       <button className="button" type="button" disabled={!dirty || saving || conflict || preparingCover} onClick={() => void save()}>
         <Save size={17} aria-hidden="true" />{saving ? '儲存中' : '儲存旅程'}
       </button>
-      {accountControl.account && <TripSharingSettings trip={current} account={accountControl.account}/>}</section></div>}
+      {accountControl.account && <TripSharingSettings trip={current} account={accountControl.account} nicknames={nicknames ?? noTripNicknames}/>}</section></div>}
       </div></dialog>
       <section className="panel planner-day"><DaySwipeStage editable trip={shown} index={dayIndex} choose={swipeDay}>
         <DayCover day={day} index={dayIndex} startDate={shown.startDate} places={shown.places} total={shown.days.length} />

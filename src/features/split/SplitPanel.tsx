@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Plus, ReceiptText } from 'lucide-react'
 import type { Editor } from '../../services/sharedItinerary'
 import type { Trip } from '../trips/tripModels'
-import { watchCompanions, type TripMember } from '../trips/tripCompanions'
+import { watchCompanions, type TripMember, type TripNicknames } from '../trips/tripCompanions'
 import { transitionView } from '../../shared/motion'
 import { computeBalances, suggestTransfers } from './splitMath'
 import { type Expense, type Ledger, type Participant, type Payment, type Transfer } from './splitModels'
@@ -13,7 +13,7 @@ import { ExpenseEditor } from './ExpenseEditor'
 import { SplitOverview } from './SplitOverview'
 import { SplitMembersDialog } from './SplitMembersDialog'
 import './split.css'
-export default function SplitPanel({trip,account,canEdit}: {trip:Trip;account:Editor;canEdit:boolean}){
+export default function SplitPanel({trip,account,canEdit,nicknames}: {trip:Trip;account:Editor;canEdit:boolean;nicknames:TripNicknames}){
   const [ledger,setLedger]=useState<Ledger|null|undefined>(undefined),[expenses,setExpenses]=useState<Expense[]|null>(null),[payments,setPayments]=useState<Payment[]|null>(null)
   const [editor,setEditor]=useState<Expense|true|null>(null),[notice,setNotice]=useState('')
   const [tab,setTab]=useState<'overview'|'history'|'settlement'>('overview'),[focusId,setFocusId]=useState<string|null>(null),[deleteBusy,setDeleteBusy]=useState(false),[undo,setUndo]=useState<{id:string;version:number}|null>(null)
@@ -27,8 +27,12 @@ export default function SplitPanel({trip,account,canEdit}: {trip:Trip;account:Ed
     const result:Record<string,Participant>={...ledger?.participants}
     for(const [id,member] of Object.entries(result))if(member.kind==='account'&&companions&&!currentMembers[id])result[id]={...member,archived:true}
     for(const [id,member] of Object.entries(currentMembers))result[id]=id===trip.owner&&trip.owner!==account.uid&&result[id]?{...result[id],archived:false}:member
+    for (const [id, member] of Object.entries(result)) {
+      const nickname = nicknames.get(id)
+      if (member.kind === 'account' && nickname) result[id] = { ...member, name: nickname }
+    }
     return result
-  },[ledger,currentMembers,companions,trip.owner,account.uid])
+  },[ledger,currentMembers,companions,trip.owner,account.uid,nicknames])
   useEffect(()=>{
     if(!ledger||!companions||!canEdit)return
     const missing=Object.entries(currentMembers).filter(([id,member])=>!ledger.participants[id]||(id===account.uid&&id===trip.owner&&(ledger.participants[id].name!==member.name||ledger.participants[id].photo!==member.photo)))

@@ -42,6 +42,32 @@ export function watchCompanions(tripId: string, loaded: (members: TripMember[]) 
   return () => { active = false; off?.() }
 }
 
+export type TripNicknames = ReadonlyMap<string, string>
+export const noTripNicknames: TripNicknames = new Map()
+
+export function watchTripNicknames(tripId: string, loaded: (nicknames: TripNicknames) => void, failed: () => void) {
+  let active = true
+  let stop: (() => void) | undefined
+  const fallback = () => { if (active) failed() }
+  void client().then(({ firestore, db }) => {
+    if (!active) return
+    stop = firestore.onSnapshot(firestore.collection(db, 'tripNicknames', tripId, 'users'), { includeMetadataChanges: true }, snapshot => {
+      if (!snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites) {
+        loaded(new Map(snapshot.docs.map(doc => [doc.id, String(doc.data().nickname ?? "").trim()])))
+      }
+    }, fallback)
+  }).catch(fallback)
+  return () => { active = false; stop?.() }
+}
+
+export async function saveTripNickname(tripId: string, uid: string, value: string) {
+  const { firestore, db, auth } = await client()
+  const nickname = value.trim()
+  if (auth.currentUser?.uid !== uid || nickname.length > 40) throw new Error('INVALID_NICKNAME')
+  const ref = firestore.doc(db, 'tripNicknames', tripId, 'users', uid)
+  await firestore.setDoc(ref, { nickname })
+}
+
 export async function createInvite(trip: Trip, role: MemberRole, email: string) {
   const {firestore, db} = await client()
   const ref = firestore.doc(firestore.collection(db, 'tripInvites'))

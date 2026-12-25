@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Check, Clock3, UserCircle, Users, X } from 'lucide-react'
 import { closeDialog } from '../../shared/motion'
 import { signInEditor, subscribeEditor, type Editor } from '../../services/sharedItinerary'
-import { acceptInvite, changeMember, heartbeat, readInvite, watchActivities, watchCompanions, watchPresence, type MemberRole, type TripActivity, type TripInvite, type TripMember, type TripPresence } from './tripCompanions'
+import { acceptInvite, changeMember, heartbeat, noTripNicknames, readInvite, saveTripNickname, watchActivities, watchCompanions, watchPresence, type MemberRole, type TripActivity, type TripInvite, type TripMember, type TripNicknames, type TripPresence } from './tripCompanions'
 import { connection } from '../../services/sharedItinerary'
 import { tripLink, type Trip } from './tripModels'
 import './tripCompanions.css'
@@ -14,7 +14,60 @@ function Avatar({name, photo, online}: {name: string; photo?: string; online?: b
   return <span className="companion-avatar" title={name}>{photo && !failed ? <img src={photo} alt="" referrerPolicy="no-referrer" onError={()=>setFailed(true)}/> : <UserCircle size={25} aria-hidden="true"/>}{online && <i aria-label="在線"/>}</span>
 }
 
-export function TripCompanions({trip, account, owner, member}: {trip: Trip; account: Editor; owner: boolean; member: TripMember | null}) {
+export function TripNicknameSetup({ tripId, account, nicknames }: {
+  tripId: string; account: Editor; nicknames: TripNicknames | null
+}) {
+  if (!nicknames || nicknames.has(account.uid)) return null
+  const initialName = (account.displayName?.trim() || account.email.split('@')[0]).slice(0, 40)
+  return <section className="panel trip-nickname-setup" aria-labelledby="trip-nickname-heading">
+    <h2 id="trip-nickname-heading">設定旅程暱稱</h2>
+    <TripNicknameForm tripId={tripId} uid={account.uid} nicknames={nicknames} initialName={initialName}/>
+  </section>
+}
+
+function TripNicknameForm({ tripId, uid, nicknames, initialName }: {
+  tripId: string; uid: string; nicknames: TripNicknames | null; initialName?: string
+}) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [feedback, setFeedback] = useState<{ message: string; failed?: boolean } | null>(null)
+  const saved = nicknames?.get(uid) ?? ''
+  const value = draft ?? initialName ?? saved
+  const unchanged = initialName === undefined && value.trim() === saved
+  return <form className="companion-nickname" onSubmit={async event => {
+    event.preventDefault()
+    if (saving || !nicknames || unchanged) return
+    setSaving(true)
+    setFeedback(null)
+    try {
+      await saveTripNickname(tripId, uid, value)
+      setDraft(null)
+      setFeedback({ message: '已儲存暱稱。' })
+    } catch {
+      setFeedback({ message: '無法儲存暱稱，請再試一次。', failed: true })
+    } finally {
+      setSaving(false)
+    }
+  }}>
+    <label>我在這趟旅程的暱稱
+      <input value={value} maxLength={40} disabled={!nicknames || saving} onChange={event => {
+        setDraft(event.target.value)
+        setFeedback(null)
+      }} />
+    </label>
+    <small>{initialName === undefined
+      ? '留空並儲存即可恢復原本的名稱。'
+      : '這個暱稱會顯示在這趟旅程的成員清單和分帳中。'}</small>
+    <button type="submit" className="map" disabled={!nicknames || saving || unchanged}>
+      {saving ? '儲存中…' : '儲存暱稱'}
+    </button>
+    {feedback && <p role={feedback.failed ? 'alert' : 'status'}>{feedback.message}</p>}
+  </form>
+}
+
+export function TripCompanions({ trip, account, owner, member, nicknames, retryNicknames }: {
+  trip: Trip; account: Editor; owner: boolean; member: TripMember | null; nicknames: TripNicknames | null; retryNicknames?: () => void
+}) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [members, setMembers] = useState<TripMember[]>([])
   const [presence, setPresence] = useState<TripPresence[]>([])
@@ -34,8 +87,8 @@ export function TripCompanions({trip, account, owner, member}: {trip: Trip; acco
   }, [trip.id])
   useEffect(() => opened && history ? watchActivities(trip.id, setActivities, () => setError('無法讀取活動紀錄。')) : undefined, [opened, history, trip.id])
   const ownerPresence = presence.find(entry=>entry.uid===trip.owner)
-  const ownerName = owner ? account.displayName || account.email : ownerPresence?.name || '旅程建立者'
-  const people = [{uid: trip.owner, name: ownerName, photo: owner ? account.photoURL || '' : ownerPresence?.photo || ''}, ...members]
+  const ownerName = nicknames?.get(trip.owner) || (owner ? account.displayName || account.email : ownerPresence?.name || '旅程建立者')
+  const people = [{uid: trip.owner, name: ownerName, photo: owner ? account.photoURL || '' : ownerPresence?.photo || ''}, ...members.map(person => ({ ...person, name: nicknames?.get(person.uid) || person.name }))]
   const events = activities.map(item=>({key:item.id,name:item.name,summary:item.summary,at:item.at?.toMillis()??0}))
   function online(uid: string) { return presence.some(entry=>entry.uid===uid && !!entry.at && now-entry.at.toMillis()<90000) }
   function open() {setOpened(true);setError('');dialog.current?.showModal()}
@@ -46,7 +99,12 @@ export function TripCompanions({trip, account, owner, member}: {trip: Trip; acco
         <header><h2>旅伴管理</h2><button type="button" className="icon-button" aria-label="關閉旅伴管理" onClick={()=>closeDialog(dialog.current)}><X size={22}/></button></header>
         <div className="companion-tabs"><button type="button" aria-pressed={!history} onClick={()=>setHistory(false)}><Users size={17}/>成員 {people.length}</button><button type="button" aria-pressed={history} onClick={()=>setHistory(true)}><Clock3 size={17}/>活動紀錄</button></div>
         {history ? <div className="companion-history">{events.length ? events.map(item=><div key={item.key}><strong>{item.name}</strong><span>{item.summary}</span><small>{item.at ? new Date(item.at).toLocaleString('zh-TW') : '剛剛'}</small></div>) : <p>尚無活動紀錄</p>}</div> : <>
-          <TripMemberRoster trip={trip} account={account} owner={owner} members={members} presence={presence} now={now}/>
+          {retryNicknames ? <div className="companion-nickname">
+            <p role="alert">無法讀取旅程暱稱。</p>
+            <button type="button" className="map" onClick={retryNicknames}>重新讀取暱稱</button>
+          </div> : <TripNicknameForm key={account.uid} tripId={trip.id} uid={account.uid} nicknames={nicknames}/>}
+          <TripMemberRoster trip={trip} account={account} owner={owner} members={members} presence={presence} now={now}
+            nicknames={nicknames ?? noTripNicknames}/>
           {owner && <a className="button" href={tripLink(trip.id)+'/settings'} onClick={()=>closeDialog(dialog.current)}>分享與權限</a>}
           {!owner && member && <p className="companion-caption">你的權限：{roleLabels[member.role]}</p>}
         </>}
@@ -57,7 +115,7 @@ export function TripCompanions({trip, account, owner, member}: {trip: Trip; acco
 }
 
 
-export function TripMemberRoster({trip,account,owner,members:provided,presence=[],now=Date.now()}:{trip:Trip;account:Editor;owner:boolean;members?:TripMember[];presence?:TripPresence[];now?:number}) {
+export function TripMemberRoster({trip,account,owner,members:provided,presence=[],now=Date.now(),nicknames}:{trip:Trip;account:Editor;owner:boolean;members?:TripMember[];presence?:TripPresence[];now?:number;nicknames:TripNicknames}) {
   const roster=useRef<HTMLUListElement>(null)
   const [members,setMembers]=useState<TripMember[]>([])
   const [contacts,setContacts]=useState<Record<string,string>>({})
@@ -90,14 +148,15 @@ export function TripMemberRoster({trip,account,owner,members:provided,presence=[
   },[members,provided])
   const online=(uid:string)=>presence.some(entry=>entry.uid===uid && !!entry.at && now-entry.at.toMillis()<90000)
   const ownerPresence=presence.find(entry=>entry.uid===trip.owner)
-  const ownerName=owner?account.displayName||account.email:ownerPresence?.name||'旅程建立者'
+  const ownerName = nicknames.get(trip.owner) || (owner ? account.displayName || account.email : ownerPresence?.name || '旅程建立者')
+  const people = (provided ?? members).map(person => ({ ...person, name: nicknames.get(person.uid) || person.name }))
   async function action(person:TripMember,role:MemberRole|null){
     if(busy)return
     setBusy(true);setError('')
     try{await changeMember(person,role)}catch{setError('操作未完成，請再試。')}finally{setBusy(false)}
   }
   return <><ul ref={roster} className="companion-roster"><li><Avatar name={ownerName} photo={owner?account.photoURL||'':ownerPresence?.photo} online={online(trip.owner)}/><span><strong>{ownerName}</strong>{owner&&<small>{account.email}</small>}</span><small>擁有者</small></li>
-    {(provided??members).map(person=><li data-member={person.uid} tabIndex={-1} key={person.uid}><Avatar name={person.name} photo={person.photo} online={online(person.uid)}/><span><strong>{person.name}{person.uid===account.uid?'（你）':''}</strong>{owner&&<small>{contacts[person.uid]||'未提供'}</small>}<small>{online(person.uid)?'在線':'離線'}</small></span>{owner?<><select aria-label={`${person.name} 權限`} value={person.role} disabled={busy} onChange={event=>{if(event.target.value==='remove'){if(window.confirm(`移除 ${person.name} 的存取權？`))void action(person,null);else event.target.value=person.role}else void action(person,event.target.value as MemberRole)}}><option value="view">只能查看</option><option value="edit">可編輯</option><option value="remove">移除存取權</option></select></>:<small>{roleLabels[person.role]}</small>}</li>)}
+    {people.map(person=><li data-member={person.uid} tabIndex={-1} key={person.uid}><Avatar name={person.name} photo={person.photo} online={online(person.uid)}/><span><strong>{person.name}{person.uid===account.uid?'（你）':''}</strong>{owner&&<small>{contacts[person.uid]||'未提供'}</small>}<small>{online(person.uid)?'在線':'離線'}</small></span>{owner?<><select aria-label={`${person.name} 權限`} value={person.role} disabled={busy} onChange={event=>{if(event.target.value==='remove'){if(window.confirm(`移除 ${person.name} 的存取權？`))void action(person,null);else event.target.value=person.role}else void action(person,event.target.value as MemberRole)}}><option value="view">只能查看</option><option value="edit">可編輯</option><option value="remove">移除存取權</option></select></>:<small>{roleLabels[person.role]}</small>}</li>)}
     </ul>{error&&<p role="alert">{error}</p>}</>
 }
 

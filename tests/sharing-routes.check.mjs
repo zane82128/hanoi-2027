@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
-import { chromium } from 'playwright'
+import { chromium, expect } from '@playwright/test'
 const base = 'http://127.0.0.1:4187/'
 const browser = await chromium.launch()
 try {
-  const owner = await browser.newPage()
-  const editor = await browser.newPage()
+  const owner = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  const editor = await browser.newPage({ viewport: { width: 390, height: 844 } })
   const guest = await browser.newPage()
-  async function login(page,name) {
-    await page.goto(base)
+  async function login(page, name, navigate = true) {
+    if (navigate) await page.goto(base)
     await page.evaluate(async ({base,name})=>{
       const { connection } = await import(base+'src/services/sharedItinerary.ts')
       const {auth,authModule}=await connection
@@ -17,24 +17,39 @@ try {
     },{base,name})
   }
   await login(owner,'Sharing owner')
-  await login(editor,'Sharing editor')
-  const fixture=await owner.evaluate(async base=>{
+  await owner.getByRole('button', { name: '新增旅程' }).click()
+  await owner.getByLabel('旅程名稱').fill('Dual link browser fixture')
+  await owner.getByRole('button', { name: '建立旅程' }).click()
+  await owner.waitForURL('**/#trip/*')
+  const id = new URL(owner.url()).hash.split('/')[1]
+  const ownerSetup = owner.getByRole('region', { name: '設定旅程暱稱' })
+  await expect(ownerSetup.getByLabel('我在這趟旅程的暱稱')).toHaveValue('Sharing owner')
+  await ownerSetup.getByRole('button', { name: '儲存暱稱' }).click()
+  await expect(ownerSetup).toHaveCount(0)
+  const fixture=await owner.evaluate(async ({base,id})=>{
     const { connection }=await import(base+'src/services/sharedItinerary.ts')
-    const { createTrip }=await import(base+'src/features/trips/trips.ts')
     const { changeShareSettings }=await import(base+'src/features/trips/tripSharing.ts')
-    const {auth,firestore,db}=await connection
-    const id=await createTrip(auth.currentUser.uid,'Dual link browser fixture')
+    const {firestore,db}=await connection
     await changeShareSettings(id,'enableView')
     const {viewLinkToken,editLinkToken}=(await firestore.getDocFromServer(firestore.doc(db,'tripShareSettings',id))).data()
     return {id,viewLinkToken,editLinkToken}
-  },base)
+  },{base,id})
   const view=base+'?trip='+fixture.id+'&view='+fixture.viewLinkToken
   const edit=base+'?trip='+fixture.id+'&edit='+fixture.editLinkToken
   await guest.goto(view)
   await guest.getByText('查看模式',{exact:true}).waitFor()
+  await expect(guest.getByRole('region', { name: '設定旅程暱稱' })).toHaveCount(0)
   await editor.goto(edit)
+  await expect(editor.getByRole('button', { name: '使用 Google 登入' })).toBeVisible()
+  await login(editor, 'Sharing editor', false)
   await editor.waitForURL('**/#trip/'+fixture.id)
-  await editor.locator('.trip-workspace').waitFor()
+  const editorSetup = editor.getByRole('region', { name: '設定旅程暱稱' })
+  const editorName = editorSetup.getByLabel('我在這趟旅程的暱稱')
+  await expect(editorName).toHaveValue('Sharing editor')
+  assert.ok(await editorSetup.evaluate(element => element.scrollWidth <= element.clientWidth + 1))
+  await editorName.fill('受邀旅伴')
+  await editorSetup.getByRole('button', { name: '儲存暱稱' }).click()
+  await expect(editorSetup).toHaveCount(0)
   await editor.goto(edit)
   await editor.waitForURL('**/#trip/'+fixture.id)
   await owner.evaluate(async({base,fixture})=>{
@@ -52,6 +67,10 @@ try {
   await editor.waitForURL('**/#trip/'+fixture.id)
   await editor.locator('.trip-workspace').waitFor()
   assert.equal(await editor.locator('.planner-edit').count(),0)
+  await editor.getByRole('button', { name: '旅伴管理' }).click()
+  const roster = editor.getByRole('dialog', { name: '旅伴管理' })
+  await expect(roster.getByLabel('我在這趟旅程的暱稱')).toHaveValue('受邀旅伴')
+  await expect(editorSetup).toHaveCount(0)
   const racer=await browser.newPage()
   await login(racer,'Concurrent editor')
   await racer.evaluate(async({base,fixture})=>{
@@ -70,5 +89,5 @@ try {
   await editor.getByRole('alert').filter({hasText:'連結已失效'}).waitFor()
   await editor.goto(base+'#trip/'+fixture.id)
   await editor.locator('.trip-workspace').waitFor()
-  console.log('PASS anonymous view, persistent Google member, duplicate/concurrent join notification, live revoke, viewer role and rotated token rejection')
+  console.log('PASS owner and invitee nickname setup, anonymous view, persistent Google member, duplicate/concurrent join notification, live revoke, viewer role and rotated token rejection')
 } finally { await browser.close() }

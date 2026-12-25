@@ -31,3 +31,13 @@
 body:has(.companion-dialog[open]) {overflow:hidden;}
 .companion-invite-form label {display:grid;gap:.3rem;font-size:.85rem;}
 .companion-invite-form select,.companion-invite-form input {min-height:44px;width:100%;padding:.55rem .7rem;background:var(--theme-surface,#f2f3ed);border:1px solid var(--theme-border,#b6c3b7);border-radius:9px;font-size:1rem;}
+
+.companion-nickname {display:grid;gap:.35rem;justify-items:start;}
+.companion-nickname label {display:grid;gap:.25rem;width:100%;}
+.companion-nickname input {width:100%;min-width:0;min-height:44px;}
+.companion-nickname small {color:var(--theme-secondary);}
+.companion-nickname p {margin:0;}
+
+.trip-nickname-setup {display:grid;gap:.6rem;margin-block:.75rem;}
+.trip-nickname-setup h2 {margin:0;font-size:1.125rem;}
+.trip-nickname-setup .companion-nickname {max-width:25rem;}

@@ -183,6 +183,15 @@ service cloud.firestore {
         && request.resource.data.actorName == getAfter(memberPath(request.resource.data.tripId,request.auth.uid)).data.name
         && request.resource.data.actorPhoto == getAfter(memberPath(request.resource.data.tripId,request.auth.uid)).data.photo;
     }
+    match /tripNicknames/{tripId}/users/{uid} {
+      allow read: if collaborator(tripId);
+      allow create, update: if collaborator(tripId) && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['nickname'])
+        && request.resource.data.nickname is string
+        && request.resource.data.nickname.size() <= 40
+        && (request.resource.data.nickname == '' || request.resource.data.nickname.matches('.*[^\\s].*'));
+    }
+
     match /tripMembers/{id} {
       allow get: if googleUser() && (id.matches('^[A-Za-z0-9]{20}_' + request.auth.uid + '$') || collaborator(id.split('_')[0]));
       allow list: if googleUser() && (resource.data.uid == request.auth.uid || collaborator(resource.data.tripId));
