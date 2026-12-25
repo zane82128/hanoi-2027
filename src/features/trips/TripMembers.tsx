@@ -1,3 +1,4 @@
+import { confirmAction } from '../../shared/confirmAction'
 import { useEffect, useRef, useState } from 'react'
 import { Check, Clock3, UserCircle, Users, X } from 'lucide-react'
 import { closeDialog } from '../../shared/motion'
@@ -156,7 +157,13 @@ export function TripMemberRoster({trip,account,owner,members:provided,presence=[
     try{await changeMember(person,role)}catch{setError('操作未完成，請再試。')}finally{setBusy(false)}
   }
   return <><ul ref={roster} className="companion-roster"><li><Avatar name={ownerName} photo={owner?account.photoURL||'':ownerPresence?.photo} online={online(trip.owner)}/><span><strong>{ownerName}</strong>{owner&&<small>{account.email}</small>}</span><small>擁有者</small></li>
-    {people.map(person=><li data-member={person.uid} tabIndex={-1} key={person.uid}><Avatar name={person.name} photo={person.photo} online={online(person.uid)}/><span><strong>{person.name}{person.uid===account.uid?'（你）':''}</strong>{owner&&<small>{contacts[person.uid]||'未提供'}</small>}<small>{online(person.uid)?'在線':'離線'}</small></span>{owner?<><select aria-label={`${person.name} 權限`} value={person.role} disabled={busy} onChange={event=>{if(event.target.value==='remove'){if(window.confirm(`移除 ${person.name} 的存取權？`))void action(person,null);else event.target.value=person.role}else void action(person,event.target.value as MemberRole)}}><option value="view">只能查看</option><option value="edit">可編輯</option><option value="remove">移除存取權</option></select></>:<small>{roleLabels[person.role]}</small>}</li>)}
+    {people.map(person=><li data-member={person.uid} tabIndex={-1} key={person.uid}><Avatar name={person.name} photo={person.photo} online={online(person.uid)}/><span><strong>{person.name}{person.uid===account.uid?'（你）':''}</strong>{owner&&<small>{contacts[person.uid]||'未提供'}</small>}<small>{online(person.uid)?'在線':'離線'}</small></span>{owner?<><select aria-label={`${person.name} 權限`} value={person.role} disabled={busy} onChange={async event => {
+        const select = event.currentTarget
+        if (select.value === 'remove') {
+          select.value = person.role
+          if (await confirmAction(`移除 ${person.name} 的存取權？對方將無法開啟這趟旅程。`)) void action(person, null)
+        } else void action(person, select.value as MemberRole)
+      }}><option value="view">只能查看</option><option value="edit">可編輯</option><option value="remove">移除存取權</option></select></>:<small>{roleLabels[person.role]}</small>}</li>)}
     </ul>{error&&<p role="alert">{error}</p>}</>
 }
 

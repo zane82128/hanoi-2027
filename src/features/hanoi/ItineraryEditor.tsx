@@ -1,3 +1,4 @@
+import { confirmAction } from '../../shared/confirmAction'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react'
 import { attractions, pending, type Day, type Stop } from '../../data/trip'
@@ -115,7 +116,7 @@ export default function ItineraryEditor({ day, dayNumber, revision, latestRevisi
       <div className="actions">
         <button className="button" disabled={changed} type="submit">{saving ? '儲存中' : '儲存行程'}</button>
         <button className="map" type="button" onClick={() => void copyDraft()}>複製草稿</button>
-        <button className="map" type="button" onClick={() => { if (!dirty || window.confirm('放棄尚未儲存的行程修改？')) onClose() }}>關閉編輯</button>
+        <button className="map" type="button" onClick={async () => { if (!dirty || await confirmAction('放棄尚未儲存的行程修改？')) onClose() }}>關閉編輯</button>
       </div>
     </fieldset>
     {copyStatus && <p role="status">{copyStatus}</p>}

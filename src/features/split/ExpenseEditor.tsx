@@ -1,3 +1,4 @@
+import { confirmAction } from '../../shared/confirmAction'
 import { useEffect, useRef, useState } from 'react'
 import { CalendarDays, Camera, Check, ChevronRight, Clock3, X } from 'lucide-react'
 import type { Trip } from '../trips/tripModels'
@@ -48,7 +49,7 @@ export function ExpenseEditor({trip,ledger,members,uid,expense,close,onSaved}: {
     return()=>{active=false;window.clearTimeout(timeout);controller.abort()}
     // Only an explicit refresh or the initial missing quote starts a new request.
   },[localCurrency,rateAttempt])
-  function quit(){if(!busy&&(!dirty||window.confirm('放棄這筆未儲存的支出？')))closeDialog(dialog.current)}
+  async function quit(){if(!busy&&(!dirty||await confirmAction('放棄這筆未儲存的支出？')))closeDialog(dialog.current)}
   function apply(item:ItineraryOption){const next=itineraryTitle(title,base,item.title);setSelected(item);setTitle(next);setBase(item.title);setCategory(item.category);setDate(item.date||date);setLink({dayId:item.dayId,itemId:item.id,label:itineraryLabel(item)});setSource(next===item.title?'picked':'modified');setDirty(true);setPicker(false)}
   function toggleCurrency(next:string){
     if(next===currency)return

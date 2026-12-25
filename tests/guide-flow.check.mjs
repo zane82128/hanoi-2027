@@ -1,4 +1,4 @@
-﻿import assert from 'node:assert/strict'
+import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
 const browser = await chromium.launch()
@@ -86,11 +86,14 @@ try {
   await page.getByRole('button', {name:'編輯行程項目：暫存測試'}).waitFor()
   assert.equal(await cards.count(), originalCount + 1)
   await page.getByRole('button', {name:'編輯行程項目：暫存測試'}).click()
-  page.once('dialog', dialog => dialog.accept())
   await stopDialog.getByRole('button', {name:'刪除項目'}).click()
   await stopDialog.waitFor({state:'hidden'})
   await page.getByRole('button', {name:'編輯行程項目：暫存測試'}).waitFor({state:'hidden'})
   assert.equal(await cards.count(), originalCount)
+  await page.getByRole('button', {name:'復原',exact:true}).click()
+  await page.getByRole('button', {name:'編輯行程項目：暫存測試'}).click()
+  await stopDialog.getByRole('button', {name:'刪除項目'}).click()
+  await stopDialog.waitFor({state:'hidden'})
   // Chrome's implicit touch capture must not cancel the swipe when capture moves to the card.
   const touch = await page.context().newCDPSession(page)
   await touch.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 })

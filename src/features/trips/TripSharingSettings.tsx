@@ -1,3 +1,4 @@
+import { confirmAction } from '../../shared/confirmAction'
 import { useEffect, useState } from 'react'
 import { Copy } from 'lucide-react'
 import { changeShareSettings, watchShareSettings } from './tripSharing'
@@ -49,7 +50,7 @@ export default function TripSharingSettings({ trip, account, nicknames }: {trip:
         <label className="sharing-toggle"><input type="checkbox" checked={!!settings.viewLinkToken} disabled={busy} onChange={event=>void action(event.target.checked?'enableView':'disableView')}/>開啟查看連結</label>
       </LinkRow>
       <LinkRow key={'edit:'+settings.editLinkToken} label="編輯連結" description="點進來登入 Google 後成為編輯者" url={shareUrl(trip.id,'edit',settings.editLinkToken)}>
-        <button type="button" className="map" disabled={busy} onClick={()=>{if(window.confirm('重設後舊編輯連結將失效，已加入的成員不受影響。確定重設？'))void action('rotateEdit')}}>重設連結</button>
+        <button type="button" className="map" disabled={busy} onClick={async()=>{if(await confirmAction('重設後舊編輯連結將失效，已加入的成員不受影響。確定重設？'))void action('rotateEdit')}}>重設連結</button>
       </LinkRow>
     </> : <p role="status">{settings===null?'分享設定正在等候遷移。':'正在讀取分享設定…'}</p>}
     <h3>成員清單</h3>

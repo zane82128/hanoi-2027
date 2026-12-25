@@ -1,3 +1,4 @@
+import { confirmAction } from '../../shared/confirmAction'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowRight, ChevronRight, Clock3, MapPin, CalendarDays, Ellipsis, Share2, Settings2, Plus, Sparkles, Trash2, X } from 'lucide-react'
@@ -48,7 +49,7 @@ export default function TripList({ active, actionsTarget, account, signIn, authB
   }
 
   async function remove(trip: Trip) {
-    if (deleting || !window.confirm(`永久刪除「${trip.title}」及全部行程？分享連結也會失效，這個動作無法復原。`)) return
+    if (deleting || !await confirmAction(`永久刪除「${trip.title}」及全部行程？分享連結也會失效，這個動作無法復原。`)) return
     setDeleting(trip.id)
     setError('')
     setNotice('')

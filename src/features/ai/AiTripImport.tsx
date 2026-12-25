@@ -71,7 +71,7 @@ export default function AiTripImport({ uid, renderDay, close }: {
     }
   }
 
-  async function confirm() {
+  async function importTrip() {
     if (!preview || saving || loading) return
     if (!preview.title.trim() || preview.days.some(day => day.stops.some(stop => !stop.title.trim()))) {
       setError('請填寫旅程名稱和每個行程項目的名稱。')
@@ -121,7 +121,7 @@ export default function AiTripImport({ uid, renderDay, close }: {
         ...preview, days: preview.days.map((entry, index) => index === dayIndex ? day : entry),
       }))}</section>
       <div className="actions planner-save">
-        <button className="button" type="button" onClick={() => void confirm()}>{saving ? '建立中…' : '建立私人旅程'}</button>
+        <button className="button" type="button" onClick={() => void importTrip()}>{saving ? '建立中…' : '建立私人旅程'}</button>
         <button className="map" type="button" onClick={() => { setPreview(null); setError('') }}>返回原文</button>
       </div>
     </fieldset>}

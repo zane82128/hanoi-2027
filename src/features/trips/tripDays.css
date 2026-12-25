@@ -167,3 +167,9 @@ html:has(dialog[open]) { overflow:hidden; overscroll-behavior:none; }
 .floating-editor:has(.activity-editor-fields) .trip-edit-order {gap:2px;}
 .floating-editor:has(.activity-editor-fields) .trip-remove-stop {color:#a93639;}
 @media(max-width:359px) {.activity-editor-fields.form-grid {grid-template-columns:1fr;}.floating-editor:has(.activity-editor-fields) .trip-edit-sheet {padding:14px;}}
+
+.trip-confirm-dialog .trip-edit-sheet {display:grid;gap:1rem;padding:1.2rem;}
+.trip-confirm-dialog :is(h2,p) {margin:0;}
+.trip-confirm-dialog .actions {justify-content:flex-end;}
+.button.trip-confirm-danger {background:#8b3029;color:white;border-color:#8b3029;}
+.trip-edit-danger {padding-top:.8rem;border-top:1px solid var(--theme-border);}

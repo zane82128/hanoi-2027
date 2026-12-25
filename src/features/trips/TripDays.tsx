@@ -1,3 +1,4 @@
+import { confirmAction } from '../../shared/confirmAction'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { ArrowDown, ArrowUp, GripVertical, Copy, CalendarDays, BedDouble, Check, ChevronDown, ChevronLeft, ChevronRight, X, Coffee, Info, Landmark, MapPin, Pencil, Plus, Settings2, ShoppingBag, StickyNote, Sunset, TrainFront, Trash2, Utensils, Plane } from 'lucide-react'
@@ -292,7 +293,7 @@ function EditDialog({ title, close, children, dirty = false }: { title: string; 
     return () => { if (element?.open) element.close();Object.assign(body.style,previous);window.scrollTo({top:y,behavior:'instant'}) }
   }, [])
   const finish = (action = close) => closeDialog(dialog.current, action)
-  const dismiss = () => { if (!dirty || window.confirm('放棄未確認的修改？')) finish() }
+  const dismiss = async () => { if (!dirty || await confirmAction('放棄未確認的修改？')) finish() }
   return <dialog ref={dialog} className="trip-edit-dialog motion-dialog floating-editor" aria-label={title} onCancel={event => {
     event.preventDefault()
     dismiss()
@@ -447,13 +448,14 @@ function StopEditorDialog({ initial, places, isNew, close, apply, moveUp, moveDo
       {!isNew && <div className="actions trip-edit-order">
         <button className="icon-button" type="button" aria-label="上移項目" disabled={!moveUp} onClick={() => finish(() => moveUp?.(stop))}><ArrowUp size={20} /></button>
         <button className="icon-button" type="button" aria-label="下移項目" disabled={!moveDown} onClick={() => finish(() => moveDown?.(stop))}><ArrowDown size={20} /></button>
-        <button className="icon-button trip-remove-stop" type="button" aria-label="刪除項目" onClick={() => {
-          if (window.confirm('刪除這個行程項目？')) finish(remove)
-        }}><Trash2 size={20} /></button>
+
       </div>}
       <button className="map planner-secondary" type="button" onClick={() => finish()}>取消</button>
       <button className="button" type="button" onClick={() => finish(() => apply(stop))}>完成</button>
     </div>
+    {remove && <div className="trip-edit-danger">
+      <button className="map trip-remove-stop" type="button" onClick={() => finish(remove)}><Trash2 size={18}/>刪除項目</button>
+    </div>}
   </>}</EditDialog>
 }
 

@@ -1,3 +1,4 @@
+import { confirmAction } from '../../shared/confirmAction'
 import TripSharingNotifications from './TripSharingNotifications'
 import TripSharingSettings from './TripSharingSettings'
 import { TripSettingsFields } from './TripSettingsFields'
@@ -308,11 +309,11 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
     change({ places: [...shown.places, place], days })
     editPlaceFromStop(place.id)
   }
-  function removePlace(place: TripPlace) {
+  async function removePlace(place: TripPlace) {
     const uses = placeUses(place.id)
     const impact = uses ? `有 ${uses} 個行程項目使用這個地點，刪除後會保留項目和地址。
 ` : ''
-    if (!window.confirm(`${impact}刪除「${place.name || '未命名地點'}」？`)) return
+    if (!await confirmAction(`${impact}刪除「${place.name || '未命名地點'}」？`)) return
     const places = shown.places.filter(entry => entry.id !== place.id)
     const days = shown.days.map(entry => ({ ...entry, stops: entry.stops.map(stop =>
       stop.placeId === place.id ? detachPlace(stop, place) : stop) }))
@@ -410,8 +411,8 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
   function undoDayOrder() {
     if (dayOrderUndo && canUndoDayOrder) void saveDayOrder(dayOrderUndo.ids, true)
   }
-  function removeDay() {
-    if (shown.days.length <= 1 || !window.confirm(`刪除 Day ${dayIndex + 1} 和當天內容？`)) return
+  async function removeDay() {
+    if (shown.days.length <= 1 || !await confirmAction(`刪除 Day ${dayIndex + 1} 和當天內容？`)) return
     const days = shown.days.filter(item => item.id !== day.id)
     setSelected(days[Math.min(dayIndex, days.length - 1)].id)
     change({ days })

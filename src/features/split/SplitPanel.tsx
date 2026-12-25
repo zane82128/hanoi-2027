@@ -1,3 +1,4 @@
+import { confirmAction } from '../../shared/confirmAction'
 import { useEffect, useMemo, useState } from 'react'
 import { Plus, ReceiptText } from 'lucide-react'
 import type { Editor } from '../../services/sharedItinerary'
@@ -47,7 +48,7 @@ export default function SplitPanel({trip,account,canEdit,nicknames}: {trip:Trip;
   useEffect(()=>{if(!undo)return;const timer=window.setTimeout(()=>setUndo(null),7000);return()=>window.clearTimeout(timer)},[undo])
   function go(next:'overview'|'history'|'settlement',id:string|null=null){setFocusId(id);if(tab===next)return;transitionView(()=>setTab(next),undefined,'content',()=>window.scrollTo({top:0,behavior:'instant'}))}
   async function removeExpense(expense:Expense){
-    if(!ledger||deleteBusy||!window.confirm(`刪除「${expense.title}」？可在 7 秒內復原。`))return
+    if(!ledger||deleteBusy)return
     setDeleteBusy(true);setError('')
     try{await changeExpenseDeletion(trip.id,expense.id,ledger.revision,expense.version);setUndo({id:expense.id,version:expense.version+1});setNotice('已刪除支出。')}catch{setError('刪除未完成，請確認最新資料後再試。')}finally{setDeleteBusy(false)}
   }
@@ -57,12 +58,12 @@ export default function SplitPanel({trip,account,canEdit,nicknames}: {trip:Trip;
     try{await changeExpenseDeletion(trip.id,undo.id,ledger.revision,undo.version,true);setUndo(null);setNotice('已復原支出。')}catch{setError('無法復原，可能已超時或帳目已有更新。')}finally{setDeleteBusy(false)}
   }
   async function pay(transfer:Transfer){
-    if(!ledger||deleteBusy||!window.confirm('確認已完成這筆轉帳？'))return
+    if(!ledger||deleteBusy||!await confirmAction('確認已完成這筆轉帳？', false))return
     setDeleteBusy(true);setError('')
     try{await markPayment(trip.id,ledger.revision,transfer,crypto.randomUUID());setNotice('已記錄付款。')}catch{setError('付款未記錄，帳目可能已有更新，請確認最新結清建議。')}finally{setDeleteBusy(false)}
   }
   async function undoPayment(payment:Payment){
-    if(!ledger||deleteBusy||!window.confirm('撤銷這筆付款標記？'))return
+    if(!ledger||deleteBusy||!await confirmAction('撤銷這筆付款標記？'))return
     setDeleteBusy(true);setError('')
     try{await voidPayment(trip.id,ledger.revision,payment.id);setNotice('已撤銷付款標記。')}catch{setError('撤銷未完成，請確認最新帳目。')}finally{setDeleteBusy(false)}
   }

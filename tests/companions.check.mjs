@@ -16,7 +16,7 @@ try {
  await dialog.getByLabel(`${editorName} 權限`).selectOption('edit');await editor.locator('.planner-edit').waitFor()
  const bypass=await editor.evaluate(async({base,fixture})=>{const {connection}=await import(base+'src/services/sharedItinerary.ts');const {firestore,db}=await connection;const ref=firestore.doc(db,'trips',fixture);const snap=await firestore.getDoc(ref);try{await firestore.updateDoc(ref,{revision:snap.data().revision+1,updatedAt:firestore.serverTimestamp()});return false}catch{return true}},{base,fixture});assert.equal(bypass,true)
  await viewer.goto(link);await viewer.locator('.trip-workspace').waitFor();assert.equal(await viewer.locator('.planner-edit').count(),0)
- owner.once('dialog',popup=>popup.accept());await dialog.getByLabel(editorName+' 權限').selectOption('remove');await editor.getByRole('heading',{name:/旅程存取權限已撤銷|無法開啟旅程/}).waitFor();await editor.goto(base);await editor.locator(`a[href='#trip/${fixture}']`).waitFor({state:'detached'})
+ await dialog.getByLabel(editorName+' 權限').selectOption('remove');await owner.getByRole('dialog',{name:'確認操作'}).getByRole('button',{name:'確認',exact:true}).click();await editor.getByRole('heading',{name:/旅程存取權限已撤銷|無法開啟旅程/}).waitFor();await editor.goto(base);await editor.locator(`a[href='#trip/${fixture}']`).waitFor({state:'detached'})
  const invalid=await viewer.evaluate(async({base,fixture})=>{const {acceptEditLink}=await import(base+'src/features/trips/tripCompanions.ts');try{await acceptEditLink(fixture,'A'.repeat(43));return false}catch{return true}},{base,fixture});assert.equal(invalid,true)
  console.log('PASS edit link acceptance, private membership, roster, editor write, activity, viewer denial, shared dashboard and responsive dialog')
 }finally{await browser.close()}
