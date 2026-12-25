@@ -177,13 +177,13 @@ export async function acceptEditLink(tripId: string, token: string) {
     if (!link || link.tripId !== tripId) throw new Error('INVALID_LINK')
     const member = firestore.doc(db, 'tripMembers', memberKey(tripId, user.uid))
     const existing = await tx.get(member)
-    if (link.ownerUid === user.uid || existing.exists()) return tripId
+    if (link.ownerUid === user.uid || existing.exists()) return false
     const at = firestore.serverTimestamp()
     tx.set(member, {tripId, uid:user.uid, role:'edit', name, photo, joinedVia:'edit_link', joinEventId:event, joinedAt:at})
     tx.set(firestore.doc(db,'tripMemberContacts',tripId,'members',user.uid),{email, joinEventId:event, token})
     tx.set(firestore.doc(db,'tripNotifications',link.ownerUid,'entries',event),{type:'member_joined',tripId,actorUserId:user.uid,actorName:name,actorEmail:email,actorPhoto:photo,joinedVia:'edit_link',createdAt:at,readAt:null,handledAt:null,joinEventId:event})
     tx.set(firestore.doc(db,'tripActivities',tripId,'entries',event),{actor:user.uid,name,summary:'加入旅程',revision:0,at})
-    return tripId
+    return true
   })
   try {
     return await join()

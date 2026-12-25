@@ -41,3 +41,7 @@ body:has(.companion-dialog[open]) {overflow:hidden;}
 .trip-nickname-setup {display:grid;gap:.6rem;margin-block:.75rem;}
 .trip-nickname-setup h2 {margin:0;font-size:1.125rem;}
 .trip-nickname-setup .companion-nickname {max-width:25rem;}
+
+.trip-nickname-setup .companion-nickname {display:flex;flex-wrap:wrap;align-items:end;gap:.45rem;max-width:none;}
+.trip-nickname-setup .companion-nickname label {flex:1 1 10rem;width:auto;}
+.companion-nickname input {border:1px solid var(--theme-secondary);border-radius:.55rem;padding:.45rem;background:var(--theme-surface);}

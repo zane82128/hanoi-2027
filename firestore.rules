@@ -98,6 +98,20 @@ service cloud.firestore {
       allow delete: if ownerOf(resource.data.tripId)
         && (!existsAfter(tripPath(resource.data.tripId)) || getAfter(settingsPath(resource.data.tripId)).data.viewLinkToken != token);
     }
+    match /tripInvitePreviews/{token} {
+      allow get: if get(settingsPath(resource.data.tripId)).data.editLinkToken == token
+        && exists(tripPath(resource.data.tripId));
+      allow create, update: if googleUser()
+        && request.resource.data.keys().hasOnly(['tripId','title','inviter'])
+        && getAfter(tripPath(request.resource.data.tripId)).data.owner == request.auth.uid
+        && getAfter(settingsPath(request.resource.data.tripId)).data.editLinkToken == token
+        && getAfter(editPath(token)).data.tripId == request.resource.data.tripId
+        && request.resource.data.title == getAfter(tripPath(request.resource.data.tripId)).data.title
+        && validActorName(request.resource.data.inviter);
+      allow delete: if ownerOf(resource.data.tripId)
+        && (!existsAfter(tripPath(resource.data.tripId))
+          || getAfter(settingsPath(resource.data.tripId)).data.editLinkToken != token);
+    }
     match /tripEditLinks/{token} {
       allow get: if googleUser() && exists(tripPath(resource.data.tripId)) && get(settingsPath(resource.data.tripId)).data.editLinkToken == token;
       allow create: if googleUser() && randomToken(token)

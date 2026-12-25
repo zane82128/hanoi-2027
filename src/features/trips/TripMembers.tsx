@@ -21,7 +21,7 @@ export function TripNicknameSetup({ tripId, account, nicknames }: {
   if (!nicknames || nicknames.has(account.uid)) return null
   const initialName = (account.displayName?.trim() || account.email.split('@')[0]).slice(0, 40)
   return <section className="panel trip-nickname-setup" aria-labelledby="trip-nickname-heading">
-    <h2 id="trip-nickname-heading">設定旅程暱稱</h2>
+    <h2 className="sr-only" id="trip-nickname-heading">設定旅程暱稱</h2>
     <TripNicknameForm tripId={tripId} uid={account.uid} nicknames={nicknames} initialName={initialName}/>
   </section>
 }
@@ -35,13 +35,12 @@ function TripNicknameForm({ tripId, uid, nicknames, initialName }: {
   const saved = nicknames?.get(uid) ?? ''
   const value = draft ?? initialName ?? saved
   const unchanged = initialName === undefined && value.trim() === saved
-  return <form className="companion-nickname" onSubmit={async event => {
-    event.preventDefault()
-    if (saving || !nicknames || unchanged) return
+  async function submit(nickname: string) {
+    if (saving || !nicknames) return
     setSaving(true)
     setFeedback(null)
     try {
-      await saveTripNickname(tripId, uid, value)
+      await saveTripNickname(tripId, uid, nickname)
       setDraft(null)
       setFeedback({ message: '已儲存暱稱。' })
     } catch {
@@ -49,6 +48,11 @@ function TripNicknameForm({ tripId, uid, nicknames, initialName }: {
     } finally {
       setSaving(false)
     }
+  }
+
+  return <form className="companion-nickname" onSubmit={event => {
+    event.preventDefault()
+    if (!unchanged) void submit(value)
   }}>
     <label>我在這趟旅程的暱稱
       <input value={value} maxLength={40} disabled={!nicknames || saving} onChange={event => {
@@ -56,12 +60,12 @@ function TripNicknameForm({ tripId, uid, nicknames, initialName }: {
         setFeedback(null)
       }} />
     </label>
-    <small>{initialName === undefined
-      ? '留空並儲存即可恢復原本的名稱。'
-      : '這個暱稱會顯示在這趟旅程的成員清單和分帳中。'}</small>
-    <button type="submit" className="map" disabled={!nicknames || saving || unchanged}>
+    {initialName === undefined && <small>留空並儲存即可恢復原本的名稱。</small>}
+    <button type="submit" className="button" disabled={!nicknames || saving || unchanged}>
       {saving ? '儲存中…' : '儲存暱稱'}
     </button>
+    {initialName !== undefined && <button className="map" type="button" disabled={saving}
+      onClick={() => void submit('')}>略過</button>}
     {feedback && <p role={feedback.failed ? 'alert' : 'status'}>{feedback.message}</p>}
   </form>
 }

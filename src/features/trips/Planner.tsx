@@ -165,6 +165,13 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
   const [dayOrderMessage, setDayOrderMessage] = useState('')
   const [dayOrderUndo, setDayOrderUndo] = useState<{ids:string[]; revision:number} | null>(null)
   const dayOrderRequest = useRef(false)
+  const [joinedNotice, setJoinedNotice] = useState(() => {
+    try { return sessionStorage.getItem('trip-joined:'+uid+':'+trip.id) === 'edit' }
+    catch { return false }
+  })
+  useEffect(() => {
+    try { sessionStorage.removeItem('trip-joined:'+uid+':'+trip.id) } catch { /* Storage may be unavailable. */ }
+  }, [uid, trip.id])
   const [notice, setNotice] = useState('')
   const [preparingCover, setPreparingCover] = useState(false)
   const [shareLink, setShareLink] = useState('')
@@ -535,6 +542,10 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
       </nav>
     </header>
     {dayOrderMessage && <div className="gesture-toast day-order-toast" role="status"><span>{dayOrderMessage}</span>{canUndoDayOrder && <button type="button" onClick={undoDayOrder}>復原</button>}</div>}
+    {joinedNotice && <div className="panel actions" role="status">
+      <span>你已加入「{current.title}」，身分是編輯者。</span>
+      <button className="map" type="button" onClick={() => setJoinedNotice(false)}>關閉加入提示</button>
+    </div>}
     {!openSettings && canReadNicknames && accountControl.account && (
       <TripNicknameSetup tripId={trip.id} account={accountControl.account} nicknames={nicknames}/>
     )}

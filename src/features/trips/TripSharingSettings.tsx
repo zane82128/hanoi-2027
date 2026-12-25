@@ -1,7 +1,7 @@
 import { confirmAction } from '../../shared/confirmAction'
 import { useEffect, useState } from 'react'
 import { Copy } from 'lucide-react'
-import { changeShareSettings, watchShareSettings } from './tripSharing'
+import { backfillInvitePreview, changeShareSettings, watchShareSettings } from './tripSharing'
 import { shareUrl, type TripShareSettings } from './tripSharingModels'
 import { tripShareLink, type Trip } from './tripModels'
 import { TripMemberRoster } from './TripMembers'
@@ -36,6 +36,9 @@ export default function TripSharingSettings({ trip, account, nicknames }: {trip:
       setError('無法讀取分享設定。')
     })
   }, [trip.id, owner])
+  useEffect(() => {
+    if (owner && settings?.editLinkToken) void backfillInvitePreview(trip, settings.editLinkToken).catch(() => {})
+  }, [owner, settings?.editLinkToken, trip.id, trip.title])
   async function action(value:Parameters<typeof changeShareSettings>[1]) {
     if(!owner || busy)return
     setBusy(true);setError('')

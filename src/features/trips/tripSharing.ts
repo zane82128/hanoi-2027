@@ -19,7 +19,7 @@ export function watchShareSettings(id: string, loaded: (settings: TripShareSetti
 export async function changeShareSettings(id: string, action: 'enableView' | 'disableView' | 'rotateEdit' | 'dismissNotice') {
   const client = await connection
   if (!client) throw new Error('UNAVAILABLE')
-  const { firestore, db } = client
+  const { firestore, db, auth } = client
   const settingsRef = firestore.doc(db, 'tripShareSettings', id)
   const tripRef = firestore.doc(db, 'trips', id)
   const token = newShareToken()
@@ -40,9 +40,35 @@ export async function changeShareSettings(id: string, action: 'enableView' | 'di
     if (action === 'rotateEdit') {
       next.editLinkToken = token
       tx.set(firestore.doc(db, 'tripEditLinks', token), { tripId: id, ownerUid: trip.owner, createdAt: firestore.serverTimestamp() })
+      tx.set(firestore.doc(db, 'tripInvitePreviews', token), {
+        tripId: id, title: trip.title, inviter: (auth.currentUser?.displayName?.trim() || '旅程建立者').slice(0, 254),
+      })
       tx.delete(firestore.doc(db, 'tripEditLinks', prior.editLinkToken))
     }
     if (action === 'dismissNotice') tx.update(settingsRef, { migrationNoticeSeenAt: firestore.serverTimestamp(), revision: next.revision, updatedAt: next.updatedAt })
     else tx.set(settingsRef, next)
+  })
+}
+
+export async function readInvitePreview(id: string, token: string) {
+  const client = await connection
+  if (!client) return null
+  const { firestore, db } = client
+  const snapshot = await firestore.getDocFromServer(firestore.doc(db, 'tripInvitePreviews', token))
+  const data = snapshot.data()
+  return data?.tripId === id ? { title: String(data.title), inviter: String(data.inviter) } : null
+}
+
+export async function backfillInvitePreview(trip: Trip, token: string) {
+  const client = await connection
+  if (!client || client.auth.currentUser?.uid !== trip.owner) return
+  const { firestore, db, auth } = client
+  const ref = firestore.doc(db, 'tripInvitePreviews', token)
+  const existing = await readInvitePreview(trip.id, token).catch(() => null)
+  if (existing) return
+  await firestore.setDoc(ref, {
+    tripId: trip.id,
+    title: trip.title,
+    inviter: (auth.currentUser?.displayName?.trim() || '旅程建立者').slice(0, 254),
   })
 }

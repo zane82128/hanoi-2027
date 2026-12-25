@@ -64,7 +64,7 @@ export async function setTripFavorite(uid: string, id: string, favorite: boolean
 export async function createTrip(owner: string, title: string, seed?: TripSeed) {
   const client = await connection
   if (!client) throw new Error('UNAVAILABLE')
-  const { firestore, db } = client
+  const { firestore, db, auth } = client
   const ref = firestore.doc(firestore.collection(db, 'trips'))
   const token = newShareToken()
   const batch = firestore.writeBatch(db)
@@ -77,6 +77,9 @@ export async function createTrip(owner: string, title: string, seed?: TripSeed) 
   })
   batch.set(firestore.doc(db, 'tripShareSettings', ref.id), { viewLinkToken: null, editLinkToken: token, revision: 1, updatedAt: firestore.serverTimestamp(), migrationNoticeSeenAt: firestore.serverTimestamp() })
   batch.set(firestore.doc(db, 'tripEditLinks', token), { tripId: ref.id, ownerUid: owner, createdAt: firestore.serverTimestamp() })
+  batch.set(firestore.doc(db, 'tripInvitePreviews', token), {
+    tripId: ref.id, title: title.trim(), inviter: (auth.currentUser?.displayName?.trim() || '旅程建立者').slice(0, 254),
+  })
   await batch.commit()
   return ref.id
 }
@@ -92,6 +95,12 @@ export async function updateTrip(trip: Trip): Promise<Trip> {
     const current = before.data()!
     const next = { ...trip, ...(current.sharingVersion === 2 ? { sharing: 'private' as const, sharingVersion: 2 as const, activeViewToken: current.activeViewToken } : {}), title: trip.title.trim(), destination: trip.destination.trim(), revision: trip.revision + 1 }
     const { title, destination, startDate, sharing, days, places, revision } = next
+    if (current.owner === auth.currentUser?.uid && title !== current.title && current.sharingVersion === 2) {
+      const settings = (await transaction.get(firestore.doc(db, 'tripShareSettings', trip.id))).data()
+      if (settings?.editLinkToken) transaction.set(firestore.doc(db, 'tripInvitePreviews', settings.editLinkToken), {
+        tripId: trip.id, title, inviter: (auth.currentUser?.displayName?.trim() || '旅程建立者').slice(0, 254),
+      })
+    }
     const fields = { title, destination, startDate, sharing, days, revision, updatedAt: firestore.serverTimestamp() }
     transaction.update(ref, {
       ...fields,
