@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowRight, ChevronRight, Clock3, MapPin, CalendarDays, Ellipsis, Share2, Settings2, Plus, Sparkles, Trash2 } from 'lucide-react'
 import { sharedEnabled, type Editor } from '../../services/sharedItinerary'
-import { createTrip, deleteTrip, tripLink, watchOwnedTrips, tripDate, tripShareLink, watchFavoriteIds, watchTrip, setTripFavorite, type Trip } from './trips'
+import { createTrip, deleteTrip, tripLink, watchOwnedTrips, tripDate, tripShareLink, watchFavoriteIds, watchTrip, setTripFavorite, httpsLink, type Trip } from './trips'
 import AiTripImport from '../ai/AiTripImport'
 import { aiImportEnabled } from '../../services/aiImport'
 import { backfillMemberContact, watchMemberships } from './tripCompanions'
@@ -118,15 +118,18 @@ function TripCard({ trip, featured, now, onOpen, onDelete, onUnfavorite, deletin
   const status = tripStatus(trip,now)
   const [copied,setCopied]=useState(false)
   const [share,setShare]=useState('')
-  const cover = trip.days.map(day => dayCover(day,trip.places)).find(Boolean)
-  const [failed, setFailed] = useState('')
-  const photo = cover && cover.src !== failed ? cover : null
+  const [failed, setFailed] = useState<string[]>([])
+  const customCover = typeof trip.coverUrl === 'string' ? httpsLink(trip.coverUrl) : ''
+  const automaticCover = trip.days.map(day => dayCover(day, trip.places)).find(Boolean)
+  const photo = customCover && !failed.includes(customCover)
+    ? { src: customCover, subject: `${trip.title}封面`, credit: '' }
+    : automaticCover && !failed.includes(automaticCover.src) ? automaticCover : null
   const endDate = tripDate(trip.startDate, trip.days.length - 1)
   const startYear = new Date(trip.startDate).getUTCFullYear()
   const formatDate = (date: string, referenceYear: number) => date && Number.isFinite(Date.parse(date)) ? new Intl.DateTimeFormat('zh-TW',{month:'long',day:'numeric',timeZone:'UTC',...(new Date(date).getUTCFullYear() !== referenceYear ? {year:'numeric'} : {})}).format(new Date(date)) : ''
   return <article className="panel planner-card dashboard-card" data-active={status.rank === 0} data-featured={featured} data-ended={status.rank === 2} data-photo={!!photo}>
     <a className="planner-card-view" href={tripLink(trip.id)} onClick={event=>{if(!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey)onOpen?.()}}>
-      <span className="dashboard-photo">{photo ? <img src={photo.src} alt={photo.subject} loading={featured?'eager':'lazy'} fetchPriority={featured?'high':'auto'} decoding="async" referrerPolicy="no-referrer" onError={()=>setFailed(photo.src)}/> : <CalendarDays size={36} aria-hidden="true"/>}</span>
+      <span className="dashboard-photo">{photo ? <img src={photo.src} alt={photo.subject} loading={featured?'eager':'lazy'} fetchPriority={featured?'high':'auto'} decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(previous => [...previous, photo.src])}/> : <CalendarDays size={36} aria-hidden="true"/>}</span>
       <span className="dashboard-trip-copy"><strong>{trip.title}</strong><small>{[trip.startDate && [formatDate(trip.startDate,new Date(now).getFullYear()),formatDate(endDate,startYear)].filter(Boolean).join(' – '), `${trip.days.length} 天`].filter(Boolean).join(' · ')}</small>{trip.destination && <small className="dashboard-destination">{featured && <MapPin size={15} aria-hidden="true"/>}{trip.destination}</small>}{!featured && status.rank !== 1 && <span className="planner-sharing">{status.label}</span>}</span>
       {featured ? <><span className="dashboard-countdown"><Clock3 size={16} aria-hidden="true"/>{status.label}</span><span className="dashboard-enter" aria-hidden="true"><ArrowRight size={22}/></span></> : <span className="dashboard-enter" aria-hidden="true"><ChevronRight size={18}/></span>}
     </a>

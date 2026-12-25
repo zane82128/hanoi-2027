@@ -33,11 +33,12 @@ service cloud.firestore {
         && data.photo is string && data.photo.size() <= 2048 && data.inviteId is string && data.joinedAt == request.time;
     }
     function validTrip(data) {
-      return data.keys().hasOnly(['owner', 'title', 'destination', 'startDate', 'sharing', 'days', 'places', 'revision', 'updatedAt', 'sharingVersion', 'activeViewToken'])
+      return data.keys().hasOnly(['owner', 'title', 'destination', 'startDate', 'sharing', 'days', 'places', 'revision', 'updatedAt', 'sharingVersion', 'activeViewToken', 'coverUrl'])
         && data.owner is string
         && data.title is string && data.title.size() > 0 && data.title.size() <= 100
         && data.destination is string && data.destination.size() <= 100
         && data.startDate is string && (data.startDate == '' || data.startDate.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}'))
+        && (!('coverUrl' in data) || (data.coverUrl is string && data.coverUrl.size() <= 2048 && data.coverUrl.matches('https://[^/]+.*')))
         && data.sharing in ['private', 'view', 'edit']
         && data.days is list && data.days.size() > 0 && data.days.size() <= 60
         && (!('places' in data) || (data.places is list && data.places.size() <= 100))

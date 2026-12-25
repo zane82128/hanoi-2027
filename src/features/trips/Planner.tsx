@@ -441,6 +441,12 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
       setNotice('請填寫地點名稱，並確認地圖連結來自 Google Maps、圖片與相關網址以 HTTPS 開頭。')
       return
     }
+    const coverInput = activeDraft.coverUrl?.trim() ?? ''
+    const coverUrl = httpsLink(coverInput)
+    if (coverInput && (!coverUrl || coverUrl.length > 2048)) {
+      setNotice('請輸入有效的 HTTPS 封面圖片網址。')
+      return
+    }
     setSaving(true)
     setNotice('')
     try {
@@ -449,7 +455,7 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
         imageUrl: place.imageUrl.trim(), photoSource: place.photoSource.trim(),
         description: place.description?.trim() ?? '', websiteUrl: place.websiteUrl?.trim() ?? '',
       }))
-      const saved = await updateTrip({ ...activeDraft, places })
+      const saved = await updateTrip({ ...activeDraft, places, coverUrl: coverUrl || undefined })
       setCommitted(saved)
       clearGuideDraft()
       setDraft(null)
@@ -564,7 +570,17 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
         <label>目的地<input maxLength={100} value={shown.destination} onChange={event => change({ destination: event.target.value })} /></label>
         <label>出發日期<input type="date" value={shown.startDate} onChange={event => change({ startDate: event.target.value })} /></label>
 
-      </div>{accountControl.account && <TripSharingSettings trip={current} account={accountControl.account}/>}</section></div>}
+        <label>封面圖片網址
+          <input type="url" inputMode="url" maxLength={2048} placeholder="https://…" aria-describedby="trip-cover-help"
+            value={shown.coverUrl ?? ''} onChange={event => change({ coverUrl: event.target.value })} />
+          <small id="trip-cover-help">貼上 HTTPS 圖片網址。留空時會自動選圖。</small>
+        </label>
+      </div>
+      <p role="status" className="planner-save-status" data-dirty={dirty}>{saveStatus}</p>
+      <button className="button" type="button" disabled={!dirty || saving || conflict} onClick={() => void save()}>
+        <Save size={17} aria-hidden="true" />{saving ? '儲存中' : '儲存旅程'}
+      </button>
+      {accountControl.account && <TripSharingSettings trip={current} account={accountControl.account}/>}</section></div>}
       </div></dialog>
       <section className="panel planner-day"><DaySwipeStage editable trip={shown} index={dayIndex} choose={swipeDay}>
         <DayCover day={day} index={dayIndex} startDate={shown.startDate} places={shown.places} total={shown.days.length} />

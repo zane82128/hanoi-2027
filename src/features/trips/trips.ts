@@ -91,7 +91,11 @@ export async function updateTrip(trip: Trip): Promise<Trip> {
     const next = { ...trip, ...(current.sharingVersion === 2 ? { sharing: 'private' as const, sharingVersion: 2 as const, activeViewToken: current.activeViewToken } : {}), title: trip.title.trim(), destination: trip.destination.trim(), revision: trip.revision + 1 }
     const { title, destination, startDate, sharing, days, places, revision } = next
     const fields = { title, destination, startDate, sharing, days, revision, updatedAt: firestore.serverTimestamp() }
-    transaction.update(ref, places.length || before.data()?.places ? { ...fields, places } : fields)
+    transaction.update(ref, {
+      ...fields,
+      ...(places.length || current.places ? { places } : {}),
+      ...(next.coverUrl !== current.coverUrl ? { coverUrl: next.coverUrl || firestore.deleteField() } : {}),
+    })
     if (current.sharingVersion === 2 && current.activeViewToken) {
       transaction.set(firestore.doc(db, 'tripViewLinks', current.activeViewToken), viewProjection(next, trip.id))
     }
