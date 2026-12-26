@@ -57,6 +57,25 @@ export function subscribeEditor(onEditor: (editor: Editor | null) => void, onErr
   return () => { active = false; stopAuth?.() }
 }
 
+export function googleSignInError(error: unknown): string {
+  const code = typeof error === 'object' && error !== null && 'code' in error ? error.code : null
+  switch (code) {
+    case 'auth/popup-blocked':
+      return '瀏覽器封鎖了登入視窗。請允許這個網站開啟彈出式視窗後再試。'
+    case 'auth/popup-closed-by-user':
+    case 'auth/cancelled-popup-request':
+      return 'Google 登入視窗已關閉。請重新開啟視窗並完成帳號選擇。'
+    case 'auth/web-storage-unsupported':
+      return '瀏覽器限制了 Google 登入所需的網站儲存空間。請允許這個網站使用第三方 Cookie 後再試。'
+    case 'auth/network-request-failed':
+      return '無法連線到 Google 登入服務。請確認網路連線後再試。'
+    default:
+      return typeof code === 'string' && /^auth\/[a-z-]+$/.test(code)
+        ? `Google 登入未完成（${code}）。`
+        : 'Google 登入未完成，請再試一次。'
+  }
+}
+
 export async function signInEditor() {
   const client = await authConnection
   if (!client) return

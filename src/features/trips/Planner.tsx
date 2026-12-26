@@ -5,7 +5,7 @@ import { TripSettingsFields } from './TripSettingsFields'
 import { tripDateRangeError } from './tripModels'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { ArrowDown, ArrowLeft, ArrowUp, CalendarDays, Compass, BriefcaseBusiness, Ellipsis, UserCircle, FileText, Lock, LogIn, LogOut, Plus, ReceiptText, Save, Settings2, Share2, Sparkles, Trash2, X } from 'lucide-react'
-import { sharedEnabled, signInEditor, signOutEditor, subscribeEditor, type Editor } from '../../services/sharedItinerary'
+import { googleSignInError, sharedEnabled, signInEditor, signOutEditor, subscribeEditor, type Editor } from '../../services/sharedItinerary'
 import {
   detachPlace, emptyDay, emptyPlace, emptyStop, hanoiTripId, httpsLink, mapsLink, maxTripPlaces,
   placeLocation, sharingLabels, tripLink, updateTrip, watchTrip,
@@ -66,8 +66,8 @@ export default function Planner({ tripId, editMode, openSettings = false }: { tr
     try {
       if (account) await signOutEditor()
       else await signInEditor()
-    } catch {
-      setAuthError('Google 登入或登出未完成，請再試一次。')
+    } catch (error) {
+      setAuthError(account ? '登出未完成，請再試一次。' : googleSignInError(error))
     } finally {
       setAuthBusy(false)
     }
