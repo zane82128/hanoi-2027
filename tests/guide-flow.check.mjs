@@ -176,8 +176,8 @@ try {
   const readTrip = () => page.evaluate(async ({base,id}) => {
     const {connection} = await import(base+'src/services/sharedItinerary.ts')
     const {firestore,db} = await connection
-    const {revision,days,places} = (await firestore.getDocFromServer(firestore.doc(db,'trips',id))).data()
-    return {revision,days,places}
+    const {revision,days,places,startDate,endDate} = (await firestore.getDocFromServer(firestore.doc(db,'trips',id))).data()
+    return {revision,days,places,startDate,endDate}
   }, {base,id})
   await page.getByRole('status').filter({hasText:/^儲存中…$/}).waitFor({state:'hidden'})
   const before = await readTrip()
@@ -199,6 +199,27 @@ try {
   await page.getByRole('button',{name:'AI 整理資料',exact:true}).click()
   await page.getByRole('button',{name:'開始整理',exact:true}).click()
   await preview.waitFor({timeout:20000})
+  // Keep the date draft pending until AI Apply schedules the combined autosave.
+  const extension = new Date(before.startDate + 'T00:00:00Z')
+  extension.setUTCDate(extension.getUTCDate() + before.days.length)
+  const extendedEnd = extension.toISOString().slice(0,10)
+  await tools.click()
+  await page.getByRole('button',{name:'旅程設定',exact:true}).click()
+  await page.evaluate(() => {
+    const setTimeout = window.setTimeout
+    window.setTimeout = (callback, delay, ...args) =>
+      setTimeout.call(window, callback, delay === 650 ? 60_000 : delay, ...args)
+    window.addEventListener('restore-guide-test-autosave', () => { window.setTimeout = setTimeout }, { once:true })
+  })
+  try {
+    await page.getByLabel('結束日期').fill(extendedEnd)
+    await page.getByRole('button',{name:'關閉編輯工具'}).click()
+    await page.getByRole('button',{name:'旅程背景資料',exact:true}).click()
+    await preview.waitFor()
+    assert.deepEqual(await readTrip(), before)
+  } finally {
+    await page.evaluate(() => window.dispatchEvent(new Event('restore-guide-test-autosave')))
+  }
   await preview.getByRole('button',{name:'套用',exact:true}).click()
   requestsBeforeReload = collectCalls
   await page.locator('.trip-guide-card').getByAltText(/河內大教堂/).waitFor()
@@ -276,11 +297,16 @@ try {
   await detail.waitFor({ state: 'hidden' })
   await guest.getByRole('button', { name: '每日行程', exact: true, pressed: true }).waitFor()
   const undoGuide = page.getByRole('button', {name:'復原',exact:true})
+  const beforeUndo = await readTrip()
+  assert.equal(beforeUndo.revision, before.revision + 1)
+  assert.equal(beforeUndo.endDate, extendedEnd)
+  assert.equal(beforeUndo.days.length, before.days.length + 1)
   await undoGuide.click()
   await page.waitForFunction(() => !document.querySelector('.trip-places [alt*="河內大教堂"]'))
   await page.getByRole('status').filter({hasText:/^已儲存 /}).waitFor()
   const restored = await readTrip()
-  assert.deepEqual(restored.days, before.days)
+  assert.equal(restored.endDate, extendedEnd)
+  assert.deepEqual(restored.days, [...before.days, beforeUndo.days.at(-1)])
   assert.deepEqual(restored.places ?? [], before.places ?? [])
   async function updateAsCollaborator(note, placeName) {
     await page.evaluate(async ({base,id,note,placeName}) => {
@@ -318,5 +344,5 @@ try {
   await expect(undoGuide).toHaveCount(0)
   assert.deepEqual(await readTrip(), remoteBeforeUndo)
   console.log('PASS stale preview and undo preserve collaborator stop fields and unlinked places')
-  console.log('PASS confirmation, preview and cancel isolation, undo, quota wait, no repeated search, photo display, guest read-only')
+  console.log('PASS confirmation, preview and cancel isolation, undo preserves extended dates and generated day ID, quota wait, photo display, guest read-only')
 } finally { await browser.close() }

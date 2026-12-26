@@ -550,7 +550,12 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
       const saved = parseTrip(persisted.id, persisted)
       setGuideUndo(previous => previous && previous.revision === saved.revision &&
         previous.resultKey === guideSnapshotKey(activeDraft)
-        ? { ...previous, resultKey: guideSnapshotKey(saved), committed: true }
+        ? {
+          ...previous,
+          days: [...previous.days, ...additions],
+          resultKey: guideSnapshotKey(saved),
+          committed: true,
+        }
         : previous)
       lastOwnCommit.current = saved
       setCommitted(saved)
