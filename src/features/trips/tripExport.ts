@@ -1,11 +1,11 @@
-import { placeLocation, tripDate, type Trip } from './trips'
+import { orderedStops, placeLocation, tripDate, type Trip } from './tripModels'
 
 export function itineraryText(trip: Trip) {
   return [trip.title, trip.destination, ...trip.days.map((day, index) => {
     const date = tripDate(trip.startDate, index)
     return [
       [`Day ${index + 1}`, date, day.title].filter(Boolean).join(' · '),
-      ...day.stops.map(stop => {
+      ...orderedStops(day).map(stop => {
         const { address, mapUrl } = placeLocation(stop, trip.places.find(place => place.id === stop.placeId))
         return [stop.time, stop.title, address, stop.note, mapUrl].filter(Boolean).join(' · ')
       }),

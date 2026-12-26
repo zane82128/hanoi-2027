@@ -3,12 +3,17 @@ import { readFile } from 'node:fs/promises'
 import { extname, resolve, sep } from 'node:path'
 
 const root = resolve('dist')
-const prefix = '/hanoi-2027/'
+const prefixes = ['/hanoi-2027/', '/Journey-App/']
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.webmanifest': 'application/manifest+json' }
 createServer(async (request, response) => {
   const { pathname } = new URL(request.url, 'http://localhost')
+  const prefix = prefixes.find(candidate => pathname.startsWith(candidate))
+  if (!prefix) {
+    response.writeHead(404).end()
+    return
+  }
   const file = resolve(root, pathname.slice(prefix.length) || 'index.html')
-  if (!pathname.startsWith(prefix) || !file.startsWith(root + sep)) {
+  if (!file.startsWith(root + sep)) {
     response.writeHead(404).end()
     return
   }

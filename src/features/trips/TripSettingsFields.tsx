@@ -31,17 +31,17 @@ export function TripSettingsFields({ value, change, preparingCover, setPreparing
 
   return <>
     <div className="form-grid">
-      <label>旅程名稱
+      <label>旅程名稱 <small>（必填）</small>
         <input maxLength={100} value={value.title} onChange={event => change({ title: event.target.value })}
           required={creating} disabled={disabled} />
       </label>
-      <label>目的地
+      <label>目的地 <small>（選填）</small>
         <input maxLength={100} value={value.destination} onChange={event => change({ destination: event.target.value })} disabled={disabled} />
       </label>
-      <label>出發日期
+      <label>出發日期 <small>（選填）</small>
         <input type="date" value={value.startDate} onChange={event => change({ startDate: event.target.value })} disabled={disabled} />
       </label>
-      <label>結束日期
+      <label>結束日期 <small>（選填）</small>
         <input type="date" min={value.startDate || undefined} value={value.endDate ?? ''}
           onChange={event => change({ endDate: event.target.value || undefined })} disabled={disabled} />
       </label>
@@ -49,7 +49,7 @@ export function TripSettingsFields({ value, change, preparingCover, setPreparing
     <section className="trip-cover-settings" aria-labelledby={coverHeading}>
       <h3 id={coverHeading}>旅程封面</h3>
       {coverPreview && <img src={coverPreview} alt="旅程封面預覽" referrerPolicy="no-referrer" />}
-      <label>上傳封面圖片
+      <label>上傳封面圖片 <small>（選填）</small>
         <input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
           disabled={disabled || preparingCover} onChange={event => {
             const file = event.currentTarget.files?.[0]

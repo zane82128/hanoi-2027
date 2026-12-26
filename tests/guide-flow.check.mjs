@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { chromium } from 'playwright'
+import { chromium, expect } from '@playwright/test'
 const browser = await chromium.launch()
-const base = 'http://127.0.0.1:4187/'
+const base = process.env.TEST_APP_URL ?? 'http://127.0.0.1:4187/'
 const png = 'https://photos.example/restaurant.png'
 const poster = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jr1sAAAAASUVORK5CYII=', 'base64')
 try {
@@ -54,7 +54,7 @@ try {
   const tools = page.locator('summary[aria-label="更多旅程操作"]')
   await tools.click()
   await page.getByRole('button',{name:'旅程設定',exact:true}).click()
-  await page.getByLabel('旅程名稱',{exact:true}).waitFor()
+  await page.getByLabel('旅程名稱').waitFor()
   await page.getByRole('button',{name:'關閉編輯工具'}).click()
   await page.locator('.trip-editor-tool-dialog').waitFor({state:'hidden'})
   await tools.click()
@@ -111,6 +111,7 @@ try {
   await page.getByRole('button', { name: '復原', exact: true }).click()
   assert.equal(await cards.count(), originalCount)
   assert.equal(await page.getByRole('button', { name: '調整順序', exact: true }).count(), 0)
+  await page.getByLabel('排序', { exact: true }).selectOption('manual')
   const sortTitles = await cards.locator('.trip-stop-title').allTextContents()
   const grip = cards.first().locator('.planner-stop-content')
   await grip.scrollIntoViewIfNeeded()
@@ -178,7 +179,7 @@ try {
     const {revision,days,places} = (await firestore.getDocFromServer(firestore.doc(db,'trips',id))).data()
     return {revision,days,places}
   }, {base,id})
-  await page.getByText('儲存中…',{exact:true}).waitFor({state:'hidden'})
+  await page.getByRole('status').filter({hasText:/^儲存中…$/}).waitFor({state:'hidden'})
   const before = await readTrip()
   await page.getByRole('button',{name:'AI 整理資料',exact:true}).click()
   assert.equal(collectCalls, 0)
@@ -281,5 +282,41 @@ try {
   const restored = await readTrip()
   assert.deepEqual(restored.days, before.days)
   assert.deepEqual(restored.places ?? [], before.places ?? [])
+  async function updateAsCollaborator(note, placeName) {
+    await page.evaluate(async ({base,id,note,placeName}) => {
+      const {firestore,db} = await (await import(base+'src/services/sharedItinerary.ts')).connection
+      const {emptyPlace,parseTrip,updateTrip} = await import(base+'src/features/trips/trips.ts')
+      const snapshot = await firestore.getDocFromServer(firestore.doc(db,'trips',id))
+      const latest = parseTrip(id,snapshot.data())
+      latest.days[0].stops[0].note = note
+      latest.places.push({...emptyPlace(),name:placeName})
+      await updateTrip(latest)
+    }, {base,id,note,placeName})
+    return readTrip()
+  }
+  async function openFreshPreview() {
+    collectCalls = 0
+    verifyCalls = 0
+    await page.getByRole('button',{name:'AI 整理資料',exact:true}).click()
+    await page.getByRole('button',{name:'開始整理',exact:true}).click()
+    await preview.waitFor({timeout:20000})
+  }
+  await openFreshPreview()
+  const remoteBeforeApply = await updateAsCollaborator('Collaborator stop note', 'Unlinked collaborator place')
+  await expect(preview.getByRole('alert')).toContainText('行程或地點已有更新')
+  const applyPreview = preview.getByRole('button',{name:'套用',exact:true})
+  await expect(applyPreview).toBeDisabled()
+  await applyPreview.evaluate(button => button.click())
+  assert.deepEqual(await readTrip(), remoteBeforeApply)
+  await preview.getByRole('button',{name:'取消預覽',exact:true}).click()
+
+  await openFreshPreview()
+  await applyPreview.click()
+  await expect(undoGuide).toBeEnabled()
+  await page.getByRole('status').filter({hasText:/^已儲存 /}).waitFor()
+  const remoteBeforeUndo = await updateAsCollaborator('Updated after apply', 'Unlinked place after apply')
+  await expect(undoGuide).toHaveCount(0)
+  assert.deepEqual(await readTrip(), remoteBeforeUndo)
+  console.log('PASS stale preview and undo preserve collaborator stop fields and unlinked places')
   console.log('PASS confirmation, preview and cancel isolation, undo, quota wait, no repeated search, photo display, guest read-only')
 } finally { await browser.close() }

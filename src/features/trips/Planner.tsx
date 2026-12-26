@@ -2,12 +2,12 @@ import { confirmAction } from '../../shared/confirmAction'
 import TripSharingNotifications from './TripSharingNotifications'
 import TripSharingSettings from './TripSharingSettings'
 import { TripSettingsFields } from './TripSettingsFields'
-import { tripDateRangeError } from './tripModels'
+import { guideSnapshotKey, maxTripDays, mergeStopForPlace, parseTrip, tripDate, tripDateRangeDays, tripDateRangeError } from './tripModels'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { ArrowDown, ArrowLeft, ArrowUp, CalendarDays, Compass, BriefcaseBusiness, Ellipsis, UserCircle, FileText, Lock, LogIn, LogOut, Plus, ReceiptText, Save, Settings2, Share2, Sparkles, Trash2, X } from 'lucide-react'
 import { googleSignInError, sharedEnabled, signInEditor, signOutEditor, subscribeEditor, type Editor } from '../../services/sharedItinerary'
 import {
-  detachPlace, emptyDay, emptyPlace, emptyStop, hanoiTripId, httpsLink, mapsLink, maxTripPlaces,
+  deleteTrip, detachPlace, emptyDay, emptyPlace, emptyStop, hanoiTripId, httpsLink, mapsLink, maxTripPlaces,
   placeLocation, sharingLabels, tripLink, updateTrip, watchTrip,
   type Trip, type TripDay, type TripPlace, type TripStop,
 } from './trips'
@@ -152,7 +152,7 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
   const [draft, setDraft] = useState<Trip | null>(null)
   const [recovery, setRecovery] = useState(savedGuide)
   const [saveError, setSaveError] = useState('')
-  const [guideUndo, setGuideUndo] = useState<{ days: TripDay[]; places: TripPlace[]; revision: number } | null>(null)
+  const [guideUndo, setGuideUndo] = useState<{ days: TripDay[]; places: TripPlace[]; revision: number; resultKey: string; committed: boolean } | null>(null)
   const [savedAt, setSavedAt] = useState('')
   const saveInFlight = useRef(false)
   function clearGuideDraft() {
@@ -177,6 +177,10 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
   const [preparingCover, setPreparingCover] = useState(false)
   const [splitOpen,setSplitOpen]=useState(false)
   const [placeView, setPlaceView] = useState<string | null>(null)
+  const [deletingTrip, setDeletingTrip] = useState(false)
+  const [deleteTripError, setDeleteTripError] = useState('')
+  const [newPlace, setNewPlace] = useState<{ place: TripPlace; stop?: TripStop; baseStop?: TripStop; dayId: string } | null>(null)
+  const [newPlaceError, setNewPlaceError] = useState('')
   const [placeEditRequest,setPlaceEditRequest]=useState(0)
   const [guideFocusRequest,setGuideFocusRequest]=useState(0)
   const [editorTool, setEditorTool] = useState<'ai' | 'settings' | null>(openSettings && isOwner ? 'settings' : null)
@@ -229,6 +233,12 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
     setDraft(null)
     setLastPlacement(null)
     setSaveError('')
+  }
+
+  function canUndoGuide() {
+    return !!guideUndo && canEdit && !recovery && !conflict && !saveInFlight.current && !pendingDayOrder &&
+      guideUndo.committed === !dirty && current.revision === guideUndo.revision - (dirty ? 1 : 0) &&
+      guideSnapshotKey(shown) === guideUndo.resultKey
   }
 
   function change(changes: Partial<Trip>) {
@@ -303,21 +313,67 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
         ? { ...next, guideStatus: 'review', researchSourceUrl: '', guideEvidence: '' } : next
     }) })
   }
+  function linkPlace(placeId: string, dayId: string, stopId: string) {
+    if (!canEdit || !shown.places.some(place => place.id === placeId)) return
+    change({ days: shown.days.map(item => item.id === dayId ? {
+      ...item, stops: item.stops.map(stop => stop.id === stopId && !stop.placeId ? { ...stop, placeId } : stop),
+    } : item) })
+    showGuideStop(dayId, stopId)
+  }
   function placeUses(id: string) {
     return shown.days.reduce((count, entry) => count + entry.stops.filter(stop => stop.placeId === id).length, 0)
   }
-  function addPlace(stop?: TripStop) {
-    if (shown.places.length >= maxTripPlaces) return
+  function addPlace(stop?: TripStop, baseStop?: TripStop) {
+    if (!canEdit || newPlace || shown.places.length >= maxTripPlaces) return
     const original = stop && placeLocation(stop)
     const place = { ...emptyPlace(), name: stop?.title.trim() ?? '', address: original?.address ?? '', mapUrl: original?.mapUrl ?? '' }
     if (stop && !day.stops.some(item => item.id === stop.id) && day.stops.length >= 40) return
-    const linkedStop = stop && { ...stop, placeId: place.id }
-    const days = linkedStop ? shown.days.map(entry => entry.id !== day.id ? entry : {
+    setNewPlaceError('')
+    setNewPlace({ place, stop, baseStop, dayId: day.id })
+    openPlaces(place.id)
+    requestAnimationFrame(() => document.getElementById('guide-place-editor')?.scrollIntoView({ block: 'start' }))
+  }
+  function cancelNewPlace() {
+    setPlaceView(newPlace?.stop ? null : shown.places[0]?.id ?? '')
+    setNewPlace(null)
+  }
+  function saveNewPlace() {
+    if (!newPlace || !canEdit || recovery) return
+    if (conflict || shown.places.length >= maxTripPlaces) {
+      setNewPlaceError(conflict ? '旅程已有更新。請先處理未儲存的修改。' : '旅程最多可新增 100 個地點。')
+      return
+    }
+    const place = { ...newPlace.place, name: newPlace.place.name.trim() }
+    if (!place.name || shown.places.some(item => item.id === place.id)) return
+    if ((place.mapUrl.trim() && !mapsLink(place.mapUrl.trim())) ||
+      (place.imageUrl.trim() && !httpsLink(place.imageUrl.trim())) ||
+      (place.websiteUrl?.trim() && !httpsLink(place.websiteUrl.trim()))) {
+      setNewPlaceError('請確認地圖連結來自 Google Maps，圖片與相關網址使用 HTTPS。')
+      return
+    }
+    const target = shown.days.find(item => item.id === newPlace.dayId)
+    const latestStop = target?.stops.find(item => item.id === newPlace.stop?.id)
+    if (newPlace.stop && (!target || (newPlace.baseStop && !latestStop))) {
+      setNewPlaceError('這個行程項目已移動或刪除。請取消並從最新行程重新操作。')
+      return
+    }
+    const sourceStop = newPlace.baseStop && latestStop && newPlace.stop
+      ? mergeStopForPlace(newPlace.baseStop, newPlace.stop, latestStop, place.id)
+      : newPlace.stop
+    if (sourceStop === null) {
+      setNewPlaceError('旅伴已修改此次編輯的欄位或地點連結。請取消並從最新行程重新操作。')
+      return
+    }
+    const linkedStop = sourceStop && { ...sourceStop, title: sourceStop.title.trim() || place.name, placeId: place.id }
+    if (linkedStop && (!target || (target.stops.length >= 40 && !target.stops.some(item => item.id === linkedStop.id)))) return
+    const days = linkedStop ? shown.days.map(entry => entry.id !== target?.id ? entry : {
       ...entry, stops: entry.stops.some(item => item.id === linkedStop.id)
         ? entry.stops.map(item => item.id === linkedStop.id ? linkedStop : item) : [...entry.stops, linkedStop],
     }) : shown.days
     change({ places: [...shown.places, place], days })
-    editPlaceFromStop(place.id)
+    setNewPlace(null)
+    if (linkedStop && target) showGuideStop(target.id, linkedStop.id)
+    else setPlaceView(place.id)
   }
   async function removePlace(place: TripPlace) {
     const uses = placeUses(place.id)
@@ -375,11 +431,12 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
     setLastPlacement(null)
   }
   function addDay(insertAt: number) {
-    if (shown.days.length >= 60) return
+    if (saveInFlight.current || shown.days.length >= maxTripDays) return
     const next = emptyDay()
     const days = [...shown.days]
     days.splice(insertAt, 0, next)
-    change({ days })
+    const endDate = tripDate(shown.startDate, days.length - 1)
+    change({ days, ...(isOwner && shown.endDate && endDate > shown.endDate ? { endDate } : {}) })
     setSelected(next.id)
   }
   function moveDay(direction: number) {
@@ -428,7 +485,33 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
     setSelected(days[Math.min(dayIndex, days.length - 1)].id)
     change({ days })
   }
-  async function save() {
+  async function removeTrip() {
+    if (!isOwner || deletingTrip || !await confirmAction(`永久刪除「${current.title}」及全部行程？分享連結也會失效，這個動作無法復原。`)) return
+    setDeletingTrip(true)
+    setDeleteTripError('')
+    try {
+      await deleteTrip(current)
+      window.location.hash = '#trips'
+    } catch (error) {
+      setDeleteTripError(error instanceof Error && error.message === 'TRIP_CHANGED'
+        ? '旅程剛有更新，請確認新版後再刪除。' : '刪除失敗，請稍後再試。')
+    } finally {
+      setDeletingTrip(false)
+    }
+  }
+  const datesChanged = shown.startDate !== current.startDate || shown.endDate !== current.endDate
+  const scheduledDayCount = shown.endDate && !tripDateRangeError(shown.startDate, shown.endDate)
+    ? tripDateRangeDays(shown.startDate, shown.endDate) : shown.days.length
+  const previousDayCount = current.endDate && !tripDateRangeError(current.startDate, current.endDate)
+    ? tripDateRangeDays(current.startDate, current.endDate) : current.days.length
+  const shrinking = datesChanged && scheduledDayCount < previousDayCount
+  const affectedDays = shrinking ? shown.days.slice(scheduledDayCount) : []
+
+  function cancelDateChange() {
+    change({ startDate: current.startDate, endDate: current.endDate })
+  }
+
+  async function save(confirmShrink = false) {
     if (!activeDraft || saveInFlight.current || conflict || preparingCover || recovery) return
     if (!activeDraft.title.trim() || activeDraft.days.some(entry => entry.stops.some(stop => !stop.title.trim()))) {
       setSaveError('請填寫旅程名稱，以及每個行程項目的名稱。')
@@ -439,6 +522,11 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
       setSaveError(dateError)
       return
     }
+    if (datesChanged && scheduledDayCount > maxTripDays) {
+      setSaveError('旅程最多可設定 60 天。')
+      return
+    }
+    if (shrinking && !confirmShrink) return
     if (activeDraft.places.some(place => !place.name.trim() || (place.mapUrl.trim() && !mapsLink(place.mapUrl.trim()))
       || (place.imageUrl.trim() && !httpsLink(place.imageUrl.trim()))
       || (place.websiteUrl?.trim() && !httpsLink(place.websiteUrl.trim())))) {
@@ -454,11 +542,29 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
         imageUrl: place.imageUrl.trim(), photoSource: place.photoSource.trim(),
         description: place.description?.trim() ?? '', websiteUrl: place.websiteUrl?.trim() ?? '',
       }))
-      const saved = await updateTrip({ ...activeDraft, places })
+      const additions = datesChanged
+        ? Array.from({ length: Math.max(0, scheduledDayCount - activeDraft.days.length) }, emptyDay)
+        : []
+      const days = additions.length ? [...activeDraft.days, ...additions] : activeDraft.days
+      const persisted = await updateTrip({ ...activeDraft, days, places })
+      const saved = parseTrip(persisted.id, persisted)
+      setGuideUndo(previous => previous && previous.revision === saved.revision &&
+        previous.resultKey === guideSnapshotKey(activeDraft)
+        ? { ...previous, resultKey: guideSnapshotKey(saved), committed: true }
+        : previous)
       lastOwnCommit.current = saved
       setCommitted(saved)
       clearGuideDraft()
-      setDraft(previous => previous && previous !== activeDraft ? { ...previous, revision: saved.revision } : null)
+      setDraft(previous => {
+        if (!previous || previous === activeDraft) return null
+        const ids = new Set(previous.days.map(item => item.id))
+        const generated = additions.filter(item => !ids.has(item.id))
+        return {
+          ...previous,
+          days: generated.length ? [...previous.days, ...generated] : previous.days,
+          revision: saved.revision,
+        }
+      })
       setSavedAt(new Intl.DateTimeFormat('zh-TW', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date()))
     } catch (error) {
       setSaveError(error instanceof Error && error.message === 'TRIP_CHANGED'
@@ -471,10 +577,10 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
   }
   const runAutosave = useEffectEvent(save)
   useEffect(() => {
-    if (!activeDraft || saving || conflict || preparingCover || saveError || recovery) return
+    if (!activeDraft || saving || conflict || preparingCover || saveError || recovery || shrinking) return
     const timer = window.setTimeout(() => void runAutosave(), 650)
     return () => window.clearTimeout(timer)
-  }, [activeDraft, saving, conflict, preparingCover, saveError, recovery])
+  }, [activeDraft, saving, conflict, preparingCover, saveError, recovery, shrinking])
   function showEditorTool(tool: 'ai' | 'settings', focusSharing = false) {
     if (recovery) return
     setSplitOpen(false)
@@ -551,24 +657,33 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
     </section>}
     {guideUndo && current.revision <= guideUndo.revision && <div className="gesture-toast" role="status">
       <span>已套用 AI 整理</span>
-      <button type="button" disabled={saving || conflict || (dirty ? current.revision !== guideUndo.revision - 1 : current.revision !== guideUndo.revision)} onClick={() =>
-        change({ days: guideUndo.days, places: guideUndo.places })}>復原</button>
+      <button type="button" disabled={!canUndoGuide()} onClick={() => {
+        if (guideUndo && canUndoGuide()) change({ days: guideUndo.days, places: guideUndo.places })
+      }}>復原</button>
     </div>}
     {isEditing && editorTool !== 'settings' && saveStatus}
     {notice && !dirty && <p role="status" className="trip-toolbar-notice">{notice}</p>}
-    {splitVisible && accountControl.account && <SplitPanel trip={current} account={accountControl.account} canEdit={isOwner || member?.role=== 'edit'} nicknames={nicknames ?? noTripNicknames}/>}
+    {splitVisible && accountControl.account && <SplitPanel trip={current} account={accountControl.account} canEdit={isOwner || member?.role=== 'edit'} nicknames={nicknames ?? noTripNicknames} dayIndex={dayIndex}/>}
     {!splitVisible && isEditing && <fieldset disabled={!!recovery} className="planner-edit">
       <div hidden={placeView === null}><PlacesPanel focusRequest={guideFocusRequest} editRequest={placeEditRequest} places={shown.places} selected={placeView ?? ''} days={shown.days} showStop={showGuideStop} select={setPlaceView} destination={shown.destination}
-        editing={{ add: () => addPlace(), change: changePlace, remove: removePlace, count: placeUses, addRecommendation,
-          applyGuide: (days, places) => {
+        editing={{ add: () => addPlace(), change: changePlace, remove: removePlace, count: placeUses, addRecommendation, linkPlace,
+          draft: newPlace?.place, draftError: newPlaceError, changeDraft: place => setNewPlace(previous => previous && { ...previous, place }), cancelDraft: cancelNewPlace, saveDraft: saveNewPlace,
+          applyGuide: (days, places, inputKey) => {
+            if (!canEdit || recovery || conflict || saveInFlight.current || pendingDayOrder || inputKey !== guideSnapshotKey(shown)) return false
             change({ days, places })
-            setGuideUndo({ days: shown.days, places: shown.places, revision: current.revision + 1 })
+            setGuideUndo({
+              ...structuredClone({ days: shown.days, places: shown.places }),
+              revision: current.revision + 1,
+              resultKey: guideSnapshotKey({ days, places, destination: shown.destination }),
+              committed: false,
+            })
+            return true
           } }} /></div>
       {placeView === null && <>
       <dialog ref={editorDialog} className="trip-edit-dialog motion-dialog trip-editor-tool-dialog" aria-label={editorTool === 'ai' ? 'AI 安排地點' : '旅程設定'} onCancel={event => {
         event.preventDefault()
         closeDialog(editorDialog.current)
-      }} onClose={() => {setEditorTool(null);if(openSettings)window.location.replace(tripLink(current.id))}} onClick={event => {
+      }} onClose={() => {if (shrinking) cancelDateChange();setEditorTool(null);if(openSettings)window.location.replace(tripLink(current.id))}} onClick={event => {
         if (event.target === event.currentTarget) closeDialog(editorDialog.current)
       }}>
       <div className="trip-editor-tools">
@@ -581,17 +696,29 @@ function TripWorkspace({ trip, isOwner, uid, editMode, openSettings, canEdit, ac
         } : undefined} /></div>}
       {isOwner && <div id="trip-editor-settings" hidden={editorTool !== 'settings'}><section className="panel trip-settings"><h2 className="trip-editor-tool-heading"><Settings2 size={20} aria-hidden="true" />旅程設定</h2>
       <TripSettingsFields value={shown} change={change} preparingCover={preparingCover} setPreparingCover={setPreparingCover}/>
+      {shrinking && <section className="trip-autosave" aria-label="縮短日期影響預覽">
+        <p>日期將縮短至 {scheduledDayCount} 天。以下天次保留在行程中，分帳日期維持原值。</p>
+        <ul>{affectedDays.map((item, index) => <li key={item.id}>
+          Day {scheduledDayCount + index + 1} · {tripDate(shown.startDate, scheduledDayCount + index)} · {item.stops.length} 個行程項目
+          {item.lodging.trim() ? ' · 有住宿資料' : ''}{item.notes.trim() ? ' · 有備註' : ''}
+        </li>)}</ul>
+        <button className="map" type="button" disabled={saving} onClick={cancelDateChange}>取消日期變更</button>
+      </section>}
       {saveStatus}
-      <button className="button" type="button" disabled={!dirty || saving || conflict || preparingCover} onClick={() => void save()}>
-        <Save size={17} aria-hidden="true" />{saving ? '儲存中' : '儲存旅程'}
+      <button className="button" type="button" disabled={!dirty || saving || conflict || preparingCover} onClick={() => void save(shrinking)}>
+        <Save size={17} aria-hidden="true" />{saving ? '儲存中' : shrinking ? '確認縮短並保留資料' : '儲存旅程'}
       </button>
-      {accountControl.account && <TripSharingSettings trip={current} account={accountControl.account} nicknames={nicknames ?? noTripNicknames}/>}</section></div>}
+      {accountControl.account && <TripSharingSettings trip={current} account={accountControl.account} nicknames={nicknames ?? noTripNicknames}/>}
+      <div className="actions">
+        <button className="map planner-card-delete" type="button" disabled={saving || deletingTrip} onClick={() => void removeTrip()}><Trash2 size={17}/>刪除旅程</button>
+        {deleteTripError && <p role="alert">{deleteTripError}</p>}
+      </div></section></div>}
       </div></dialog>
       <section className="panel planner-day"><DaySwipeStage editable trip={shown} index={dayIndex} choose={swipeDay}>
         <DayCover day={day} index={dayIndex} startDate={shown.startDate} places={shown.places} total={shown.days.length} />
-        <DayEditor direct={!editMode} key={day.id} days={shown.days} transfer={transferStop} navigation={<DayNavigation shown={shown} selected={day.id} choose={setSelected} reorder={canReorderDays ? ids => void saveDayOrder(ids) : undefined} editable orderMessage={dayOrderMessage} undoOrder={canUndoDayOrder ? undoDayOrder : undefined} ordering={!!pendingDayOrder} />} day={day} change={changeDay} places={shown.places} addPlace={addPlace} openPlace={openPlaces} editPlace={editPlaceFromStop} dayActions={<div className="actions planner-day-actions">
-          <button className="map planner-secondary" type="button" disabled={shown.days.length >= 60} onClick={() => addDay(shown.days.length)}><Plus size={16} />新增一天</button>
-          <button className="map planner-secondary" type="button" disabled={shown.days.length >= 60} onClick={() => addDay(dayIndex + 1)}>在這天後插入</button>
+        <DayEditor direct={!editMode} key={day.id} days={shown.days} transfer={transferStop} navigation={<DayNavigation shown={shown} selected={day.id} choose={setSelected} reorder={canReorderDays ? ids => void saveDayOrder(ids) : undefined} editable addDay={() => addDay(shown.days.length)} orderMessage={dayOrderMessage} undoOrder={canUndoDayOrder ? undoDayOrder : undefined} ordering={!!pendingDayOrder} />} day={day} change={changeDay} places={shown.places} addPlace={addPlace} openPlace={openPlaces} editPlace={editPlaceFromStop} dayActions={<div className="actions planner-day-actions">
+          <button className="map planner-secondary" type="button" disabled={shown.days.length >= maxTripDays} onClick={() => addDay(shown.days.length)}><Plus size={16} />新增一天</button>
+          <button className="map planner-secondary" type="button" disabled={shown.days.length >= maxTripDays} onClick={() => addDay(dayIndex + 1)}>在這天後插入</button>
           <button className="icon-button" type="button" aria-label="將這天往前移" disabled={dayIndex === 0} onClick={() => moveDay(-1)}><ArrowUp size={17} /></button>
           <button className="icon-button" type="button" aria-label="將這天往後移" disabled={dayIndex === shown.days.length - 1} onClick={() => moveDay(1)}><ArrowDown size={17} /></button>
           <button className="icon-button" type="button" aria-label="刪除這天" data-confirm-delete disabled={shown.days.length <= 1} onClick={removeDay}><Trash2 size={17} /></button>

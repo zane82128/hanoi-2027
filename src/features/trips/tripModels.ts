@@ -19,6 +19,19 @@ export interface TripStop {
   id: string; title: string; time: string; location: string; note: string
   placeId?: string; mapUrl?: string; category?: StopCategory
 }
+
+export function mergeStopForPlace(base: TripStop, edited: TripStop, latest: TripStop, placeId: string) {
+  if (latest.placeId !== base.placeId) return null
+  const merged = { ...latest, placeId }
+  const fields = ['title', 'time', 'location', 'note', 'mapUrl', 'category'] as const
+  for (const field of fields) {
+    if (edited[field] === base[field]) continue
+    if (latest[field] !== base[field] && latest[field] !== edited[field]) return null
+    if (edited[field] === undefined) Reflect.deleteProperty(merged, field)
+    else Object.assign(merged, { [field]: edited[field] })
+  }
+  return merged
+}
 export const placeCategories = {
   restaurant: '餐廳', attraction: '景點', lodging: '住宿', other: '其他',
 } as const
@@ -74,10 +87,30 @@ export function detachPlace(stop: TripStop, place: TripPlace): TripStop {
   if (location.mapUrl) next.mapUrl = location.mapUrl
   return next
 }
-export interface TripDay { id: string; title: string; lodging: string; notes: string; stops: TripStop[] }
+export interface TripDay { id: string; title: string; lodging: string; notes: string; stops: TripStop[]; stopOrder?: 'time' | 'manual' }
+
+export function parseStopTime(value: string) {
+  const match = /^([01]\d|2[0-3]):([0-5]\d)(?:\s*[-–—~～]\s*((?:[01]\d|2[0-3]):[0-5]\d))?$/.exec(value.trim())
+  if (!match) return null
+  const start = `${match[1]}:${match[2]}`
+  return { start, end: match[3] ?? '' }
+}
+
+export function orderedStops(day: TripDay) {
+  if (day.stopOrder === 'manual') return day.stops
+  return day.stops.map(stop => ({ stop, start: parseStopTime(stop.time)?.start ?? '99:99' }))
+    .sort((a, b) => a.start.localeCompare(b.start)).map(({ stop }) => stop)
+}
 export interface Trip {
   id: string; owner: string; title: string; destination: string; startDate: string; endDate?: string; coverUrl?: string; coverImage?: string
   sharing: Sharing; sharingVersion?: 2; days: TripDay[]; places: TripPlace[]; revision: number
+}
+
+export function guideSnapshotKey({ days, places, destination }: Pick<Trip, 'days' | 'places' | 'destination'>) {
+  return JSON.stringify([days, places, destination], (_key, value) =>
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]))
+      : value)
 }
 export function tripCoverSource(trip: Pick<Trip, 'coverImage' | 'coverUrl'>) {
   return typeof trip.coverImage === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(trip.coverImage)
@@ -113,11 +146,19 @@ export function parseTrip(id: string, data: unknown): Trip {
   })), id }
 }
 
+export const maxTripDays = 60
+
 export function tripDateRangeError(startDate: string, endDate?: string) {
+  if (startDate && tripDate(startDate, 0) !== startDate) return '請輸入有效的旅程日期。'
   if (!endDate) return ''
   if (!startDate) return '請先設定出發日期。'
   if (tripDate(startDate, 0) !== startDate || tripDate(endDate, 0) !== endDate) return '請輸入有效的旅程日期。'
   return endDate < startDate ? '結束日期不能早於出發日期。' : ''
+}
+
+export function tripDateRangeDays(startDate: string, endDate?: string) {
+  if (!endDate || tripDateRangeError(startDate, endDate)) return 1
+  return (Date.parse(`${endDate}T00:00:00Z`) - Date.parse(`${startDate}T00:00:00Z`)) / 86_400_000 + 1
 }
 
 export function tripDate(startDate: string, offset: number) {

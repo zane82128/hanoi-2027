@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
-const base='http://127.0.0.1:4187/'
+const base=process.env.TEST_APP_URL??'http://127.0.0.1:4187/'
 const browser=await chromium.launch()
 try {
   for(const width of [320,390,768,1440]){
@@ -24,6 +24,8 @@ try {
     await page.waitForFunction(()=>document.querySelector('input[aria-label="查看連結"]')?.value.includes('&view='))
     const original=await view.inputValue()
     const editor=panel.getByLabel('編輯連結',{exact:true})
+    assert.equal(await editor.inputValue(), '••••••••••••')
+    await panel.getByRole('button',{name:'顯示編輯連結'}).click()
     const oldEdit=await editor.inputValue()
     await panel.getByRole('button',{name:'重設連結'}).click()
     const confirmDialog = page.getByRole('dialog', {name:'確認操作'})
@@ -33,7 +35,9 @@ try {
     assert.equal(await panel.getByRole('button',{name:'重設連結'}).evaluate(node => document.activeElement === node), true)
     await panel.getByRole('button',{name:'重設連結'}).click()
     await confirmDialog.getByRole('button',{name:'確認',exact:true}).click()
-    await page.waitForFunction(old=>document.querySelector('input[aria-label="編輯連結"]')?.value!==old,oldEdit)
+    await page.waitForFunction(()=>document.querySelector('input[aria-label="編輯連結"]')?.value==='••••••••••••')
+    await panel.getByRole('button',{name:'顯示編輯連結'}).click()
+    assert.notEqual(await editor.inputValue(),oldEdit)
     await enabled.click()
     await page.waitForFunction(()=>document.querySelector('input[aria-label="查看連結"]')?.value==='')
     await enabled.click()

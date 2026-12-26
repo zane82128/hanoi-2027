@@ -61,9 +61,13 @@ export function PlacesPanel({ places, selected, select, days, showStop, editing,
   places: TripPlace[]; editRequest?: number; focusRequest?: number; selected: string; select: (id: string) => void; destination?: string
   days: TripDay[]; showStop: (dayId: string, stopId?: string) => void
   editing?: { add: () => void; change: (place: TripPlace) => void; remove: (place: TripPlace) => void; count: (id: string) => number
-    applyGuide: (days: TripDay[], places: TripPlace[]) => void; addRecommendation: (place: TripPlace, dayId: string) => void }
+    draft?: TripPlace; draftError?: string; changeDraft: (place: TripPlace) => void; cancelDraft: () => void; saveDraft: () => void
+    linkPlace: (placeId: string, dayId: string, stopId: string) => void
+    applyGuide: (days: TripDay[], places: TripPlace[], inputKey: string) => boolean; addRecommendation: (place: TripPlace, dayId: string) => void }
 }) {
-  const place = places.find(entry => entry.id === selected)
+  const draft = editing?.draft
+  const place = draft ?? places.find(entry => entry.id === selected)
+  const changePlace = draft ? editing?.changeDraft : editing?.change
   const [editorOpen, setEditorOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<GuideFilter>('all')
@@ -82,39 +86,44 @@ export function PlacesPanel({ places, selected, select, days, showStop, editing,
     const frame=requestAnimationFrame(()=>document.getElementById('guide-place-editor')?.scrollIntoView({block:'start'}))
     return ()=>cancelAnimationFrame(frame)
   },[editRequest])
-  const addButton = editing && <button type="button" className="button" aria-label="新增地點" title="新增地點" onClick={() => {setEditorOpen(true);editing.add();requestAnimationFrame(()=>document.getElementById('guide-place-editor')?.scrollIntoView({block:'start'}))}} disabled={places.length >= maxTripPlaces}><Plus size={18} />新增地點</button>
+  const addButton = editing && <button type="button" className="button" onClick={editing.add} disabled={!!draft || places.length >= maxTripPlaces}><Plus size={18} />新增地點</button>
   const heading = <h2 id="trip-guide-heading">旅程資料</h2>
   return <section className="panel trip-places" aria-labelledby="trip-guide-heading">
     {editing ? <TripGuideResearch heading={heading} addButton={addButton} days={days} places={places} destination={destination} apply={editing.applyGuide} /> : <div className="trip-places-heading">{heading}</div>}
     <label className="guide-search"><Search size={20} aria-hidden="true"/><input type="search" aria-label="搜尋地點" placeholder="搜尋地點、地區或地址" value={query} onChange={event=>setQuery(event.target.value)}/>{query && <button type="button" aria-label="清除搜尋" onClick={()=>setQuery('')}><X size={18}/></button>}</label>
     <div className="guide-filters" role="group" aria-label="地點分類">{guideFilters.map(({key,label,icon:Icon})=><button key={key} type="button" aria-pressed={filter===key} onClick={()=>setFilter(key)}><Icon size={17} aria-hidden="true"/>{label}</button>)}</div>
-    {!places.length && <p>{editing ? '新增景點或餐廳，或從每日行程連結已有的項目。' : '這趟旅程還沒有景點或餐廳介紹。'}</p>}
+    {!places.length && <div><p>{editing ? '新增景點或餐廳，或從每日行程連結已有的項目。' : '這趟旅程還沒有景點或餐廳介紹。'}</p>
+      {editing && !draft && <button type="button" className="map" onClick={editing.add}>新增第一個地點</button>}
+    </div>}
     {places.length > 0 && <GuideSections places={places} filter={filter} query={query} days={days} showStop={showStop}
       editPlace={editing ? id => {
         select(id)
         setEditorOpen(true)
         window.requestAnimationFrame(() => document.getElementById('guide-place-editor')?.scrollIntoView({ block: 'start' }))
-      } : undefined} addRecommendation={editing?.addRecommendation} />}
-    {editing && place && (editorOpen || !place.name) && <div id="guide-place-editor" className="trip-place-detail">
-      <div className="guide-editor-header"><h3>編輯地點</h3><button type="button" className="icon-button" aria-label="收合編輯地點" title="收合編輯地點" onClick={()=>setEditorOpen(false)}><X size={20}/></button></div>
+      } : undefined} addRecommendation={editing?.addRecommendation} linkPlace={editing?.linkPlace} />}
+    {editing && changePlace && place && (draft || editorOpen) && <div id="guide-place-editor" className="trip-place-detail">
+      <div className="guide-editor-header"><h3>{draft ? '新增地點' : '編輯地點'}</h3><button type="button" className="icon-button" aria-label={draft ? '取消新增地點' : '收合編輯地點'} onClick={draft ? editing.cancelDraft : () => setEditorOpen(false)}><X size={20}/></button></div>
       <PlacePhoto place={place} />
+      {draft && editing.draftError && <p role="alert">{editing.draftError}</p>}
       <div className="form-grid">
-        <label>地點名稱<input maxLength={120} value={place.name} onChange={e => editing.change({ ...place, name: e.target.value })} /></label>
-        <label>類別<select value={place.category} onChange={e => editing.change({ ...place, category: e.target.value as TripPlace['category'] })}>
+        <label>地點名稱<input required maxLength={120} value={place.name} onChange={e => changePlace({ ...place, name: e.target.value })} /></label>
+        <label>類別<select value={place.category} onChange={e => changePlace({ ...place, category: e.target.value as TripPlace['category'] })}>
           {Object.entries(placeCategories).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select></label>
-        {aiImportEnabled && <PlaceResearch key={place.id} place={place} change={editing.change} />}
+        {aiImportEnabled && <PlaceResearch key={place.id} place={place} change={changePlace} />}
         <label className="wide">簡短介紹<textarea maxLength={1200} value={place.description ?? ''}
-          onChange={e => editing.change({ ...place, description: e.target.value })} /></label>
+          onChange={e => changePlace({ ...place, description: e.target.value })} /></label>
         <label className="wide">相關網址<input type="url" maxLength={2048} value={place.websiteUrl ?? ''}
-          onChange={e => editing.change({ ...place, websiteUrl: e.target.value })} /></label>
-        <label className="wide">地址<input maxLength={160} value={place.address} onChange={e => editing.change({ ...place, address: e.target.value })} /></label>
-        <label className="wide">Google Maps 連結<input type="url" maxLength={2048} value={place.mapUrl} onChange={e => editing.change({ ...place, mapUrl: e.target.value })} /></label>
-        <label className="wide">圖片網址<input type="url" maxLength={2048} value={place.imageUrl} onChange={e => editing.change({ ...place, imageUrl: e.target.value, guidePhotoStatus: e.target.value.trim() ? 'confirmed' : 'pending', photoCreditUrl: '', photoSource: place.photoCreditUrl ? '' : place.photoSource })} /></label>
-        <label className="wide">照片來源<input maxLength={160} value={place.photoSource} onChange={e => editing.change({ ...place, photoSource: e.target.value })} /></label>
+          onChange={e => changePlace({ ...place, websiteUrl: e.target.value })} /></label>
+        <label className="wide">地址<input maxLength={160} value={place.address} onChange={e => changePlace({ ...place, address: e.target.value })} /></label>
+        <label className="wide">Google Maps 連結<input type="url" maxLength={2048} value={place.mapUrl} onChange={e => changePlace({ ...place, mapUrl: e.target.value })} /></label>
+        <label className="wide">圖片網址<input type="url" maxLength={2048} value={place.imageUrl} onChange={e => changePlace({ ...place, imageUrl: e.target.value, guidePhotoStatus: e.target.value.trim() ? 'confirmed' : 'pending', photoCreditUrl: '', photoSource: place.photoCreditUrl ? '' : place.photoSource })} /></label>
+        <label className="wide">照片來源<input maxLength={160} value={place.photoSource} onChange={e => changePlace({ ...place, photoSource: e.target.value })} /></label>
         <div className="wide actions">
           {(place.name.trim() || mapsLink(place.mapUrl)) && <MapLink query={[place.name, place.address].filter(Boolean).join(' ')} url={place.mapUrl} />}
-          <button type="button" className="map planner-card-delete" onClick={() => editing.remove(place)}><Trash2 size={16} />刪除地點</button>
+          {draft ? <><button type="button" className="map" onClick={editing.cancelDraft}>取消</button>
+            <button type="button" className="button" disabled={!place.name.trim()} onClick={editing.saveDraft}>儲存地點</button></>
+            : <button type="button" className="map planner-card-delete" onClick={() => editing.remove(place)}><Trash2 size={16} />刪除地點</button>}
           {editing.count(place.id) > 0 && <span>{editing.count(place.id)} 個行程項目使用此地點</span>}
         </div>
       </div>
@@ -143,6 +152,7 @@ interface GuideActions {
   showStop: (dayId: string, stopId?: string) => void
   editPlace?: (id: string) => void
   addRecommendation?: (place: TripPlace, dayId: string) => void
+  linkPlace?: (placeId: string, dayId: string, stopId: string) => void
 }
 
 function GuideSections({ places, filter, query, ...actions }: GuideActions & { places: TripPlace[]; filter: GuideFilter; query: string }) {
@@ -187,10 +197,13 @@ function GuideCard({ place, ...actions }: GuideActions & { place: TripPlace }) {
   </article>
 }
 
-function GuideDetails({ place, category, days, showStop, editPlace, addRecommendation, onClose, photoOrigin }: GuideActions & {
+function GuideDetails({ place, category, days, showStop, editPlace, addRecommendation, linkPlace, onClose, photoOrigin }: GuideActions & {
   place: TripPlace; category: string; onClose: () => void; photoOrigin: DOMRect | null
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const [linkTarget, setLinkTarget] = useState('')
+  const linkOptions = days.flatMap((day, index) => day.stops.filter(stop => !stop.placeId)
+    .map(stop => ({ dayId: day.id, stopId: stop.id, name: `Day ${index + 1} · ${stop.title}` })))
   function photoMotion(element: HTMLDialogElement, exiting: boolean) {
     const image = element.querySelector<HTMLImageElement>('.trip-guide-dialog-body img')
     if (!image || !photoOrigin?.width || matchMedia('(prefers-reduced-motion: reduce)').matches) return
@@ -262,6 +275,16 @@ function GuideDetails({ place, category, days, showStop, editPlace, addRecommend
         {website && <a className="map" href={website} target="_blank" rel="noreferrer">相關網站 <ArrowUpRight size={15} /></a>}
         {editPlace && <button type="button" className="map planner-secondary" onClick={() => go(() => editPlace(place.id))}>編輯地點</button>}
       </div>
+      {linkPlace && !place.guidePendingSuggestion && linkOptions.length > 0 && <div className="actions trip-guide-schedule">
+        <label>連結到行程 <select value={linkTarget} onChange={event => setLinkTarget(event.target.value)}>
+          <option value="">選擇日期與項目</option>
+          {linkOptions.map(({dayId, stopId, name}) => <option key={stopId} value={`${dayId}/${stopId}`}>{name}</option>)}
+        </select></label>
+        <button type="button" className="map" disabled={!linkTarget} onClick={() => {
+          const target = linkOptions.find(item => `${item.dayId}/${item.stopId}` === linkTarget)
+          if (target) go(() => linkPlace(place.id, target.dayId, target.stopId))
+        }}>連結</button>
+      </div>}
       </section>
       {(regionDays.length > 0 || linkedStops.length > 0) && <section className="trip-guide-visit">
         <h3><CalendarDays size={19} aria-hidden="true" /> 旅程安排</h3>

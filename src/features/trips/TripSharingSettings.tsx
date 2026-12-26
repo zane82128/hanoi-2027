@@ -9,17 +9,22 @@ import type { TripNicknames } from './tripCompanions'
 import type { Editor } from '../../services/sharedItinerary'
 import './tripSharing.css'
 
-function LinkRow({ label, description, url, children }: { label:string;description:string;url:string;children:React.ReactNode }) {
+function LinkRow({ label, description, url, children, masked = false }: { label:string;description:string;url:string;children:React.ReactNode;masked?:boolean }) {
   const [copied,setCopied]=useState(false)
+  const [revealed,setRevealed]=useState(false)
   return <section className="sharing-link-row">
     <h3>{label}</h3><p>{description}</p>
     <div className="companion-link">
-      <input aria-label={label} value={url} placeholder="連結已關閉" readOnly onFocus={event=>event.target.select()}/>
+      <input aria-label={label} value={masked && !revealed && url ? '••••••••••••' : url} placeholder="連結已關閉" readOnly onFocus={event=>event.target.select()}/>
       <button className="icon-button" type="button" aria-label={`複製${label}`} disabled={!url} onClick={async event=>{
         const input=event.currentTarget.parentElement?.querySelector('input')
-        try { await navigator.clipboard.writeText(url);setCopied(true) } catch {input?.focus();input?.select()}
+        try { await navigator.clipboard.writeText(url);setCopied(true) } catch {
+          setRevealed(true)
+          requestAnimationFrame(() => { input?.focus();input?.select() })
+        }
       }}><Copy size={18}/></button>
     </div>
+    {masked && url && <button type="button" className="map" onClick={() => setRevealed(value => !value)}>{revealed ? '隱藏編輯連結' : '顯示編輯連結'}</button>}
     {copied && <p role="status">已複製{label}</p>}
     {children}
   </section>
@@ -52,7 +57,7 @@ export default function TripSharingSettings({ trip, account, nicknames }: {trip:
       <LinkRow key={'view:'+settings.viewLinkToken} label="查看連結" description="點進來直接查看，不用登入" url={settings.viewLinkToken ? (settings.viewLinkToken===trip.id ? tripShareLink(trip.id) : shareUrl(trip.id,'view',settings.viewLinkToken)) : ''}>
         <label className="sharing-toggle"><input type="checkbox" checked={!!settings.viewLinkToken} disabled={busy} onChange={event=>void action(event.target.checked?'enableView':'disableView')}/>開啟查看連結</label>
       </LinkRow>
-      <LinkRow key={'edit:'+settings.editLinkToken} label="編輯連結" description="點進來登入 Google 後成為編輯者" url={shareUrl(trip.id,'edit',settings.editLinkToken)}>
+      <LinkRow key={'edit:'+settings.editLinkToken} label="編輯連結" description="點進來登入 Google 後成為編輯者" url={shareUrl(trip.id,'edit',settings.editLinkToken)} masked>
         <button type="button" className="map" disabled={busy} onClick={async()=>{if(await confirmAction('重設後舊編輯連結將失效，已加入的成員不受影響。確定重設？'))void action('rotateEdit')}}>重設連結</button>
       </LinkRow>
     </> : <p role="status">{settings===null?'分享設定正在等候遷移。':'正在讀取分享設定…'}</p>}

@@ -145,17 +145,22 @@ export async function heartbeat(tripId: string) {
 
 export function activitySummary(before: Trip, after: Trip) {
   const changes: string[] = []
-  if (before.days.map(day => day.id).join() !== after.days.map(day => day.id).join()) changes.push('調整日期或順序')
+  if (before.title !== after.title) changes.push('修改旅程名稱')
+  if (before.startDate !== after.startDate || before.endDate !== after.endDate ||
+    before.days.map(day => day.id).join() !== after.days.map(day => day.id).join()) changes.push('調整日期或順序')
   for (const day of after.days) {
     const previous = before.days.find(item => item.id === day.id)
     if (!previous) continue
     for (const stop of day.stops) {
       const old = previous.stops.find(item => item.id === stop.id)
       if (!old) changes.push(`新增 ${stop.title}`)
-      else if (JSON.stringify(old) !== JSON.stringify(stop)) changes.push(`修改 ${stop.title}`)
     }
     for (const stop of previous.stops) if (!day.stops.some(item => item.id === stop.id)) changes.push(`移除 ${stop.title}`)
-    if (previous.stops.map(stop => stop.id).join() !== day.stops.map(stop => stop.id).join() && previous.stops.length === day.stops.length) changes.push('調整行程順序')
+    if (previous.stopOrder !== day.stopOrder ||
+      (previous.stops.map(stop => stop.id).join() !== day.stops.map(stop => stop.id).join() &&
+        previous.stops.length === day.stops.length)) {
+      if (!changes.includes('調整行程順序')) changes.push('調整行程順序')
+    }
   }
   if (JSON.stringify(before.places) !== JSON.stringify(after.places)) changes.push('更新地點資料')
   if (before.sharing !== after.sharing) changes.push('修改分享權限')

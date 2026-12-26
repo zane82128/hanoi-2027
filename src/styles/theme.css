@@ -219,7 +219,6 @@ body:has(.trip-workspace) {background:var(--theme-bg);}
 .planner-main .trip-toolbar-popover {background:var(--theme-surface);border:1px solid var(--theme-border);border-radius:18px;box-shadow:var(--theme-shadow-lg);}
 .trip-toolbar-menu[data-variant=more] .trip-toolbar-popover {background:var(--theme-surface);border-radius:22px;}
 .trip-toolbar-menu[data-variant=more] .trip-toolbar-popover > :is(button,a),.trip-export-choices > button {background:var(--theme-surface-muted);}
-.trip-toolbar-menu[data-variant=more] .trip-toolbar-popover > button:has(svg.lucide-sparkles) {background:var(--theme-primary);color:white;}
 .trip-export-panel {background:var(--theme-surface);}
 .planner-main [role=alert] {color:var(--theme-danger);}
 .planner-main .ai-import,.planner-main .ai-place-schedule {background:var(--theme-surface);}

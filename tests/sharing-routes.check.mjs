@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { chromium, expect } from '@playwright/test'
-const base = 'http://127.0.0.1:4187/'
+const base = process.env.TEST_APP_URL ?? 'http://127.0.0.1:4187/'
 const browser = await chromium.launch()
 try {
   const owner = await browser.newPage({ viewport: { width: 1440, height: 900 } })
@@ -37,6 +37,10 @@ try {
   await createDialog.getByRole('button', { name: '建立旅程' }).click()
   assert.equal(await createDialog.getByLabel('結束日期').evaluate(input => input.validity.rangeUnderflow), true)
   await expect(createDialog).toBeVisible()
+  await createDialog.getByLabel('結束日期').fill('2027-04-11')
+  await createDialog.getByRole('button', { name: '建立旅程' }).click()
+  await expect(createDialog.getByText('旅程最多可設定 60 天。')).toBeVisible()
+  await expect(createDialog.getByRole('button', { name: '建立旅程' })).toBeEnabled()
   await createDialog.getByLabel('結束日期').fill('2027-02-14')
   await createDialog.getByLabel('上傳封面圖片').setInputFiles({
     name: 'cover.png', mimeType: 'image/png',
@@ -58,10 +62,11 @@ try {
     const {firestore,db}=await connection
     const trip = (await firestore.getDocFromServer(firestore.doc(db, 'trips', id))).data()
     if (trip.title !== 'Dual link browser fixture' || trip.destination !== '河內' || trip.startDate !== '2027-02-10'
-      || trip.endDate !== '2027-02-14' || trip.coverImage !== cover || trip.revision !== 1) throw Error('Creation settings were not saved in the initial write')
+      || trip.endDate !== '2027-02-14' || trip.coverImage !== cover || trip.revision !== 1
+      || trip.days.length !== 5 || new Set(trip.days.map(day => day.id)).size !== 5) throw Error('Creation settings and days were not saved in the initial write')
     await changeShareSettings(id,'enableView')
     const {viewLinkToken,editLinkToken}=(await firestore.getDocFromServer(firestore.doc(db,'tripShareSettings',id))).data()
-    return {id,viewLinkToken,editLinkToken}
+    return {id,viewLinkToken,editLinkToken,dayIds:trip.days.map(day=>day.id)}
   },{base,id,cover})
   await owner.goto(base + '#trips')
   const card = owner.locator('.dashboard-card').filter({ hasText: 'Dual link browser fixture' })
@@ -74,9 +79,52 @@ try {
   await endDate.fill('2027-02-09')
   await settings.getByRole('button', { name: '儲存旅程' }).click()
   await expect(settings.getByText('結束日期不能早於出發日期。')).toBeVisible()
+  const expandedCommit = /\/v1\/projects\/demo-hanoi\/databases\/[^/]+\/documents:commit(?:\?|$)/
+  let releaseCommit
+  let captureCommit
+  const heldCommit = new Promise(resolve => { captureCommit = resolve })
+  const allowCommit = new Promise(resolve => { releaseCommit = resolve })
+  await owner.route(expandedCommit, async route => {
+    captureCommit()
+    await allowCommit
+    await route.continue()
+  }, { times: 1 })
+  await endDate.fill('2027-02-15')
+  await settings.getByRole('button', { name: '儲存旅程' }).click()
+  try {
+    await Promise.race([heldCommit, owner.waitForTimeout(5000).then(() => { throw Error('Expansion commit was not intercepted') })])
+    await settings.getByLabel('目的地').fill('河內與近郊')
+  } finally {
+    releaseCommit()
+  }
+  await expect(settings.getByText(/^已儲存 /)).toBeVisible()
+  async function readTrip() {
+    return owner.evaluate(async ({base,id})=>{
+      const {firestore,db}=await (await import(base+'src/services/sharedItinerary.ts')).connection
+      const {days,endDate,destination,revision}=(await firestore.getDocFromServer(firestore.doc(db,'trips',id))).data()
+      return {dayIds:days.map(day=>day.id),endDate,destination,revision}
+    },{base,id})
+  }
+  const expanded = await readTrip()
+  assert.equal(expanded.destination, '河內與近郊')
+  assert.equal(expanded.dayIds.length, 6)
+  assert.deepEqual(expanded.dayIds.slice(0, 5), fixture.dayIds)
+  await endDate.fill('2027-02-13')
+  const impact = settings.getByRole('region', { name: '縮短日期影響預覽' })
+  await expect(impact).toContainText('Day 6')
+  assert.equal((await readTrip()).endDate, '2027-02-15')
+  await impact.getByRole('button', { name: '取消日期變更' }).click()
+  await expect(endDate).toHaveValue('2027-02-15')
+  await endDate.fill('2027-02-13')
+  await settings.getByRole('button', { name: '確認縮短並保留資料' }).click()
+  await expect(settings.getByText(/^已儲存 /)).toBeVisible()
+  const shrunk = await readTrip()
+  assert.equal(shrunk.endDate, '2027-02-13')
+  assert.deepEqual(shrunk.dayIds, expanded.dayIds)
   await endDate.fill('2027-02-15')
   await settings.getByRole('button', { name: '儲存旅程' }).click()
   await expect(settings.getByText(/^已儲存 /)).toBeVisible()
+  assert.deepEqual((await readTrip()).dayIds, expanded.dayIds)
   await owner.goto(base + '#trips')
   await expect(card).toContainText(/2月15日.*6 天/)
   const view=base+'?trip='+fixture.id+'&view='+fixture.viewLinkToken

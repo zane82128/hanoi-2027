@@ -3,23 +3,46 @@ import { Sparkles, Ellipsis, ImagePlus, RefreshCw, X } from 'lucide-react'
 import { AiRateLimitError, aiImportEnabled, researchTripPlaces, verifyGuideSources, type GuideMatch } from '../../services/aiImport'
 import TripToolbarMenu from '../trips/TripToolbarMenu'
 import ExternalGuideImport from './ExternalGuideImport'
-import { httpsLink, type TripDay, type TripPlace } from '../trips/trips'
+import { guideSnapshotKey, httpsLink, type TripDay, type TripPlace } from '../trips/trips'
 import { collectGuideCandidates, localGuideTopics, mergeGuideMatches, type Candidate } from './guideInventory'
+
+const genericFood = /^(河粉|越南河粉|咖啡|越南咖啡|蛋咖啡|奶茶|春捲|法國麵包|pho|phở|coffee|egg coffee|banh mi|bánh mì)$/iu
+
+function selectGuideChanges(preview: { days: TripDay[]; places: TripPlace[] }, days: TripDay[], places: TripPlace[], excluded: ReadonlySet<string>) {
+  const proposed = new Map(preview.places.map(place => [place.id, place]))
+  const original = new Map(places.map(place => [place.id, place]))
+  const accepted = [...preview.places.filter(place => !excluded.has(place.id) || original.has(place.id))
+    .map(place => excluded.has(place.id) ? original.get(place.id)! : place),
+  ...places.filter(place => !proposed.has(place.id) && excluded.has(place.id))]
+  const selectedDays = days.map(day => {
+      const next = preview.days.find(item => item.id === day.id)
+      return { ...day, stops: day.stops.map(stop => {
+        const proposedStop = next?.stops.find(item => item.id === stop.id)
+        if (!proposedStop || (proposedStop.placeId && excluded.has(proposedStop.placeId))
+          || (stop.placeId && excluded.has(stop.placeId))) return stop
+        return proposedStop
+      }) }
+  })
+  const acceptedIds = new Set(accepted.map(place => place.id))
+  const linkedIds = new Set(selectedDays.flatMap(day => day.stops.map(stop => stop.placeId)))
+  return { days: selectedDays, places: [...accepted, ...places.filter(place => !acceptedIds.has(place.id) && linkedIds.has(place.id))] }
+}
 
 export default function TripGuideResearch({ days, places, destination, apply, heading, addButton }: {
   heading: ReactNode; addButton: ReactNode
-  days: TripDay[]; places: TripPlace[]; destination: string; apply: (days: TripDay[], places: TripPlace[]) => void
+  days: TripDay[]; places: TripPlace[]; destination: string; apply: (days: TripDay[], places: TripPlace[], inputKey: string) => boolean
 }) {
   const request = useRef<AbortController | null>(null)
   const [mode, setMode] = useState<'organize' | 'photos' | null>(null)
-  const [preview, setPreview] = useState<{ days: TripDay[]; places: TripPlace[] } | null>(null)
+  const [preview, setPreview] = useState<{ days: TripDay[]; places: TripPlace[]; inputKey: string } | null>(null)
+  const [excluded, setExcluded] = useState<Set<string>>(new Set())
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [externalOpen,setExternalOpen]=useState(false)
-  const guideInput = JSON.stringify([days, places, destination])
+  const guideInput = guideSnapshotKey({ days, places, destination })
+  const stalePreview = preview !== null && preview.inputKey !== guideInput
   useEffect(() => {
     request.current?.abort('itinerary-changed')
-    setPreview(null)
   }, [guideInput])
   useEffect(() => () => request.current?.abort(), [])
 
@@ -151,7 +174,14 @@ export default function TripGuideResearch({ days, places, destination, apply, he
         progress()
       }
       signal.throwIfAborted()
-      if (workingDays !== days || workingPlaces !== places) setPreview({ days: workingDays, places: workingPlaces })
+      if (workingDays !== days || workingPlaces !== places) {
+        const destinationName = destination.trim().toLocaleLowerCase()
+        const existing = new Set(places.map(place => place.id))
+        setExcluded(new Set(workingPlaces.filter(place => !existing.has(place.id) &&
+          (place.name.trim().toLocaleLowerCase() === destinationName || genericFood.test(place.name.trim())))
+          .map(place => place.id)))
+        setPreview({ days: workingDays, places: workingPlaces, inputKey: guideInput })
+      }
       progress(capped ? '已達地點數量上限。請確認預覽。' : '整理完成，請確認預覽。')
     } catch {
       if (!signal.aborted) setMessage('無法完成整理，請稍後再試。')
@@ -194,6 +224,7 @@ export default function TripGuideResearch({ days, places, destination, apply, he
     </section>}
     {preview && <section className="panel" aria-label="AI 整理預覽">
       <h3>AI 整理預覽</h3>
+      {stalePreview && <p role="alert">行程或地點已有更新，請重新整理後再套用。</p>}
       <p>套用前，原本的行程和地點資料會保留。</p>
       {preview.days.some((day, index) => JSON.stringify(day.stops) !== JSON.stringify(days[index]?.stops)) &&
         <p>套用時也會更新行程項目與地點資料的關聯。</p>}
@@ -206,10 +237,36 @@ export default function TripGuideResearch({ days, places, destination, apply, he
           { name: '刪除', entries: places.filter(place => !after.has(place.id)) },
         ]
         return groups.map(group => <div key={group.name}><h4>{group.name}（{group.entries.length}）</h4>
-          {group.entries.length > 0 && <ul>{group.entries.map(place => <li key={place.id}>{place.name}</li>)}</ul>}</div>)
+          {group.entries.length > 0 && <ul>{group.entries.map(place => {
+            const sources = preview.days.flatMap(day => day.stops.filter(stop => stop.placeId === place.id).map(stop => stop.title))
+            return <li key={place.id}><label>
+              <input type="checkbox" checked={!excluded.has(place.id)} onChange={event => {
+                const checked = event.target.checked
+                setExcluded(previous => {
+                  const next = new Set(previous)
+                  if (checked) next.delete(place.id)
+                  else next.add(place.id)
+                  return next
+                })
+              }}/>
+              {place.name} · {place.guideStatus === 'confirmed' ? '來源已核對' : '待確認'}
+              {sources.length > 0 && <small> · {sources.join('、')}</small>}
+            </label></li>
+          })}</ul>}</div>)
       })()}
       <div className="actions">
-        <button className="button" type="button" onClick={() => { apply(preview.days, preview.places); setPreview(null); setMessage('已套用整理結果。') }}>套用</button>
+        <button className="button" type="button" disabled={stalePreview} onClick={() => {
+          if (preview.inputKey !== guideInput) return
+          const selected = selectGuideChanges(preview, days, places, excluded)
+          if (JSON.stringify([selected.days, selected.places]) !== JSON.stringify([days, places])) {
+            if (!apply(selected.days, selected.places, preview.inputKey)) {
+              setMessage('旅程目前無法套用，請確認最新資料後重試。')
+              return
+            }
+            setMessage('已套用整理結果。')
+          }
+          setPreview(null)
+        }}>套用</button>
         <button className="map" type="button" onClick={() => { setPreview(null); setMessage('已取消整理。') }}>取消預覽</button>
       </div>
     </section>}
@@ -219,7 +276,7 @@ export default function TripGuideResearch({ days, places, destination, apply, he
         return candidate ? [{ candidate, match: { ...entry, name: candidate.kind === 'recommendation' && entry.name ? entry.name : candidate.name, index: 0 } }] : []
       })
       const result = mergeGuideMatches(matches, days, places)
-      if (result.count) apply(result.days, result.places)
+      if (result.count && !apply(result.days, result.places, guideInput)) return { ...result, count: 0 }
       return result
     }} />
     {message && <p role="status">{message}</p>}

@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { ArrowRight, ChevronRight, Clock3, MapPin, CalendarDays, Ellipsis, Share2, Settings2, Plus, Sparkles, Trash2, X } from 'lucide-react'
 import { sharedEnabled, type Editor } from '../../services/sharedItinerary'
 import { createTrip, deleteTrip, emptyDay, tripLink, watchOwnedTrips, tripDateRangeError, tripEndDate, tripShareLink, watchFavoriteIds, watchTrip, setTripFavorite, tripCoverSource, type Trip } from './trips'
+import { maxTripDays, tripDateRangeDays } from './tripModels'
 import AiTripImport from '../ai/AiTripImport'
 import { aiImportEnabled } from '../../services/aiImport'
 import { backfillMemberContact, watchMemberships } from './tripCompanions'
@@ -107,10 +108,16 @@ function NewTripDialog({ uid, actionsTarget, beforeOpen, children }: {
       setCreateError(dateError)
       return
     }
+    const dayCount = tripDateRangeDays(settings.startDate, settings.endDate)
+    if (dayCount > maxTripDays) {
+      setCreateError('旅程最多可設定 60 天。')
+      return
+    }
     setCreating(true)
     setCreateError('')
     try {
-      const id = await createTrip(uid, settings.title, { ...settings, days: [emptyDay()] })
+      const days = Array.from({ length: dayCount }, emptyDay)
+      const id = await createTrip(uid, settings.title, { ...settings, days })
       closeDialog(dialog, () => { window.location.hash = tripLink(id) })
     } catch {
       setCreateError('無法建立旅程，請稍後再試。')

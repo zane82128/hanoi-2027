@@ -173,3 +173,5 @@ html:has(dialog[open]) { overflow:hidden; overscroll-behavior:none; }
 .trip-confirm-dialog .actions {justify-content:flex-end;}
 .button.trip-confirm-danger {background:#8b3029;color:white;border-color:#8b3029;}
 .trip-edit-danger {padding-top:.8rem;border-top:1px solid var(--theme-border);}
+.trip-stop-sort { display:flex; align-items:center; justify-content:flex-end; gap:.5rem; margin:.5rem 0; color:var(--theme-text-muted); font-size:.875rem; }
+.trip-stop-sort select { min-height:44px; max-width:100%; width:auto; }

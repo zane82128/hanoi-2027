@@ -94,7 +94,20 @@ export function TripCompanions({ trip, account, owner, member, nicknames, retryN
   const ownerPresence = presence.find(entry=>entry.uid===trip.owner)
   const ownerName = nicknames?.get(trip.owner) || (owner ? account.displayName || account.email : ownerPresence?.name || '旅程建立者')
   const people = [{uid: trip.owner, name: ownerName, photo: owner ? account.photoURL || '' : ownerPresence?.photo || ''}, ...members.map(person => ({ ...person, name: nicknames?.get(person.uid) || person.name }))]
-  const events = activities.map(item=>({key:item.id,name:item.name,summary:item.summary,at:item.at?.toMillis()??0}))
+  const groups: { key: string; actor: string; name: string; summary: string; at: number; count: number }[] = []
+  for (const item of activities) {
+    const at = item.at?.toMillis() ?? 0
+    const last = groups.at(-1)
+    if (last?.actor === item.actor && last.summary === '更新旅程內容' && item.summary === last.summary
+      && at && last.at - at <= 5 * 60_000) {
+      last.count++
+    } else {
+      groups.push({ key: item.id, actor: item.actor, name: item.name, summary: item.summary, at, count: 1 })
+    }
+  }
+  const events = groups.map(group => ({
+    ...group, summary: group.count > 1 ? `編輯了行程（${group.count} 次儲存）` : group.summary,
+  }))
   function online(uid: string) { return presence.some(entry=>entry.uid===uid && !!entry.at && now-entry.at.toMillis()<90000) }
   function open() {setOpened(true);setError('');dialog.current?.showModal()}
   return <>

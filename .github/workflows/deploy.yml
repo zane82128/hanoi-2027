@@ -32,6 +32,9 @@ jobs:
           VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
           VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
           VITE_AI_IMPORT_URL: ${{ vars.VITE_AI_IMPORT_URL }}
+      - name: Record deployed version
+        run: |
+          node -e 'require("node:fs").writeFileSync("dist/version.json", JSON.stringify({ commit: process.env.GITHUB_SHA, runId: process.env.GITHUB_RUN_ID, runAttempt: process.env.GITHUB_RUN_ATTEMPT }) + "\n")'
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
