@@ -1,12 +1,31 @@
 # HANOI 2027 維護指引
 
-- 專案目錄與常見修改位置見 README.md。功能模組位於 src/features，API 連線位於 src/services，Worker 按 ai、guide、auth 分類。
+適用於本 repo 的所有 Agent。產品介面稱「我的旅程」，內文用繁體中文並保留原文地名。
 
-- 正式旅程使用 Firestore 的 `trips` 集合。HANOI 2027 為 `trips/Hanoi2027PublicTrip1`。原始六天 JSON 和 `src/data/trip.ts` 提供本機預覽及河內旅遊資料。`src/app/App.tsx` 管理入口，`src/features/trips/Planner.tsx` 提供查看及編輯模式。
-- `src/features/budget/Budget.tsx` 維護預算與版本化 JSON 格式。`src/shared/storage.ts` 負責瀏覽器儲存。預算以每筆指定的人數計算。手動匯率表示 1 TWD 等於多少 VND。
-- `src/services/sharedItinerary.ts` 使用 Firebase Google 登入與 Firestore 即時同步，儲存時以交易檢查版本。`firestore.rules` 開放公開查閱，允許已驗證的 Google 使用者編輯，並檢查更新版本。Vite 變數只放 Firebase 的公開 Web 設定。
-- AI 匯入由 `src/features/ai/AiTripImport.tsx` 與 `worker/index.mjs` 負責。前端僅使用 Worker URL，Groq API Key 必須存為 Worker secret。未確認預覽前不寫入旅程。
-- 時間軸時間可省略，未確認欄位用 `null`，未決定的店家清單可保持空陣列。標示暫定交通安排。
-- 採用繁體中文內文及原文地名，保留攝影、留白與清楚的行程資訊。確保互動元件有鍵盤焦點及至少 44px 的觸控區。
-- 靜態素材透過 `import.meta.env.BASE_URL` 取用。使用 WebP 並保留替代文字、載入失敗提示和授權紀錄。
-- 執行 `npm run lint`、`npm run build` 和 `npm test`。公開建立 repo 或推送旅遊資料前，先取得使用者確認。
+## 按任務讀取
+
+| 要找什麼 | 文件 |
+|---|---|
+| 本機啟動、架構入口、部署指令 | [README](README.md) |
+| 需求、流程與驗收條件 | [PRD](docs/PRD.md) |
+| 視覺與互動、設計稿交付 | [DESIGN](docs/DESIGN.md) |
+| 已定案的取捨與歷史變更 | [DECISIONS](docs/DECISIONS.md) |
+| 工作優先序與開放問題 | [TASKS](docs/TASKS.md) |
+| 目前版本與跨工具交接 | [HANDOFF](docs/HANDOFF.md) |
+| 測試方式、證據與未驗證項目 | [QA](docs/QA.md) |
+
+先讀本檔及 HANDOFF，再讀與任務直接相關的段落。先查 Git 狀態和實際程式碼。遇到已核准需求、設計稿與實作不一致，記錄差異並向擁有者確認需要改變的決策。
+
+## 維護約束
+
+- 依擁有者既有工作方式在 main 分階段做可獨立建置的 commit。保留既有未提交內容，僅納入本次範圍。推送 main 會啟動正式前端部署，依當次授權執行。公開建立 repo 或推送旅遊資料前先取得使用者確認。
+- Firebase 專案維持 Spark。權限變更驗證 Firestore Security Rules 及實際角色，詳 [DECISIONS](docs/DECISIONS.md#d-01-分享權限)。Vite 只放公開 Firebase Web 設定，AI 與同步憑證存 Worker secrets。AI 產物先預覽再套用。
+- Firestore 的 `trips` 是正式旅程來源。原始六天 JSON 和 `src/data/trip.ts` 提供河內旅遊資料及本機預覽。時間可省略，未知旅遊欄位沿用資料型別的 `null` 或空陣列，暫定交通要標示。
+- `src/features/budget/Budget.tsx` 與 `src/shared/storage.ts` 維護瀏覽器本機預算與版本化備份。舊河內預算以每筆指定人數計算，手動匯率為 1 TWD 等於多少 VND。旅程共用分帳位於 `src/features/split/`。
+- 靜態素材使用 `import.meta.env.BASE_URL`，延用 WebP、替代文字、載入失敗處理和授權紀錄。使用既有設計與至少 44px 的觸控區、可見鍵盤焦點。
+
+## Skills、工具與驗證
+
+按任務讀取適用的 SKILL.md。規格用 product-planning，換 Session 用 agent-handoff，故障用 systematic-debugging，重要改動用對應設計、審查與驗證技能。組合技能時按工作順序使用。只呼叫有助於本次工作的 MCP，回報實際使用的工具。
+
+程式碼修改跑 lint、build、既有 Playwright 和受影響的專項測試。重大 UI 變更使用 Playwright MCP 檢查桌面、手機與實際互動。執行效能或瀏覽器診斷時使用 Chrome DevTools MCP，工具缺席時記錄實際採用的方法。僅改文件時查連結、前後一致性與 Git 範圍。驗證結果依 [QA](docs/QA.md) 寫明版本、範圍和缺口。
