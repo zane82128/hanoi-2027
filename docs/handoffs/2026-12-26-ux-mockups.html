@@ -1,0 +1,210 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8">
+<title>Journey App UX 示意圖 360×780</title><style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Noto Sans TC','PingFang TC','Microsoft JhengHei',sans-serif}
+body{background:#26332c;padding:28px;display:flex;flex-wrap:wrap;gap:28px}
+figure{display:flex;flex-direction:column;gap:10px}
+figcaption{color:#f2ead8;font-size:15px;font-weight:700;letter-spacing:.04em}
+figcaption small{display:block;color:#b9c6bb;font-weight:400;font-size:12px;margin-top:2px}
+.phone{width:360px;height:780px;border-radius:36px;overflow:hidden;position:relative;background:linear-gradient(180deg,#dfe8dd 0%,#eef0e2 34%,#f6f1e2 62%,#f3ecd9 100%);box-shadow:0 18px 44px rgba(0,0,0,.45);color:#23352b}
+.mountains{position:absolute;top:0;left:0;right:0;height:230px;opacity:.55}
+.status{position:relative;display:flex;justify-content:space-between;padding:14px 24px 4px;font-size:12px;color:#38503f;font-weight:600}
+.head{position:relative;padding:10px 22px 0}
+.kicker{font-size:11px;letter-spacing:.28em;color:#5b7263}
+h1{font-family:'Noto Serif TC','Songti TC',serif;font-size:27px;color:#173b2a;margin-top:2px}
+.sub{font-size:12.5px;color:#5b7263;margin-top:3px}
+.surface{position:absolute;left:0;right:0;bottom:0;top:150px;background:rgba(251,247,234,.94);border-radius:28px 28px 0 0;padding:18px 20px 86px;overflow:hidden}
+.surface.tall{top:118px}
+.tabs{display:flex;gap:6px;background:#e6e2cf;border-radius:999px;padding:4px;margin-bottom:14px}
+.tabs span{flex:1;text-align:center;font-size:13px;padding:8px 0;border-radius:999px;color:#5b7263}
+.tabs .on{background:#1f4d3a;color:#f6f1e2;font-weight:700}
+.dayrow{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.dayrow b{font-family:'Noto Serif TC',serif;font-size:18px;color:#173b2a}
+.dayrow span{font-size:12px;color:#5b7263}
+.seg{display:flex;background:#e9e4d0;border:1px solid #d8d0b4;border-radius:999px;padding:3px;margin:10px 0 4px}
+.seg span{flex:1;text-align:center;font-size:13px;padding:9px 0;border-radius:999px;color:#5b7263;min-height:38px}
+.seg .on{background:#1f4d3a;color:#fff;font-weight:700;box-shadow:0 2px 8px rgba(31,77,58,.35)}
+.hint{font-size:11.5px;color:#7a8a7c;margin:6px 2px 10px;line-height:1.5}
+.timeline{position:relative;margin-top:8px;padding-left:64px}
+.timeline:before{content:'';position:absolute;left:52px;top:8px;bottom:8px;width:2px;background:linear-gradient(#b9c6ae,#d8d0b4)}
+.item{position:relative;padding:11px 0;border-bottom:1px solid #e7dfc8}
+.item:before{content:'';position:absolute;left:-17px;top:18px;width:9px;height:9px;border-radius:50%;background:#fbf7ea;border:2.5px solid #1f4d3a}
+.item .t{position:absolute;left:-64px;top:12px;width:44px;text-align:right;font-size:12px;font-weight:700;color:#1f4d3a;line-height:1.35}
+.item .t small{display:block;color:#8a9a8c;font-weight:400;font-size:10.5px}
+.item b{font-size:15.5px;color:#22392c}
+.item p{font-size:12px;color:#71816f;margin-top:2px}
+.chip{display:inline-block;font-size:10.5px;background:#e3ead9;color:#31573f;border-radius:999px;padding:2px 8px;margin-left:6px;vertical-align:2px}
+.handle{position:absolute;right:2px;top:50%;transform:translateY(-50%);color:#9db09e;font-size:18px;letter-spacing:2px;padding:12px 6px}
+.warn{background:#f7ecd2;border:1px solid #e2cf9e;color:#6d5716;border-radius:14px;padding:11px 13px;font-size:12.5px;line-height:1.55;margin:10px 0}
+.warn b{color:#54430f}
+.btn{display:block;width:100%;text-align:center;background:#1f4d3a;color:#f6f1e2;font-weight:700;font-size:15px;padding:15px;border-radius:999px;margin-top:12px;min-height:50px}
+.btn.ghost{background:transparent;color:#1f4d3a;border:1.5px solid #1f4d3a}
+.btn.danger{background:#8c3b2e}
+label{font-size:12.5px;color:#5b7263;display:block;margin:14px 0 6px;font-weight:600}
+.field{background:#fffdf4;border:1.5px solid #d8d0b4;border-radius:14px;padding:14px;font-size:16px;color:#22392c;min-height:52px}
+.field.focus{border-color:#1f4d3a;box-shadow:0 0 0 3px rgba(31,77,58,.16)}
+.field small{color:#8a9a8c;font-size:12px}
+.duo{display:flex;gap:10px}.duo>div{flex:1}
+.dur{display:flex;gap:7px;margin-top:9px;flex-wrap:wrap}
+.dur span{font-size:12.5px;border:1.5px solid #c9d2bd;color:#31573f;border-radius:999px;padding:8px 13px;min-height:36px}
+.dur .on{background:#1f4d3a;color:#fff;border-color:#1f4d3a;font-weight:700}
+.legacy{background:#f1ead6;border:1.5px dashed #c4b586;border-radius:14px;padding:12px 14px;font-size:13px;line-height:1.6;color:#5d532f}
+.legacy b{color:#433a1c}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fbf7ea;border-radius:26px 26px 0 0;padding:14px 22px 92px;box-shadow:0 -12px 34px rgba(35,53,43,.25)}
+.grab{width:44px;height:5px;border-radius:99px;background:#d8d0b4;margin:0 auto 14px}
+.sheet h2{font-family:'Noto Serif TC',serif;font-size:20px;color:#173b2a}
+.impact{margin:12px 0;border-top:1px solid #e7dfc8}
+.impact div{display:flex;justify-content:space-between;padding:10px 2px;border-bottom:1px solid #e7dfc8;font-size:13.5px}
+.impact b{color:#8c3b2e}
+.radio{display:flex;gap:11px;align-items:flex-start;border:1.5px solid #d8d0b4;border-radius:16px;padding:13px 14px;margin-top:10px;font-size:13.5px;line-height:1.5}
+.radio.sel{border-color:#1f4d3a;background:#eef3e4}
+.dot{flex:none;width:20px;height:20px;border-radius:50%;border:2px solid #9db09e;margin-top:1px;position:relative}
+.sel .dot{border-color:#1f4d3a}.sel .dot:after{content:'';position:absolute;inset:3px;border-radius:50%;background:#1f4d3a}
+.radio small{display:block;color:#71816f;font-size:12px}
+.row{display:flex;align-items:center;gap:12px;padding:15px 2px;border-bottom:1px solid #e7dfc8;min-height:64px}
+.row .ic{flex:none;width:40px;height:40px;border-radius:13px;background:#e3ead9;display:flex;align-items:center;justify-content:center;font-size:18px}
+.row b{font-size:15px;color:#22392c;display:block}
+.row p{font-size:12px;color:#71816f;margin-top:2px;line-height:1.45}
+.row .act{margin-left:auto;flex:none;color:#1f4d3a;font-weight:700;font-size:13px;border:1.5px solid #1f4d3a;border-radius:999px;padding:9px 14px;min-height:40px}
+.nav{position:absolute;left:0;right:0;bottom:0;height:72px;background:rgba(251,247,234,.97);border-top:1px solid #e0d7ba;display:flex;padding-bottom:14px}
+.nav span{flex:1;text-align:center;font-size:11.5px;color:#7a8a7c;padding-top:12px}
+.nav span i{display:block;font-style:normal;font-size:19px;margin-bottom:2px}
+.nav .on{color:#1f4d3a;font-weight:700}
+.fab{position:absolute;right:20px;bottom:92px;background:#1f4d3a;color:#f6f1e2;font-weight:700;font-size:14px;padding:14px 20px;border-radius:999px;box-shadow:0 10px 24px rgba(31,77,58,.4);min-height:50px}
+.kb{position:absolute;left:0;right:0;bottom:0;background:#d9ddd2;padding:10px 8px 26px}
+.kb .keys{display:grid;grid-template-columns:repeat(10,1fr);gap:6px}
+.kb span{background:#fff;border-radius:7px;text-align:center;padding:11px 0;font-size:14px;box-shadow:0 1px 2px rgba(0,0,0,.18)}
+.kb .wide{grid-column:span 5}
+.safe{position:absolute;left:0;right:0;bottom:0;height:22px;display:flex;justify-content:center}
+.safe i{width:134px;height:5px;border-radius:99px;background:#40534a;margin-top:8px}
+.amount{font-size:34px;font-weight:800;color:#173b2a;text-align:center;padding:8px 0 2px}
+.amount small{font-size:15px;color:#71816f}
+.note{font-size:12px;color:#71816f;line-height:1.6;background:#f1ead6;border-radius:13px;padding:11px 13px;margin-top:12px}
+</style></head>
+<body><figure><figcaption>1A 排序切換（推薦）<small>Day 標題下 segmented control · PD-01</small></figcaption>
+<div class="phone" data-name="1A-sort-segmented"><svg class="mountains" viewBox="0 0 360 230" preserveAspectRatio="none">
+<path d="M0,150 L70,70 L130,125 L205,45 L275,120 L360,60 L360,230 L0,230 Z" fill="#9db8a4"/>
+<path d="M0,185 L90,105 L165,165 L245,90 L360,160 L360,230 L0,230 Z" fill="#6f937c" opacity=".75"/>
+<ellipse cx="180" cy="150" rx="230" ry="34" fill="#f4f1e2" opacity=".65"/>
+<ellipse cx="90" cy="195" rx="200" ry="30" fill="#f8f4e6" opacity=".8"/></svg>
+<div class="status"><span>9:41</span><span>Journey App</span><span>5G ▰</span></div>
+<div class="head"><div class="kicker">HANOI · DAY 1</div><h1>抵達河內</h1><div class="sub">2027 年 4 月 1 日（四）· 共 4 個行程</div></div><div class="surface"><div class="tabs"><span class="on">Day 1 · 4/1</span><span>Day 2 · 4/2</span><span>Day 3 · 4/3</span><span>＋</span></div>
+ <div class="dayrow"><b>當日行程</b><span>當日設定 ›</span></div>
+ <div class="seg"><span class="on">◷ 依時間排序</span><span>⠿ 手動排序</span></div>
+ <div class="hint">預設依開始時間自動排序；無時間項目排在最後。模式以「天」為單位記憶。</div>
+ 
+<div class="timeline">
+ <div class="item"><span class="t">09:00<small>抵達</small></span><b>抵達河內機場</b><span class="chip">交通</span><p>入境、換匯、叫車</p></div>
+ <div class="item"><span class="t">10:30<small>–11:30</small></span><b>還劍湖散步</b><span class="chip">景點</span><p>玉山祠、紅橋</p></div>
+ <div class="item"><span class="t">12:30</span><b>午餐 · 河粉</b><span class="chip">餐飲</span><p>老城區</p></div>
+ <div class="item"><span class="t">未定</span><b>買伴手禮</b><span class="chip">購物</span><p>無時間項目排在當天最後</p></div>
+</div></div><div class="fab">＋ 新增行程</div><div class="nav"><span class="on"><i>🧭</i>行程</span><span class=""><i>📍</i>資料</span><span class=""><i>🧾</i>分帳</span><span class=""><i>•••</i>更多</span></div><div class="safe"><i></i></div></div></figure><figure><figcaption>1B 手動排序模式<small>拖曳把手＋切回時間排序警告 · PD-01</small></figcaption>
+<div class="phone" data-name="1B-manual-drag"><svg class="mountains" viewBox="0 0 360 230" preserveAspectRatio="none">
+<path d="M0,150 L70,70 L130,125 L205,45 L275,120 L360,60 L360,230 L0,230 Z" fill="#9db8a4"/>
+<path d="M0,185 L90,105 L165,165 L245,90 L360,160 L360,230 L0,230 Z" fill="#6f937c" opacity=".75"/>
+<ellipse cx="180" cy="150" rx="230" ry="34" fill="#f4f1e2" opacity=".65"/>
+<ellipse cx="90" cy="195" rx="200" ry="30" fill="#f8f4e6" opacity=".8"/></svg>
+<div class="status"><span>9:41</span><span>Journey App</span><span>5G ▰</span></div>
+<div class="head"><div class="kicker">HANOI · DAY 1</div><h1>抵達河內</h1><div class="sub">2027 年 4 月 1 日（四）· 共 4 個行程</div></div><div class="surface"><div class="tabs"><span class="on">Day 1 · 4/1</span><span>Day 2 · 4/2</span><span>Day 3 · 4/3</span><span>＋</span></div>
+ <div class="dayrow"><b>當日行程</b><span>當日設定 ›</span></div>
+ <div class="seg"><span>◷ 依時間排序</span><span class="on">⠿ 手動排序</span></div>
+ <div class="warn"><b>目前為手動順序。</b>切回「依時間排序」會依開始時間重新排列這一天，手動順序將被取代（可復原）。</div>
+ 
+<div class="timeline">
+ <div class="item"><span class="t">12:30</span><b>午餐 · 河粉</b><span class="chip">餐飲</span><p>老城區</p><span class="handle">⠿</span></div>
+ <div class="item"><span class="t">09:00</span><b>抵達河內機場</b><span class="chip">交通</span><p>入境、換匯、叫車</p><span class="handle">⠿</span></div>
+ <div class="item"><span class="t">10:30<small>–11:30</small></span><b>還劍湖散步</b><span class="chip">景點</span><p>玉山祠、紅橋</p><span class="handle">⠿</span></div>
+ <div class="item"><span class="t">未定</span><b>買伴手禮</b><span class="chip">購物</span><p>拖曳把手 ≥44px 觸控區</p><span class="handle">⠿</span></div>
+</div></div><div class="fab">＋ 新增行程</div><div class="nav"><span class="on"><i>🧭</i>行程</span><span class=""><i>📍</i>資料</span><span class=""><i>🧾</i>分帳</span><span class=""><i>•••</i>更多</span></div><div class="safe"><i></i></div></div></figure><figure><figcaption>2A 開始／結束時間（推薦）<small>雙時間欄＋時長 chips＋未定 · PD-02</small></figcaption>
+<div class="phone" data-name="2A-start-end-time"><svg class="mountains" viewBox="0 0 360 230" preserveAspectRatio="none">
+<path d="M0,150 L70,70 L130,125 L205,45 L275,120 L360,60 L360,230 L0,230 Z" fill="#9db8a4"/>
+<path d="M0,185 L90,105 L165,165 L245,90 L360,160 L360,230 L0,230 Z" fill="#6f937c" opacity=".75"/>
+<ellipse cx="180" cy="150" rx="230" ry="34" fill="#f4f1e2" opacity=".65"/>
+<ellipse cx="90" cy="195" rx="200" ry="30" fill="#f8f4e6" opacity=".8"/></svg>
+<div class="status"><span>9:41</span><span>Journey App</span><span>5G ▰</span></div>
+<div class="head"><div class="kicker">編輯行程</div><h1>還劍湖散步</h1><div class="sub">Day 1 · 4 月 1 日</div></div><div class="surface tall">
+ <label>名稱</label><div class="field">還劍湖散步</div>
+ <label>分類</label><div class="field">景點觀光 <small>（保留現有分類 PD-04）</small></div>
+ <div class="duo"><div><label>開始時間</label><div class="field focus">10:30</div></div>
+ <div><label>結束時間（選填）</label><div class="field">11:30</div></div></div>
+ <label>快速時長</label>
+ <div class="dur"><span>30 分</span><span class="on">1 小時</span><span>2 小時</span><span>半天</span><span>清除</span></div>
+ <div class="hint">兩個時間都留空＝未定，排在當天最後。結束早於開始時即時提示，本輪不支援跨夜（PD-02）。</div>
+ <label>詳細資料</label><div class="field"><small>集合地點、訂位、票券或注意事項</small></div>
+ <span class="btn">完成</span></div><div class="nav"><span class="on"><i>🧭</i>行程</span><span class=""><i>📍</i>資料</span><span class=""><i>🧾</i>分帳</span><span class=""><i>•••</i>更多</span></div><div class="safe"><i></i></div></div></figure><figure><figcaption>2B 舊版自由文字保留<small>原文保留＋一鍵轉換 · PD-02</small></figcaption>
+<div class="phone" data-name="2B-legacy-freetext"><svg class="mountains" viewBox="0 0 360 230" preserveAspectRatio="none">
+<path d="M0,150 L70,70 L130,125 L205,45 L275,120 L360,60 L360,230 L0,230 Z" fill="#9db8a4"/>
+<path d="M0,185 L90,105 L165,165 L245,90 L360,160 L360,230 L0,230 Z" fill="#6f937c" opacity=".75"/>
+<ellipse cx="180" cy="150" rx="230" ry="34" fill="#f4f1e2" opacity=".65"/>
+<ellipse cx="90" cy="195" rx="200" ry="30" fill="#f8f4e6" opacity=".8"/></svg>
+<div class="status"><span>9:41</span><span>Journey App</span><span>5G ▰</span></div>
+<div class="head"><div class="kicker">編輯行程</div><h1>夜市逛逛</h1><div class="sub">Day 1 · 4 月 1 日</div></div><div class="surface tall">
+ <label>名稱</label><div class="field">夜市逛逛</div>
+ <label>時間（舊版格式）</label>
+ <div class="legacy">原始輸入：<b>晚上八點到很晚</b><br>無法自動解析為時間，先原樣保留並顯示，不會遺失。</div>
+ <div class="duo"><div><label>開始時間</label><div class="field"><small>未定</small></div></div>
+ <div><label>結束時間（選填）</label><div class="field"><small>未定</small></div></div></div>
+ <div class="hint">可解析的舊格式（如 09:30、09:30-11:00）自動轉換；跨夜文字（如 23:00-01:00）保留原文並提示本輪不支援跨夜。</div>
+ <span class="btn ghost">轉換為開始／結束時間</span>
+ <span class="btn">完成</span></div><div class="nav"><span class="on"><i>🧭</i>行程</span><span class=""><i>📍</i>資料</span><span class=""><i>🧾</i>分帳</span><span class=""><i>•••</i>更多</span></div><div class="safe"><i></i></div></div></figure><figure><figcaption>3 日期縮短影響預覽<small>保留資料為預設 · PD-03</small></figcaption>
+<div class="phone" data-name="3-date-shorten-impact"><svg class="mountains" viewBox="0 0 360 230" preserveAspectRatio="none">
+<path d="M0,150 L70,70 L130,125 L205,45 L275,120 L360,60 L360,230 L0,230 Z" fill="#9db8a4"/>
+<path d="M0,185 L90,105 L165,165 L245,90 L360,160 L360,230 L0,230 Z" fill="#6f937c" opacity=".75"/>
+<ellipse cx="180" cy="150" rx="230" ry="34" fill="#f4f1e2" opacity=".65"/>
+<ellipse cx="90" cy="195" rx="200" ry="30" fill="#f8f4e6" opacity=".8"/></svg>
+<div class="status"><span>9:41</span><span>Journey App</span><span>5G ▰</span></div>
+<div class="head"><div class="kicker">旅程設定</div><h1>河內之旅</h1><div class="sub">2027/4/1 – 4/3 · 共 3 天</div></div><div class="surface tall">
+ <label>開始日期</label><div class="field">2027/04/01</div>
+ <label>結束日期</label><div class="field focus">2027/04/02</div>
+ <div class="hint">由 4/3 縮短為 4/2，將影響 Day 3 的內容。</div></div>
+ <div class="sheet"><div class="grab"></div>
+ <h2>縮短旅程日期？</h2>
+ <div class="impact">
+  <div><span>受影響天數</span><b>Day 3（4/3）</b></div>
+  <div><span>行程項目</span><b>3 個</b></div>
+  <div><span>住宿／備註</span><b>1／1</b></div>
+  <div><span>分帳支出</span><b>2 筆</b></div>
+ </div>
+ <div class="radio sel"><span class="dot"></span><span><b>保留資料（預設）</b><small>Day 3 移到「未排入日期」，之後可再排回或刪除。</small></span></div>
+ <div class="radio"><span class="dot"></span><span><b>一併刪除 Day 3 內容</b><small>刪除後 10 秒內可復原；分帳支出不受影響。</small></span></div>
+ <span class="btn">確認縮短</span><span class="btn ghost">取消</span></div><div class="nav"><span class=""><i>🧭</i>行程</span><span class=""><i>📍</i>資料</span><span class=""><i>🧾</i>分帳</span><span class="on"><i>•••</i>更多</span></div><div class="safe"><i></i></div></div></figure><figure><figcaption>4 住宿／備註／地點連結<small>列上直接動作，免進當日設定</small></figcaption>
+<div class="phone" data-name="4-lodging-note-place"><svg class="mountains" viewBox="0 0 360 230" preserveAspectRatio="none">
+<path d="M0,150 L70,70 L130,125 L205,45 L275,120 L360,60 L360,230 L0,230 Z" fill="#9db8a4"/>
+<path d="M0,185 L90,105 L165,165 L245,90 L360,160 L360,230 L0,230 Z" fill="#6f937c" opacity=".75"/>
+<ellipse cx="180" cy="150" rx="230" ry="34" fill="#f4f1e2" opacity=".65"/>
+<ellipse cx="90" cy="195" rx="200" ry="30" fill="#f8f4e6" opacity=".8"/></svg>
+<div class="status"><span>9:41</span><span>Journey App</span><span>5G ▰</span></div>
+<div class="head"><div class="kicker">HANOI · DAY 1</div><h1>抵達河內</h1><div class="sub">2027 年 4 月 1 日（四）</div></div><div class="surface"><div class="tabs"><span class="on">Day 1 · 4/1</span><span>Day 2 · 4/2</span><span>Day 3 · 4/3</span><span>＋</span></div>
+ <div class="dayrow"><b>當日安排</b><span>當日設定 ›</span></div>
+ <div class="row"><span class="ic">🛏️</span><div><b>住宿 · 老城區飯店</b><p>入住 15:00 · 已連結地點資料</p></div><span class="act">編輯</span></div>
+ <div class="row"><span class="ic">📝</span><div><b>備註</b><p>護照影本放隨身包；換匯先換小額。</p></div><span class="act">編輯</span></div>
+ <div class="row"><span class="ic">📍</span><div><b>還劍湖</b><p>已連結到「還劍湖散步 10:30」· 點此跳轉</p></div><span class="act">換連結</span></div>
+ <div class="row"><span class="ic">📍</span><div><b>火車街咖啡</b><p>尚未連結行程</p></div><span class="act">連結行程</span></div>
+ <div class="note">住宿／備註列本身可點（整列 ≥64px），右側文字按鈕是明確入口；地點卡可直接連結，不必繞進項目編輯。</div>
+ </div><div class="nav"><span class="on"><i>🧭</i>行程</span><span class=""><i>📍</i>資料</span><span class=""><i>🧾</i>分帳</span><span class=""><i>•••</i>更多</span></div><div class="safe"><i></i></div></div></figure><figure><figcaption>5 單人分帳簡化表單<small>支出日期預設檢視日 · PD-05</small></figcaption>
+<div class="phone" data-name="5-single-member-split"><svg class="mountains" viewBox="0 0 360 230" preserveAspectRatio="none">
+<path d="M0,150 L70,70 L130,125 L205,45 L275,120 L360,60 L360,230 L0,230 Z" fill="#9db8a4"/>
+<path d="M0,185 L90,105 L165,165 L245,90 L360,160 L360,230 L0,230 Z" fill="#6f937c" opacity=".75"/>
+<ellipse cx="180" cy="150" rx="230" ry="34" fill="#f4f1e2" opacity=".65"/>
+<ellipse cx="90" cy="195" rx="200" ry="30" fill="#f8f4e6" opacity=".8"/></svg>
+<div class="status"><span>9:41</span><span>Journey App</span><span>5G ▰</span></div>
+<div class="head"><div class="kicker">分帳</div><h1>記一筆</h1><div class="sub">河內之旅 · 目前只有你一位成員</div></div><div class="surface tall">
+ <label>名稱</label><div class="field">午餐 · 河粉</div>
+ <label>金額（VND）</label><div class="amount">85,000 <small>≈ NT$108</small></div>
+ <label>支出日期</label><div class="field">2027/04/01 <small>（Day 1 · 目前檢視日）</small></div>
+ <div class="dur"><span class="on">Day 1 · 4/1</span><span>Day 2 · 4/2</span><span>Day 3 · 4/3</span><span>其他日期</span></div>
+ <div class="note">目前只有你一位成員，先不顯示付款人／分攤欄位。邀請旅伴加入後，會自動出現完整分帳選項，已記的支出可再指定分攤。</div>
+ <span class="btn">儲存支出</span></div><div class="nav"><span class=""><i>🧭</i>行程</span><span class=""><i>📍</i>資料</span><span class="on"><i>🧾</i>分帳</span><span class=""><i>•••</i>更多</span></div><div class="safe"><i></i></div></div></figure><figure><figcaption>6 鍵盤＋安全區狀態<small>表單捲動、完成鈕不被遮擋</small></figcaption>
+<div class="phone" data-name="6-keyboard-safearea"><svg class="mountains" viewBox="0 0 360 230" preserveAspectRatio="none">
+<path d="M0,150 L70,70 L130,125 L205,45 L275,120 L360,60 L360,230 L0,230 Z" fill="#9db8a4"/>
+<path d="M0,185 L90,105 L165,165 L245,90 L360,160 L360,230 L0,230 Z" fill="#6f937c" opacity=".75"/>
+<ellipse cx="180" cy="150" rx="230" ry="34" fill="#f4f1e2" opacity=".65"/>
+<ellipse cx="90" cy="195" rx="200" ry="30" fill="#f8f4e6" opacity=".8"/></svg>
+<div class="status"><span>9:41</span><span>Journey App</span><span>5G ▰</span></div>
+<div class="head"><div class="kicker">編輯行程</div><h1>還劍湖散步</h1><div class="sub">Day 1 · 4 月 1 日</div></div><div class="surface tall" style="bottom:250px">
+ <label>名稱</label><div class="field">還劍湖散步</div>
+ <div class="duo"><div><label>開始時間</label><div class="field focus">10:30</div></div>
+ <div><label>結束時間（選填）</label><div class="field">11:30</div></div></div>
+ <label>詳細資料</label><div class="field">玉山祠門票現場買<small>｜</small></div>
+ <span class="btn">完成</span>
+ <div class="hint">鍵盤開啟時表單自動捲動，聚焦欄位與「完成」保持可見；底部導航收起，安全區以 env(safe-area-inset-bottom) 預留。</div>
+ </div><div class="nav"><span class="on"><i>🧭</i>行程</span><span class=""><i>📍</i>資料</span><span class=""><i>🧾</i>分帳</span><span class=""><i>•••</i>更多</span></div><div class="safe"><i></i></div><div class="kb"><div class="keys"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>Q</span><span>W</span><span>E</span><span>R</span><span>T</span><span>Y</span><span>U</span><span>I</span><span>O</span><span>P</span><span class="wide">空白</span><span class="wide">完成</span></div></div></div></figure></body></html>
