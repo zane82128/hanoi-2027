@@ -1,3 +1,4 @@
+import { drainTripViews, relayStore, syncTripView, viewStore } from './tripViewSync.mjs'
 import { guidePhoto, guideResults } from './guide/guideSources.mjs'
 import { requestGroq } from './ai/groq.mjs'
 import { itineraryInstructions, validTrip } from './ai/itineraryImport.mjs'
@@ -39,6 +40,7 @@ async function parseNotes(request, limit = maxText) {
 }
 
 export default {
+  scheduled(_event, env, ctx) { ctx.waitUntil(drainTripViews(env)) },
   async fetch(request, env) {
     const url = new URL(request.url)
     const origin = request.headers.get('Origin')
@@ -50,15 +52,30 @@ export default {
     } : {}
     const headers = new Headers({ ...cors, 'Cache-Control': 'no-store', Vary: 'Origin' })
     const reply = (status, body) => Response.json(body, { status, headers })
+    const syncId = url.pathname.match(/^\/sync-trip-view\/([A-Za-z0-9]{20})$/)?.[1]
     const arranging = url.pathname === '/schedule-place'
     const researching = url.pathname === '/research-place'
     const inventorying = url.pathname === '/inventory-guide'
     const batchResearch = url.pathname === '/research-trip-places'
     const resuming = url.pathname === '/verify-guide-sources'
-    if (!arranging && !researching && !batchResearch && !inventorying && !resuming && url.pathname !== '/import') return reply(404, { error: 'NOT_FOUND' })
+    if (!syncId && !arranging && !researching && !batchResearch && !inventorying && !resuming && url.pathname !== '/import') return reply(404, { error: 'NOT_FOUND' })
     if (!origin || origin !== env.SITE_ORIGIN) return reply(403, { error: 'ORIGIN' })
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers })
     if (request.method !== 'POST') return reply(405, { error: 'METHOD' })
+    if (syncId) {
+      try {
+        const uid = await firebaseUser(request, env.FIREBASE_PROJECT)
+        if (!uid) return reply(401, { error: 'LOGIN_REQUIRED' })
+        const limit = await env.VIEW_SYNC_RATE.limit({ key: uid })
+        if (!limit.success) return reply(429, { error: 'SITE_RATE_LIMITED' })
+        const caller = viewStore(env, request.headers.get('Authorization').slice(7))
+        if (!await caller.request('/trips/' + syncId).catch(() => null)) return reply(403, { error: 'TRIP_ACCESS' })
+        await syncTripView(await relayStore(env), syncId)
+        return new Response(null, { status: 204, headers })
+      } catch {
+        return reply(503, { error: 'SYNC_PENDING' })
+      }
+    }
     if (!env.GROQ_API_KEY || !env.FIREBASE_PROJECT || !env.IMPORT_RATE) return reply(503, { error: 'UNAVAILABLE' })
 
     let stage = 'firebase'

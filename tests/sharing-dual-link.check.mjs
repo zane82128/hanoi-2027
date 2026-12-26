@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { initializeApp as adminApp, deleteApp as deleteAdminApp } from 'firebase-admin/app'
+import { getAuth as adminAuth } from 'firebase-admin/auth'
+import { syncTripView, viewStore } from '../worker/tripViewSync.mjs'
 import { FieldValue, getFirestore as adminFirestore } from 'firebase-admin/firestore'
 import { initializeApp, deleteApp } from 'firebase/app'
-import { connectAuthEmulator, getAuth, GoogleAuthProvider, signInWithCredential } from 'firebase/auth'
+import { connectAuthEmulator, getAuth, GoogleAuthProvider, signInWithCredential, signInWithCustomToken } from 'firebase/auth'
 import { connectFirestoreEmulator, doc, getFirestore, getDocFromServer, getDocs, collection, writeBatch, serverTimestamp, setDoc, updateDoc, deleteDoc, onSnapshot } from 'firebase/firestore'
 
 const projectId = 'demo-hanoi'
@@ -21,11 +23,14 @@ async function account(name, signedIn = true) {
     const sub = randomBytes(16).toString('hex')
     await signInWithCredential(auth, GoogleAuthProvider.credential(JSON.stringify({sub, email: sub+'@example.com', email_verified:true, name})))
   }
-  return { db, uid: auth.currentUser?.uid }
+  return { auth, db, uid: auth.currentUser?.uid }
 }
 const owner = await account('Owner')
 const guest = await account('Guest', false)
 const outsider = await account('Outsider')
+const relay = await account('Relay', false)
+await signInWithCustomToken(relay.auth, await adminAuth(admin).createCustomToken('trip-view-relay-v1'))
+const relayStore = viewStore({ FIREBASE_PROJECT: projectId, FIRESTORE_REST_ORIGIN: 'http://127.0.0.1:8080' }, await relay.auth.currentUser.getIdToken())
 const tripId = randomBytes(10).toString('hex')
 const editToken = randomBytes(32).toString('base64url')
 const viewToken = randomBytes(32).toString('base64url')
@@ -114,7 +119,12 @@ try {
   editTrip.set(doc(outsider.db, 'tripActivities', tripId, 'entries', '2'), {
     actor, name: 'Outsider', summary: 'Updated itinerary', revision: 2, at: serverTimestamp(),
   })
+  await denied(setDoc(ref(outsider, 'tripViewSyncQueue', tripId), { revision: 2 }))
+  await denied(getDocFromServer(ref(relay, 'tripShareSettings', tripId)))
+  editTrip.set(ref(outsider, 'tripViewSyncQueue', tripId), { revision: 2 })
   await editTrip.commit()
+  await denied(getDocFromServer(ref(outsider, 'tripViewSyncQueue', tripId)))
+  await syncTripView(relayStore, tripId)
   assert.deepEqual(await anonymousUpdate, { ...projection, days: editedDays, sourceRevision: 2 })
   await denied(updateDoc(ref(owner, 'trips', tripId), { title: 'Missing activity', revision: 3, updatedAt: serverTimestamp() }))
   const largeDays = Array.from({ length: 27 }, (_, day) => ({
@@ -130,7 +140,9 @@ try {
   largeEdit.set(doc(outsider.db, 'tripActivities', tripId, 'entries', '3'), {
     actor, name: 'Outsider', summary: 'Updated itinerary', revision: 3, at: serverTimestamp(),
   })
+  largeEdit.set(ref(outsider, 'tripViewSyncQueue', tripId), { revision: 3 })
   await largeEdit.commit()
+  await syncTripView(relayStore, tripId)
   assert.deepEqual((await largeUpdate).days, largeDays)
 
   await updateDoc(doc(owner.db,'tripMembers',tripId+'_'+actor),{role:'view'})

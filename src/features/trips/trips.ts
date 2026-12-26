@@ -89,7 +89,7 @@ export async function updateTrip(trip: Trip): Promise<Trip> {
   if (!client) throw new Error('UNAVAILABLE')
   const { firestore, db, auth } = client
   const ref = firestore.doc(db, 'trips', trip.id)
-  return firestore.runTransaction(db, async transaction => {
+  const saved = await firestore.runTransaction(db, async transaction => {
     const before = await transaction.get(ref)
     if (before.data()?.revision !== trip.revision) throw new Error('TRIP_CHANGED')
     const current = before.data()!
@@ -121,8 +121,19 @@ export async function updateTrip(trip: Trip): Promise<Trip> {
       actor: actor.uid, name: (actor.displayName || '旅伴').slice(0, 254),
       summary: activitySummary(parseTrip(trip.id, before.data()), next), revision, at: firestore.serverTimestamp(),
     })
-    return next
+    if (current.owner !== actor.uid) {
+      transaction.set(firestore.doc(db, 'tripViewSyncQueue', trip.id), { revision })
+    }
+    return { next, queuesSync: current.owner !== actor.uid }
   })
+  const endpoint = import.meta.env.VITE_AI_IMPORT_URL
+  if (saved.queuesSync && endpoint && auth.currentUser) {
+    void auth.currentUser.getIdToken().then(token => fetch(new URL('/sync-trip-view/' + trip.id, endpoint), {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + token },
+    })).catch(() => { /* The scheduled relay retries pending saves. */ })
+  }
+  return saved.next
 }
 
 export async function deleteTrip(trip: Trip) {

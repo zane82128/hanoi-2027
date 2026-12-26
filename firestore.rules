@@ -50,6 +50,18 @@ service cloud.firestore {
     }
     function legacySharingEnabled() { return false; }
     function v2(d) { return d.get('sharingVersion', 0) == 2; }
+    function viewRelay() {
+      return request.auth != null && request.auth.uid == 'trip-view-relay-v1'
+        && request.auth.token.firebase.sign_in_provider == 'custom';
+    }
+    function viewQueue(id) { return /databases/$(database)/documents/tripViewSyncQueue/$(id); }
+    match /tripViewSyncQueue/{id} {
+      allow get, list, delete: if viewRelay();
+      allow create, update: if editorOf(id)
+        && request.resource.data.keys().hasOnly(['revision'])
+        && request.resource.data.revision == get(tripPath(id)).data.revision + 1
+        && request.resource.data.revision == getAfter(tripPath(id)).data.revision;
+    }
     function settingsPath(id) { return /databases/$(database)/documents/tripShareSettings/$(id); }
     function viewPath(token) { return /databases/$(database)/documents/tripViewLinks/$(token); }
     function editPath(token) { return /databases/$(database)/documents/tripEditLinks/$(token); }
@@ -71,7 +83,7 @@ service cloud.firestore {
         && getAfter(editPath(d.editLinkToken)).data.tripId == id;
     }
     match /tripShareSettings/{id} {
-      allow get: if ownerOf(id);
+      allow get: if ownerOf(id) || (viewRelay() && exists(viewQueue(id)));
       allow create: if googleUser() && !exists(tripPath(id)) && getAfter(tripPath(id)).data.owner == request.auth.uid
         && validSettings(id,request.resource.data) && request.resource.data.revision == 1
         && request.resource.data.viewLinkToken == null;
@@ -93,7 +105,8 @@ service cloud.firestore {
         && getAfter(settingsPath(request.resource.data.tripId)).data.viewLinkToken == token
         && projectionMatches(request.resource.data.tripId,getAfter(tripPath(request.resource.data.tripId)).data,request.resource.data);
       allow update: if resource.data.tripId == request.resource.data.tripId
-        && ownerOf(request.resource.data.tripId)
+        && (ownerOf(request.resource.data.tripId)
+          || (viewRelay() && exists(viewQueue(request.resource.data.tripId))))
         && getAfter(settingsPath(request.resource.data.tripId)).data.viewLinkToken == token
         && projectionMatches(request.resource.data.tripId,getAfter(tripPath(request.resource.data.tripId)).data,request.resource.data);
       allow delete: if ownerOf(resource.data.tripId)
@@ -130,6 +143,7 @@ service cloud.firestore {
     match /trips/{tripId} {
       allow get: if (googleUser() && request.auth.uid == resource.data.owner)
         || (legacySharingEnabled() && !v2(resource.data) && resource.data.sharing in ['view', 'edit'])
+        || (viewRelay() && exists(viewQueue(tripId)))
         || (resource.data.get('activeViewToken', null) == null && memberOf(tripId));
       allow list: if googleUser() && request.auth.uid == resource.data.owner;
       allow delete: if googleUser() && request.auth.uid == resource.data.owner
@@ -146,7 +160,8 @@ service cloud.firestore {
         && request.resource.data.owner == resource.data.owner
         && (!v2(resource.data) || validRevisionActivity(tripId, request.resource.data.revision))
         && (request.auth.uid == resource.data.owner
-          || ((editorOf(tripId) || (legacySharingEnabled() && !v2(resource.data) && !memberOf(tripId) && resource.data.sharing == 'edit'))
+          || (editorOf(tripId)
+            && getAfter(viewQueue(tripId)).data.revision == request.resource.data.revision
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['days', 'places', 'revision', 'updatedAt', 'activeViewToken'])));
 
     }
